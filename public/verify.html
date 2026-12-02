@@ -1410,7 +1410,7 @@
           quantity: 'Quantity',
           quantity_unit: 'Unit',
         };
-        const traceRows = doc.version === 'v2.0'
+        const traceRows = doc.version !== 'v1.0'   // v2.0 and v3.0 shipments
           ? TRACEABILITY_KEYS
               .filter(k => doc[k] != null && String(doc[k]).trim() !== '')
               .map(k => '<div><span>' + TRACE_LABELS[k] + '</span><span>' + esc(doc[k]) + '</span></div>')

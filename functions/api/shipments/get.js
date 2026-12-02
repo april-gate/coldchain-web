@@ -20,7 +20,7 @@ export async function onRequestGet({ request, env }) {
       `SELECT shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
               duration_days, origin, destination, notes, nonce_hex,
               manifest_commitment_hex, create_sig, authority, config_json,
-              config_version, network, created_at
+              config_version, network, created_at, type
          FROM shipments WHERE shipment_id = ?`
     ).bind(id).first();
 

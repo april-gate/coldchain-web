@@ -22,8 +22,13 @@
  *
  * Bindings / secrets:
  *   D1 binding  WAITLIST_DB               -> shipments table (schema/shipments.sql
- *                                             + schema/shipments_v2.sql)
+ *                                             + schema/shipments_v2.sql + shipments_v3.sql)
  *   secret      APRILGATE_DEVNET_KEYPAIR  -> JSON array of 64 bytes (solana-keygen output)
+ *
+ * Deployment types (config v3.0): "shipment" and "long_term_monitoring" share
+ * this route; type-specific rules live in public/shared/deployment-options.js.
+ * Private provisioning (operator contact) goes to deployment_private and is
+ * never part of the anchored config. WiFi is never accepted or stored here.
  */
 
 import {
@@ -36,6 +41,12 @@ import {
   CONFIG_VERSION,
   configCommitment,
 } from "../../../public/shared/shipment-config.js";
+import {
+  ESTIMATED_DURATIONS,
+  validateDeploymentFields,
+  validatePrivateProvisioning,
+} from "../../../public/shared/deployment-options.js";
+import { savePrivateProvisioning } from "../../../server/private-provisioning.js";
 
 const PROGRAM_ID = new PublicKey("APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez");
 const SYSTEM_PROGRAM_ID = new PublicKey("11111111111111111111111111111111");
@@ -75,10 +86,22 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "Invalid JSON body." }, 200);
   }
 
+  // ── Deployment type (config v3.0). Validation is enforced here, server-side;
+  //    the form mirrors it. ──
+  const type = clean(data.type, 30) || "shipment";
+  const isMonitor = type === "long_term_monitoring";
+  const v3 = validateDeploymentFields(type, data);
+  if (!v3.ok) return json({ ok: false, error: v3.error }, 200);
+
+  // ── Private provisioning: validated now (before anything is anchored), stored
+  //    separately, NEVER put in the config, its hash, logs or any response. ──
+  const priv = validatePrivateProvisioning(type, data.private_provisioning);
+  if (!priv.ok) return json({ ok: false, error: priv.error }, 200);
+
   // ── Validate mandatory fields (mirror the client) ──
   const name = clean(data.name, 100);
   const tier = clean(data.tier, 20);
-  if (!name) return json({ ok: false, error: "Shipment name is required." }, 200);
+  if (!name) return json({ ok: false, error: (isMonitor ? "Monitor" : "Shipment") + " name is required." }, 200);
   if (!TIER_MIN_DEVICES[tier]) {
     return json({ ok: false, error: "Tier must be Essential, Assured, or Fortified." }, 200);
   }
@@ -99,13 +122,15 @@ export async function onRequestPost({ request, env }) {
   if (numDevices < TIER_MIN_DEVICES[tier]) {
     return json({ ok: false, error: "Assured and Fortified tiers require a minimum of 4 devices." }, 200);
   }
-  const durationDays = parseInt(data.duration_days, 10);
-  if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 65535) {
-    return json({ ok: false, error: "Duration must be between 1 and 65535 days." }, 200);
-  }
+  // Legacy duration_days column (NOT NULL): the shipment's duration bucket in
+  // days, 0 for an open-ended monitor. The anchored config carries the bucket.
+  const durationDays = isMonitor
+    ? 0
+    : ESTIMATED_DURATIONS.find((d) => d.value === v3.fields.estimated_duration).days;
 
-  const origin = clean(data.origin, 200);
-  const destination = clean(data.destination, 200);
+  // Monitors have a single location, kept in `origin` for the legacy columns.
+  const origin = isMonitor ? v3.fields.deployment_location : clean(data.origin, 200);
+  const destination = isMonitor ? "" : clean(data.destination, 200);
   const notes = clean(data.notes, 2000);
 
   // ── Optional traceability (FSMA 204) fields, config v2.0 ──
@@ -114,11 +139,12 @@ export async function onRequestPost({ request, env }) {
   // timestamps and GPS in the cellular build — not collected here.
   // TODO(per-client): there is no per-client field customization yet; when it
   // exists, gate this section per client.
-  const traceabilityLotCode = clean(data.traceability_lot_code, 100);
-  const product = clean(data.product, 200);
-  const quantityUnit = clean(data.quantity_unit, 30);
+  // Shipments only: a monitor is not a shipping event.
+  const traceabilityLotCode = isMonitor ? "" : clean(data.traceability_lot_code, 100);
+  const product = isMonitor ? "" : clean(data.product, 200);
+  const quantityUnit = isMonitor ? "" : clean(data.quantity_unit, 30);
   let quantity = null;
-  if (data.quantity != null && String(data.quantity).trim() !== "") {
+  if (!isMonitor && data.quantity != null && String(data.quantity).trim() !== "") {
     quantity = Number(data.quantity);
     if (!Number.isFinite(quantity) || quantity <= 0) {
       return json({ ok: false, error: "Quantity must be a positive number." }, 200);
@@ -165,13 +191,25 @@ export async function onRequestPost({ request, env }) {
     // manifest_commitment AND handed to the recipient, so the committed terms
     // and the disclosed terms cannot drift apart.
     step = "commitment";
+    // Field order here is cosmetic; the shared module fixes the hashed order.
+    // Private provisioning is deliberately absent.
     const config = {
       version: CONFIG_VERSION,
+      type,
       shipment_id: shipmentId,
       name, tier,
       temp_c_min: tempMin, temp_c_max: tempMax,
-      num_devices: numDevices, duration_days: durationDays,
-      origin, destination, notes,
+      num_devices: numDevices,
+      reading_interval_min: v3.fields.reading_interval_min,
+      anchor_cadence: v3.fields.anchor_cadence,
+      ...(isMonitor
+        ? {
+            deployment_location: v3.fields.deployment_location,
+            mobility: v3.fields.mobility,
+            gps_policy: v3.fields.gps_policy,
+          }
+        : { estimated_duration: v3.fields.estimated_duration, origin, destination }),
+      notes,
     };
     // Blank optional fields are left out of the stored document too, so the
     // JSON handed to the recipient matches its canonical form.
@@ -241,13 +279,13 @@ export async function onRequestPost({ request, env }) {
       `INSERT INTO shipments
          (shipment_id, name, tier, temp_c_min, temp_c_max, num_devices, duration_days,
           origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
-          authority, config_json, config_version, network, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', datetime('now'))`
+          authority, config_json, config_version, type, network, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', datetime('now'))`
     )
       .bind(
         shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
-        authorityB58, configJson, CONFIG_VERSION
+        authorityB58, configJson, CONFIG_VERSION, type
       )
       .run();
   } catch (err) {
@@ -255,6 +293,21 @@ export async function onRequestPost({ request, env }) {
     return json({
       ok: true,
       warning: "Shipment created on-chain but metadata was not saved: " + (err && err.message),
+      shipment_id: shipmentId,
+      solscan_url: `https://solscan.io/tx/${signature}?cluster=devnet`,
+      network: "devnet",
+    });
+  }
+
+  // ── Private provisioning, stored apart from the config. Never echoed back:
+  //    the error message names the step only, never the values. ──
+  try {
+    await savePrivateProvisioning(env.WAITLIST_DB, shipmentId, priv);
+  } catch (err) {
+    console.error("D1 insert (deployment_private) failed:", err && err.name);
+    return json({
+      ok: true,
+      warning: "Deployment created on-chain, but its operator info was not saved.",
       shipment_id: shipmentId,
       solscan_url: `https://solscan.io/tx/${signature}?cluster=devnet`,
       network: "devnet",

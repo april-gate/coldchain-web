@@ -48,10 +48,11 @@ const EXPECTED_STRING =
 const EXPECTED_SHA256 =
   "1922073e5ba28416fc0006bb2240af0f8749bfd4b89f058bd63eb7f37cbbfe1b";
 
-test("v1.0 is still supported; new shipments are created as v2.0", () => {
-  // v1.0 shipments are anchored on devnet and used in demos. Never drop it.
+test("v1.0 and v2.0 are still supported; new deployments are created as v3.0", () => {
+  // v1.0 / v2.0 shipments are anchored on devnet and used in demos. Never drop them.
   assert.ok(SUPPORTED_CONFIG_VERSIONS.includes("v1.0"));
-  assert.equal(CONFIG_VERSION, "v2.0");
+  assert.ok(SUPPORTED_CONFIG_VERSIONS.includes("v2.0"));
+  assert.equal(CONFIG_VERSION, "v3.0");
 });
 
 test("canonicalizes the pinned document to the exact expected string", () => {
@@ -131,7 +132,7 @@ test("a missing committed field is rejected, not silently defaulted", () => {
 });
 
 test("a document of another version is rejected", () => {
-  assert.throws(() => canonicalConfigString({ ...DOC, version: "v3.0" }), /version/i);
+  assert.throws(() => canonicalConfigString({ ...DOC, version: "v9.9" }), /version/i);
   assert.throws(() => canonicalConfigString({ ...DOC, version: 1 }), /version/i);
 });
 

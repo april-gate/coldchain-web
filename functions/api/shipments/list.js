@@ -18,7 +18,7 @@ export async function onRequestGet({ env }) {
   try {
     const { results } = await env.WAITLIST_DB.prepare(
       `SELECT shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
-              duration_days, origin, destination, create_sig, network, created_at
+              duration_days, origin, destination, create_sig, network, created_at, type, config_version
          FROM shipments
         ORDER BY created_at DESC
         LIMIT 200`
