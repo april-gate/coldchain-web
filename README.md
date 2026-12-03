@@ -49,6 +49,21 @@ Interactive flows target Solana devnet:
 
 Users need a Phantom wallet with devnet SOL. Devnet airdrop: https://faucet.solana.com
 
+## Deployment types (Operator Portal)
+
+`/operator/new-shipment` creates one of two deployment types, chosen by tab:
+
+- **Shipment**: a finite trip, closed at delivery. Has an estimated duration, origin/destination and optional FSMA 204 traceability fields.
+- **Long term monitoring**: an open-ended stationary or mobile monitor. Has a deployment location and mobility; the GPS policy is derived from mobility.
+
+Both have a reading interval (5/15/30/60 min) and a blockchain proof cadence. One `shipments` table holds both (`type` column, `schema/shipments_v3.sql`); on-chain, a monitor is a long-running shipment.
+
+**Anchored config vs. private provisioning.** The config document (`public/shared/shipment-config.js`, v3.0) is hashed and anchored at Create and is never edited afterwards. Private provisioning (operator name/email/phone) is a separate record in `deployment_private`: never in the config, its hash, the chain or any API response. WiFi credentials are never sent to the server or stored anywhere: they go only to the device itself (the WiFi fields stay grayed out until device discovery exists).
+
+**WiFi on monitors (V3).** A monitor's committed config (v3.1) includes the org's *provisioning public key*, generated in the browser on the create form; the private key goes in the company password manager and never reaches April Gate. On site, `/operator/device-setup?id=<monitor>` finds the device over Bluetooth, checks it is genuine, and sends WiFi straight to it, signed with the provisioning key (protocol `ag-prov/1`, `public/shared/provisioning.js`). The device accepts only `set_wifi`. Until the firmware supports it, Discover runs only with `?mock_device=1` against a mock device. Both key pages run under a strict CSP (`public/_headers`) with SRI on every script; after editing those scripts run `node scripts/sri.mjs`.
+
+Config versions v1.0, v2.0, v3.0 and v3.1 all stay verifiable; validation rules for both types live in `public/shared/deployment-options.js` and are enforced server-side in `functions/api/shipments/create.js`.
+
 ## Related repositories
 
 - [april-gate/coldchain-programs](https://github.com/april-gate/coldchain-programs) — Solana on-chain programs

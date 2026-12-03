@@ -63,6 +63,7 @@
       .ship-card { grid-template-columns:1fr 1fr; }
       .nav-mid .nav-tag { display:none; }
     }
+    .type-tag { font-family:var(--mono); font-size:0.58rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--accent); border:1px solid var(--accent); padding:0.05rem 0.4rem; border-radius:2px; vertical-align:middle; margin-left:0.35rem; }
   </style>
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js"></script>
@@ -95,7 +96,7 @@
                not reachable from the operator flow. -->
           <a href="/operator/new-shipment.html" class="btn-primary">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-            New Shipment
+            New Deployment
           </a>
         </div>
       </div>
@@ -120,13 +121,14 @@
       };
 
       function card(s){
+        var mon = s.type === "long_term_monitoring";
         return '<div class="ship-card">' +
-          '<div><div class="sc-name">'+esc(s.name)+'</div>' +
+          '<div><div class="sc-name">'+esc(s.name)+(mon?' <span class="type-tag">Monitor</span>':'')+'</div>' +
             '<div class="sc-sub"><span title="'+esc(s.shipment_id)+'">'+esc(trunc(s.shipment_id))+'</span>' +
             '<button class="copy-btn" onclick="copyId(this,\''+esc(s.shipment_id)+'\')" title="Copy shipment ID">copy</button></div></div>' +
           '<div><div class="sc-k">Tier</div><span class="tier-badge tier-'+esc(s.tier)+'">'+esc(s.tier)+'</span></div>' +
           '<div><div class="sc-k">Temp range</div><div class="sc-v">'+esc(tempRange(s.temp_c_min,s.temp_c_max))+'</div></div>' +
-          '<div><div class="sc-k">Duration</div><div class="sc-v">'+esc(s.duration_days)+' d</div></div>' +
+          '<div><div class="sc-k">Duration</div><div class="sc-v">'+(mon?'Ongoing':esc(s.duration_days)+' d')+'</div></div>' +
           '<div><div class="sc-k">Devices</div><div class="sc-v">'+esc(s.num_devices)+'</div></div>' +
           '<div class="card-links">' +
             '<a class="view-link" href="/operator/dashboard?shipment='+encodeURIComponent(s.shipment_id)+'">Dashboard</a>' +
@@ -137,7 +139,7 @@
 
       function emptyState(){
         listEl.innerHTML = '<div class="empty"><p>No shipments yet. Create your first one.</p>' +
-          '<a href="/operator/new-shipment.html" class="btn-primary">New Shipment</a></div>';
+          '<a href="/operator/new-shipment.html" class="btn-primary">New Deployment</a></div>';
       }
 
       fetch("/api/shipments/list", { cache:"no-store" })

@@ -112,6 +112,59 @@
         return null;   // pre-V1 shipment: nothing canonical to hand over
       }
 
+      // v3.0 labels (kept in sync with public/shared/deployment-options.js).
+      var DURATION_LABEL = { lt_12h:"< 12 hours", "1_2d":"1–2 days", "2_4d":"2–4 days", "3_7d":"3–7 days",
+                             gt_1w:"> 1 week", "2w":"2 weeks", "3w":"3 weeks", gt_1m:"> 1 month" };
+      var CADENCE_LABEL = { per_reading:"Per reading", hourly:"Hourly", six_hour:"Every 6 hours", daily:"Daily", weekly:"Weekly" };
+      var MOBILITY_LABEL = { stays_put:"Stays put", travels:"Travels with its contents" };
+      var GPS_LABEL = { at_install_then_on_command:"At install, then on command", always_on:"Always on" };
+      function v3doc(s){
+        try { var d = s.config_json ? JSON.parse(s.config_json) : null; return d && /^v3\./.test(d.version) ? d : null; }
+        catch (e) { return null; }
+      }
+      function isMonitor(s){ return s.type === "long_term_monitoring"; }
+
+      // Display-only fingerprint of a provisioning public key: sha256, first 8 hex.
+      function fillKeyFingerprints(){
+        document.querySelectorAll("[data-keyfp]").forEach(function(span){
+          try {
+            var b = atob(span.getAttribute("data-keyfp").replace(/-/g,"+").replace(/_/g,"/") + "==".slice(0, (4 - span.getAttribute("data-keyfp").length % 4) % 4));
+            var bytes = new Uint8Array(b.length); for (var i=0;i<b.length;i++) bytes[i]=b.charCodeAt(i);
+            crypto.subtle.digest("SHA-256", bytes).then(function(h){
+              span.textContent = "fingerprint " + Array.from(new Uint8Array(h)).map(function(x){return x.toString(16).padStart(2,"0");}).join("").slice(0,8) + "…";
+            });
+          } catch (e) { span.textContent = "—"; }
+        });
+      }
+
+      // Rows that differ by config version. v1.0 / v2.0 shipments render exactly
+      // as they always have, from the D1 columns.
+      function typeRows(s){
+        var d = v3doc(s);
+        if (!d) {
+          return row("Duration", esc(s.duration_days)+" days") +
+                 row("Devices", esc(s.num_devices)) +
+                 row("Origin", esc(s.origin||"—")) +
+                 row("Destination", esc(s.destination||"—"));
+        }
+        var out = row("Devices", esc(d.num_devices)) +
+                  row("Reading interval", esc(d.reading_interval_min)+" min") +
+                  row(d.type === "long_term_monitoring" ? "Blockchain proof cadence" : "Chain anchor cadence",
+                      esc(CADENCE_LABEL[d.anchor_cadence] || d.anchor_cadence));
+        if (d.type === "long_term_monitoring") {
+          out += row("Location", esc(d.deployment_location||"—")) +
+                 row("Mobility", esc(MOBILITY_LABEL[d.mobility] || d.mobility)) +
+                 row("GPS policy", esc(GPS_LABEL[d.gps_policy] || d.gps_policy)) +
+                 (d.provisioning_key
+                   ? row("Provisioning key", '<span data-keyfp="'+esc(d.provisioning_key)+'">…</span>') : "");
+        } else {
+          out += row("Estimated duration", esc(DURATION_LABEL[d.estimated_duration] || d.estimated_duration)) +
+                 row("Origin", esc(d.origin||"—")) +
+                 row("Destination", esc(d.destination||"—"));
+        }
+        return out;
+      }
+
       // Optional traceability rows (config v2.0). Empty for v1.0 documents.
       function traceRows(s){
         var doc; try { doc = s.config_json ? JSON.parse(s.config_json) : null; } catch (e) { doc = null; }
@@ -243,14 +296,11 @@
             headHtml = '<h1>'+esc(s.name)+'</h1><span class="tier-badge tier-'+esc(s.tier)+'">'+esc(s.tier)+'</span>';
             var tempR = (s.temp_c_min==null&&s.temp_c_max==null)?"—":(s.temp_c_min+" to "+s.temp_c_max+" °C");
             metaHtml =
-              '<div class="card"><h2>Shipment</h2>' +
+              '<div class="card"><h2>'+(isMonitor(s)?"Long term monitor":"Shipment")+'</h2>' +
                 row("Shipment ID", '<span title="'+esc(s.shipment_id)+'">'+esc(s.shipment_id)+'</span><button class="copy-btn" onclick="copyId(this,\''+esc(s.shipment_id)+'\')">copy</button>') +
                 row("Tier", esc(s.tier)) +
                 row("Temperature range", esc(tempR)) +
-                row("Duration", esc(s.duration_days)+" days") +
-                row("Devices", esc(s.num_devices)) +
-                row("Origin", esc(s.origin||"—")) +
-                row("Destination", esc(s.destination||"—")) +
+                typeRows(s) +
                 row("Notes", esc(s.notes||"—")) +
                 traceRows(s) +
                 row("Created", esc(s.created_at)) +
@@ -281,10 +331,14 @@
 
           var devicesHtml = '<div class="card" id="devicesCard"><h2>Assigned Devices</h2>' +
                             '<p class="muted" id="devicesBody">Reading assignments from devnet…</p></div>';
+          var setupHtml = (res.j.ok && isMonitor(s))
+            ? '<a class="btn-secondary" href="/operator/device-setup?id='+encodeURIComponent(shipmentId)+'">Set up WiFi on device</a>' : '';
           var actionsHtml = '<div class="actions"><a class="btn-primary" href="/operator/dashboard?shipment='+encodeURIComponent(shipmentId)+'">Dashboard →</a>' +
+                            setupHtml +
                             '<a class="btn-secondary" href="/verify/'+encodeURIComponent(shipmentId)+'" target="_blank" rel="noopener">View Verify Page ↗</a>' +
                             '<a class="btn-secondary" href="/operator/">Back to list</a></div>';
           contentEl.innerHTML = headHtml + metaHtml + devicesHtml + actionsHtml;
+          fillKeyFingerprints();
 
           // Assigned devices, straight from the chain via the assignments route.
           loadAssignments();

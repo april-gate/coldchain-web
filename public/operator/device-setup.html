@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en" data-theme-default="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>April Gate — Set up WiFi on device</title>
+  <!-- Isolated page: the provisioning PRIVATE key is pasted here. No third-party
+       resources, strict CSP (public/_headers), SRI on every script. -->
+  <style>
+    :root { --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; --body:system-ui,-apple-system,"Segoe UI",sans-serif; }
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:var(--body); font-weight:300; line-height:1.6; }
+    .container { max-width:760px; margin:0 auto; padding:0 1.25rem; }
+    nav { position:sticky; top:0; z-index:10; padding:1rem 1.25rem; display:flex; align-items:center; justify-content:space-between; background:var(--nav-bg); border-bottom:1px solid var(--border); }
+    .nav-logo img { height:30px; width:auto; display:block; border-radius:5px; }
+    .nav-mid { display:flex; gap:0.75rem; align-items:center; }
+    .nav-tag { font-family:var(--mono); font-size:0.7rem; color:var(--accent); border:1px solid var(--accent); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; }
+    main { padding:2.5rem 0 4rem; }
+    .crumb { font-family:var(--mono); font-size:0.7rem; color:var(--text-dim); margin-bottom:1rem; }
+    .crumb a { color:var(--accent); text-decoration:none; }
+    h1 { font-size:clamp(1.6rem,4vw,2.2rem); color:var(--text-bright); font-weight:500; margin-bottom:0.4rem; }
+    .sub { color:var(--text-dim); margin-bottom:2rem; }
+    .card { border:1px solid var(--border); border-radius:2px; padding:1.1rem 1.2rem; margin-bottom:1.4rem; }
+    .card h2, .trace > summary { font-family:var(--mono); font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--text2); }
+    .card h2 { margin-bottom:0.3rem; }
+    .helper { font-family:var(--mono); font-size:0.68rem; color:var(--text-dim); margin:0.35rem 0 0.9rem; line-height:1.55; }
+    .locked { display:grid; grid-template-columns:11rem 1fr auto; gap:0.4rem 0.75rem; align-items:center; }
+    .locked label { font-family:var(--mono); font-size:0.66rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.08em; }
+    .locked input { width:100%; background:transparent; border:1px solid var(--border); color:var(--text-dim); padding:0.45rem 0.6rem; border-radius:2px; font-family:var(--body); font-size:0.88rem; }
+    .lock { cursor:help; opacity:0.75; }
+    .trace { border:1px solid var(--border); border-radius:2px; margin-bottom:1.4rem; }
+    .trace > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:0.7rem; padding:0.85rem 1rem; }
+    .trace > summary::-webkit-details-marker { display:none; }
+    .trace > summary::before { content:"▸"; color:var(--accent); transition:transform .15s; }
+    .trace[open] > summary::before { transform:rotate(90deg); }
+    .badge { font-size:0.6rem; letter-spacing:0.08em; color:var(--accent); border:1px solid var(--accent); padding:0.1rem 0.45rem; border-radius:2px; text-transform:none; }
+    .trace-body { padding:0 1rem 1rem; }
+    .step { font-family:var(--mono); font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-bright); margin:1rem 0 0.4rem; }
+    .field { margin-bottom:0.9rem; }
+    .field label { display:block; font-family:var(--mono); font-size:0.66rem; color:var(--text2); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:0.35rem; }
+    input, select { font-family:var(--body); }
+    .field input, .field select { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text-bright); font-size:0.92rem; padding:0.6rem 0.75rem; border-radius:2px; }
+    .field input:focus { outline:none; border-color:var(--accent); }
+    .field input:disabled { opacity:0.5; cursor:not-allowed; }
+    .btn { background:var(--accent); color:var(--bg); border:1px solid var(--accent); font-family:var(--mono); font-size:0.74rem; letter-spacing:0.1em; text-transform:uppercase; padding:0.65rem 1.3rem; border-radius:2px; cursor:pointer; }
+    .btn.ghost { background:transparent; color:var(--accent); border-style:dashed; }
+    .btn:disabled { opacity:0.4; cursor:not-allowed; }
+    .row { display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap; }
+    .wifi-row { display:grid; grid-template-columns:1fr 1fr auto auto; gap:0.5rem; align-items:end; margin-bottom:0.6rem; }
+    .wifi-row .field { margin:0; }
+    .icon-btn { background:transparent; border:1px solid var(--border); color:var(--text-dim); height:2.55rem; padding:0 0.7rem; border-radius:2px; cursor:pointer; font-family:var(--mono); font-size:0.66rem; }
+    fieldset { border:none; min-width:0; }
+    fieldset:disabled { opacity:0.45; }
+    .status { font-family:var(--mono); font-size:0.72rem; margin:0.6rem 0; min-height:1.2em; }
+    .status.ok { color:var(--accent); }
+    .status.bad { color:var(--danger); }
+    .mock-note { font-family:var(--mono); font-size:0.66rem; color:var(--danger); border:1px dashed var(--danger); padding:0.4rem 0.6rem; border-radius:2px; margin-bottom:0.8rem; }
+    .log li { font-family:var(--mono); font-size:0.72rem; color:var(--text-dim); list-style:none; padding:0.3rem 0; border-bottom:1px solid var(--border); }
+    [hidden] { display:none !important; }
+    @media (max-width:640px){ .locked { grid-template-columns:1fr auto; } .locked label { grid-column:1 / -1; } .wifi-row { grid-template-columns:1fr 1fr; } }
+  </style>
+  <link rel="stylesheet" href="/theme.css">
+  <script src="/theme.js" integrity="sha384-d2xcfrHxhtaF6o8PqwGi9HibqxACG/mj89IOVmdn+DU1s4Ge9rOdv7hirHvc3cfE"></script>
+  <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-vdeS2zYANiS0wpawXq3AtJhqtf+u7fUw8XRCyNjerbmccqIS0emduQqxCePL6/cZ" />
+  <link rel="modulepreload" href="/shared/provisioning-mock.js" integrity="sha384-KL/CxyhN+W+ryLHONOnfUTzXTLYaUINxt6rwRg5H7aLKuNU21W98yvF3yJcDEIe4" />
+  <link rel="icon" type="image/png" href="/favicon.png">
+</head>
+<body>
+  <nav>
+    <a href="/operator/" class="nav-logo"><img src="/logo.png" alt="April Gate" /></a>
+    <div class="nav-mid">
+      <a href="/operator/" class="nav-tag">Operator Portal</a>
+      <button class="theme-toggle" type="button" id="themeToggle"></button>
+    </div>
+  </nav>
+
+  <main>
+    <div class="container">
+      <div class="crumb"><a id="backLink" href="/operator/">← Monitor</a></div>
+      <h1>Set up WiFi on device</h1>
+      <p class="sub" id="monitorName">Loading…</p>
+      <p class="status bad" id="loadError" hidden></p>
+
+      <div id="app" hidden>
+        <section class="card">
+          <h2>Committed config</h2>
+          <p class="helper">Anchored on-chain when this monitor was created. It can't be changed.</p>
+          <div class="locked" id="lockedFields"></div>
+        </section>
+
+        <details class="trace" open>
+          <summary>Private provisioning <span class="badge">Never on-chain</span></summary>
+          <div class="trace-body">
+            <p class="helper">WiFi goes from this laptop straight to the device over Bluetooth. It is never sent to April Gate, never stored, never on-chain.
+              Provisioning key: <b id="keyFp">—</b></p>
+
+            <p class="mock-note" id="mockNote" hidden>Test mode: a simulated device, not real Bluetooth.
+              <label>Device: <select id="mockKind"><option value="genuine">Genuine</option><option value="counterfeit">Counterfeit (wrong identity key)</option></select></label></p>
+
+            <div class="step">1 · Find the device</div>
+            <div class="row">
+              <button type="button" class="btn" id="discoverBtn" disabled>Discover device</button>
+            </div>
+            <p class="status" id="discoverStatus"></p>
+
+            <div class="step">2 · WiFi networks</div>
+            <fieldset id="wifiFs" disabled>
+              <datalist id="scanned"></datalist>
+              <div id="wifiRows"></div>
+              <button type="button" class="btn ghost" id="addRow">+ WiFi credentials</button>
+              <p class="helper">Up to 4 networks. The device tries them in order, then falls back to cellular. Leave none to remove all WiFi from the device.</p>
+
+              <div class="field">
+                <label for="privKey">Provisioning key (private)</label>
+                <input type="password" id="privKey" autocomplete="off" spellcheck="false" placeholder="Paste from your password manager: AGPK1-…" />
+              </div>
+              <div class="row">
+                <label class="btn ghost" for="keyFile">Load key from file</label>
+                <input type="file" id="keyFile" accept=".txt,text/plain" hidden />
+              </div>
+              <p class="helper">Held in this tab's memory only. Never stored, never sent to April Gate. Cleared after sending and when the tab closes.</p>
+
+              <button type="button" class="btn" id="sendBtn">Send to device</button>
+              <p class="status" id="sendStatus"></p>
+            </fieldset>
+
+            <div class="field" style="margin-top:1rem;">
+              <label for="sms">Operator SMS number</label>
+              <input type="tel" id="sms" disabled placeholder="Coming soon" />
+            </div>
+          </div>
+        </details>
+
+        <details class="trace">
+          <summary>Change log</summary>
+          <div class="trace-body"><ul class="log" id="log"><li>Loading…</li></ul></div>
+        </details>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="/operator/device-setup.js" integrity="sha384-n5xc8mWIThBYcYJTSGl6e4bvP6BLzxiztUloIfwDm3Fdf1lMefETpM6Ur/OIcvcW"></script>
+</body>
+</html>

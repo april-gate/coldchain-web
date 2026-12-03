@@ -34,16 +34,40 @@
  * string) is OMITTED from the canonical string — never serialized as "" —
  * so "not filled in" has exactly one canonical form.
  *
+ * v2.0 IS FROZEN too (v2.0 shipments are anchored on devnet).
+ *
+ * v3.0 = two deployment types, named by a `type` field right after `version`:
+ *   "shipment"              — finite trip; estimated_duration bucket replaces
+ *                             duration_days; keeps the optional traceability
+ *                             fields of v2.0.
+ *   "long_term_monitoring"  — open-ended stationary or mobile monitor.
+ * Both add reading_interval_min and anchor_cadence. See V3_FIELDS below.
+ * v3.0 IS FROZEN (v3.0 shipments are anchored on devnet).
+ *
+ * v3.1 = long term monitors only: every v3.0 monitor field plus the org's
+ * provisioning public key (Ed25519, base64url). The key authorizes setting
+ * WiFi on the device over Bluetooth; WiFi itself is never in any config.
+ * Its fingerprint is display-only (sha256 of the key, computed when shown),
+ * never committed: it would add nothing the key itself doesn't.
+ * Shipments stay on v3.0.
+ *
+ * NEVER IN ANY VERSION: private provisioning (WiFi networks, operator name /
+ * email / phone). That is a separate record stored off-chain and is never part
+ * of this document or its hash.
+ *
  * This file is served publicly and has no dependencies, so a third party can
  * fetch it and reproduce any commitment without trusting April Gate.
  * test/shipment-config.test.mjs pins the expected strings and hashes.
  */
 
-/** The version new shipments are created with. */
-export const CONFIG_VERSION = "v2.0";
+/** The version new deployments are created with, per deployment type. */
+export const CONFIG_VERSION_FOR = { shipment: "v3.0", long_term_monitoring: "v3.1" };
 
 /** Every version this module can canonicalize. Never remove one. */
-export const SUPPORTED_CONFIG_VERSIONS = ["v1.0", "v2.0"];
+export const SUPPORTED_CONFIG_VERSIONS = ["v1.0", "v2.0", "v3.0", "v3.1"];
+
+/** v3.0 deployment types. */
+export const DEPLOYMENT_TYPES = ["shipment", "long_term_monitoring"];
 
 /**
  * The committed fields, in the only order that may ever be serialized.
@@ -87,6 +111,58 @@ const TRACEABILITY_FIELDS = [
 /** Exported so pages can display the traceability fields of a document. */
 export const TRACEABILITY_KEYS = TRACEABILITY_FIELDS.map(([k]) => k);
 
+/**
+ * v3.0 required fields, per type, in the only order that may be serialized.
+ * Enumerated values (estimated_duration, anchor_cadence, mobility, gps_policy)
+ * are validated at creation, not here: this module only reproduces the hash.
+ */
+const V3_HEAD = [
+  ["version", "str"],
+  ["type", "str"],
+  ["shipment_id", "str"],
+  ["name", "str"],
+  ["tier", "str"],
+  ["temp_c_min", "num"],
+  ["temp_c_max", "num"],
+  ["num_devices", "num"],
+  ["reading_interval_min", "num"],
+  ["anchor_cadence", "str"],
+];
+const V3_FIELDS = {
+  shipment: [
+    ...V3_HEAD,
+    ["estimated_duration", "str"],
+    ["origin", "str"],
+    ["destination", "str"],
+    ["notes", "str"],
+  ],
+  long_term_monitoring: [
+    ...V3_HEAD,
+    ["deployment_location", "str"],
+    ["mobility", "str"],
+    ["gps_policy", "str"],
+    ["notes", "str"],
+  ],
+};
+/** v3.0 optional fields per type, appended in order and omitted when blank. */
+const V3_OPTIONAL = {
+  shipment: TRACEABILITY_FIELDS,
+  long_term_monitoring: [],
+};
+
+/** v3.1: long term monitors with a provisioning key. No other type. */
+const V31_FIELDS = {
+  long_term_monitoring: [
+    ...V3_HEAD,
+    ["deployment_location", "str"],
+    ["mobility", "str"],
+    ["gps_policy", "str"],
+    ["provisioning_key", "str"],
+    ["notes", "str"],
+  ],
+};
+const V31_OPTIONAL = { long_term_monitoring: [] };
+
 function coerce(key, kind, raw) {
   if (kind === "num") {
     const n = typeof raw === "string" ? Number(raw) : raw;
@@ -119,6 +195,9 @@ export function canonicalConfigString(config) {
     );
   }
 
+  if (config.version === "v3.0") return canonicalV3(config, V3_FIELDS, V3_OPTIONAL);
+  if (config.version === "v3.1") return canonicalV3(config, V31_FIELDS, V31_OPTIONAL);
+
   // v1.0 and v2.0 share these fields and rules exactly.
   const canonical = {};
   for (const [key, kind] of FIELD_ORDER) {
@@ -135,6 +214,30 @@ export function canonicalConfigString(config) {
       if (isBlank(raw)) continue;            // omitted, never ""
       canonical[key] = coerce(key, kind, raw);
     }
+  }
+  return JSON.stringify(canonical);
+}
+
+function canonicalV3(config, FIELDS, OPTIONAL) {
+  const fields = FIELDS[config.type];
+  if (!fields) {
+    throw new TypeError(
+      `shipment configuration ${config.version} type must be one of ${Object.keys(FIELDS).map((t) => `"${t}"`).join(", ")}, ` +
+      `got ${JSON.stringify(config.type)}`
+    );
+  }
+  const canonical = {};
+  for (const [key, kind] of fields) {
+    const raw = config[key];
+    if (raw === undefined || raw === null) {
+      throw new TypeError(`shipment configuration is missing "${key}"`);
+    }
+    canonical[key] = coerce(key, kind, raw);
+  }
+  for (const [key, kind] of OPTIONAL[config.type]) {
+    const raw = config[key];
+    if (isBlank(raw)) continue;              // omitted, never ""
+    canonical[key] = coerce(key, kind, raw);
   }
   return JSON.stringify(canonical);
 }
