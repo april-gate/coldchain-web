@@ -20,10 +20,11 @@
 
 # Scripts pinned by SRI must never be served from a stale browser cache: a
 # cached old copy would fail its new integrity hash and the page would break
-# until the cache expired. Revalidate every time (cheap: ETag / 304).
+# until the cache expired. no-store, because the zone's Browser Cache TTL
+# (4 h) overrides no-cache but respects no-store. The files are a few KB.
 /shared/*
-  Cache-Control: no-cache
+  Cache-Control: no-store
 /operator/*.js
-  Cache-Control: no-cache
+  Cache-Control: no-store
 /theme.js
-  Cache-Control: no-cache
+  Cache-Control: no-store
