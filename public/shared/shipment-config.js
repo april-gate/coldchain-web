@@ -45,9 +45,11 @@
  * v3.0 IS FROZEN (v3.0 shipments are anchored on devnet).
  *
  * v3.1 = long term monitors only: every v3.0 monitor field plus the org's
- * provisioning public key (Ed25519, base64url) and its fingerprint
- * (sha256 hex of the raw key). The key authorizes setting WiFi on the device
- * over Bluetooth; WiFi itself is never in any config. Shipments stay on v3.0.
+ * provisioning public key (Ed25519, base64url). The key authorizes setting
+ * WiFi on the device over Bluetooth; WiFi itself is never in any config.
+ * Its fingerprint is display-only (sha256 of the key, computed when shown),
+ * never committed: it would add nothing the key itself doesn't.
+ * Shipments stay on v3.0.
  *
  * NEVER IN ANY VERSION: private provisioning (WiFi networks, operator name /
  * email / phone). That is a separate record stored off-chain and is never part
@@ -156,7 +158,6 @@ const V31_FIELDS = {
     ["mobility", "str"],
     ["gps_policy", "str"],
     ["provisioning_key", "str"],
-    ["provisioning_key_fingerprint", "str"],
     ["notes", "str"],
   ],
 };

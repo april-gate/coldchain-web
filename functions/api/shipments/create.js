@@ -49,7 +49,6 @@ import {
 import { savePrivateProvisioning } from "../../../server/private-provisioning.js";
 import {
   containsPrivateKey,
-  keyFingerprint,
   parseProvisioningPublicKey,
 } from "../../../public/shared/provisioning.js";
 
@@ -112,12 +111,11 @@ export async function onRequestPost({ request, env }) {
   // ── Provisioning key (monitors only, config v3.1): the org's PUBLIC key,
   //    committed in the config so the device knows who may set its WiFi.
   //    Shipment devices have no provisioning key. ──
-  let provisioningKey = null, provisioningKeyFingerprint = null;
+  let provisioningKey = null;
   if (isMonitor) {
     provisioningKey = clean(data.provisioning_key, 64);
     try { parseProvisioningPublicKey(provisioningKey); }
     catch { return json({ ok: false, error: "Generate a provisioning key before creating the monitor." }, 200); }
-    provisioningKeyFingerprint = await keyFingerprint(provisioningKey);
   } else if (data.provisioning_key) {
     return json({ ok: false, error: "Shipments have no provisioning key." }, 200);
   }
@@ -232,7 +230,6 @@ export async function onRequestPost({ request, env }) {
             mobility: v3.fields.mobility,
             gps_policy: v3.fields.gps_policy,
             provisioning_key: provisioningKey,
-            provisioning_key_fingerprint: provisioningKeyFingerprint,
           }
         : { estimated_duration: v3.fields.estimated_duration, origin, destination }),
       notes,

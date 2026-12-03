@@ -124,6 +124,19 @@
       }
       function isMonitor(s){ return s.type === "long_term_monitoring"; }
 
+      // Display-only fingerprint of a provisioning public key: sha256, first 8 hex.
+      function fillKeyFingerprints(){
+        document.querySelectorAll("[data-keyfp]").forEach(function(span){
+          try {
+            var b = atob(span.getAttribute("data-keyfp").replace(/-/g,"+").replace(/_/g,"/") + "==".slice(0, (4 - span.getAttribute("data-keyfp").length % 4) % 4));
+            var bytes = new Uint8Array(b.length); for (var i=0;i<b.length;i++) bytes[i]=b.charCodeAt(i);
+            crypto.subtle.digest("SHA-256", bytes).then(function(h){
+              span.textContent = "fingerprint " + Array.from(new Uint8Array(h)).map(function(x){return x.toString(16).padStart(2,"0");}).join("").slice(0,8) + "…";
+            });
+          } catch (e) { span.textContent = "—"; }
+        });
+      }
+
       // Rows that differ by config version. v1.0 / v2.0 shipments render exactly
       // as they always have, from the D1 columns.
       function typeRows(s){
@@ -142,8 +155,8 @@
           out += row("Location", esc(d.deployment_location||"—")) +
                  row("Mobility", esc(MOBILITY_LABEL[d.mobility] || d.mobility)) +
                  row("GPS policy", esc(GPS_LABEL[d.gps_policy] || d.gps_policy)) +
-                 (d.provisioning_key_fingerprint
-                   ? row("Provisioning key", "fingerprint " + esc(d.provisioning_key_fingerprint.slice(0, 8)) + "…") : "");
+                 (d.provisioning_key
+                   ? row("Provisioning key", '<span data-keyfp="'+esc(d.provisioning_key)+'">…</span>') : "");
         } else {
           out += row("Estimated duration", esc(DURATION_LABEL[d.estimated_duration] || d.estimated_duration)) +
                  row("Origin", esc(d.origin||"—")) +
@@ -325,6 +338,7 @@
                             '<a class="btn-secondary" href="/verify/'+encodeURIComponent(shipmentId)+'" target="_blank" rel="noopener">View Verify Page ↗</a>' +
                             '<a class="btn-secondary" href="/operator/">Back to list</a></div>';
           contentEl.innerHTML = headHtml + metaHtml + devicesHtml + actionsHtml;
+          fillKeyFingerprints();
 
           // Assigned devices, straight from the chain via the assignments route.
           loadAssignments();

@@ -167,22 +167,22 @@ const V31 = {
   name: "NE cold room", tier: "Essential", temp_c_min: -25, temp_c_max: -15, num_devices: 1,
   reading_interval_min: 5, anchor_cadence: "daily", deployment_location: "Chicago warehouse",
   mobility: "travels", gps_policy: "always_on",
-  provisioning_key: "A".repeat(43), provisioning_key_fingerprint: "ab".repeat(32), notes: "",
+  provisioning_key: "A".repeat(43), notes: "",
 };
 const V31_STRING =
   '{"version":"v3.1","type":"long_term_monitoring","shipment_id":"EbSKKfH6qWe5ZzFpPys4cj9qyEoAb3jkxze5R7rbUvmq",' +
   '"name":"NE cold room","tier":"Essential","temp_c_min":-25,"temp_c_max":-15,"num_devices":1,' +
   '"reading_interval_min":5,"anchor_cadence":"daily","deployment_location":"Chicago warehouse",' +
   '"mobility":"travels","gps_policy":"always_on","provisioning_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",' +
-  '"provisioning_key_fingerprint":"abababababababababababababababababababababababababababababababab","notes":""}';
+  '"notes":""}';
 
-test("v3.1 monitor canonicalizes to the pinned string; key and fingerprint are committed", async () => {
+test("v3.1 monitor canonicalizes to the pinned string; the key is committed, a fingerprint is not", async () => {
   assert.equal(canonicalConfigString(V31), V31_STRING);
   assert.equal(await configCommitmentHex(V31),
     createHash("sha256").update(V31_STRING, "utf8").digest("hex"));
-  for (const [k, v] of [["provisioning_key", "B".repeat(43)], ["provisioning_key_fingerprint", "cd".repeat(32)]]) {
-    assert.notEqual(await configCommitmentHex({ ...V31, [k]: v }), await configCommitmentHex(V31));
-  }
+  assert.notEqual(await configCommitmentHex({ ...V31, provisioning_key: "B".repeat(43) }), await configCommitmentHex(V31));
+  assert.equal(canonicalConfigString({ ...V31, provisioning_key_fingerprint: "ab".repeat(32) }), V31_STRING,
+    "a fingerprint is derived for display, never committed");
 });
 
 test("v3.1 is monitors only; shipments stay on v3.0", () => {

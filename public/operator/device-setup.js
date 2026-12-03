@@ -12,7 +12,7 @@
 
 import {
   discoverDevice, sendWifi, loadProvisioningKey, validateNetworks, fingerprintShort,
-  connectBluetoothDevice, NotGenuineError, MAX_WIFI_NETWORKS,
+  connectBluetoothDevice, NotGenuineError, MAX_WIFI_NETWORKS, keyFingerprint,
 } from "/shared/provisioning.js";
 import { createMockDevice } from "/shared/provisioning-mock.js";
 
@@ -29,6 +29,7 @@ const GPS = { at_install_then_on_command: "At install, then on command", always_
 const LOCK_TIP = "Locked: anchored on-chain when this monitor was created.";
 
 let doc = null;          // the monitor's committed config
+let keyFp = "";          // display-only fingerprint of doc.provisioning_key
 let session = null;      // { transport, device } after a genuine handshake
 
 function setStatus(id, text, kind) {
@@ -53,7 +54,7 @@ function renderLocked() {
     ["Location", doc.deployment_location],
     ["Mobility", MOBILITY[doc.mobility] || doc.mobility],
     ["GPS policy", GPS[doc.gps_policy] || doc.gps_policy],
-    ["Provisioning key", "fingerprint " + fingerprintShort(doc.provisioning_key_fingerprint)],
+    ["Provisioning key", "fingerprint " + fingerprintShort(keyFp)],
     ["Notes", doc.notes || "—"],
   ];
   const box = el("lockedFields");
@@ -162,7 +163,7 @@ el("sendBtn").addEventListener("click", async () => {
     key = await loadProvisioningKey(el("privKey").value);
     if (key.publicKey !== doc.provisioning_key) {
       throw new Error("That provisioning key doesn't match this monitor (its key's fingerprint is " +
-        fingerprintShort(doc.provisioning_key_fingerprint) + ").");
+        fingerprintShort(keyFp) + ").");
     }
     const res = await sendWifi(session.transport, session.device, key.signingKey, v.networks);
     setStatus("sendStatus", res.ssids.length
@@ -220,7 +221,8 @@ async function loadLog() {
     return fail("This monitor was created before provisioning keys existed, so WiFi can't be set from here.");
   }
   el("monitorName").textContent = doc.name + " · " + doc.deployment_location;
-  el("keyFp").textContent = fingerprintShort(doc.provisioning_key_fingerprint);
+  try { keyFp = await keyFingerprint(doc.provisioning_key); } catch { return fail("This monitor's provisioning key is damaged."); }
+  el("keyFp").textContent = fingerprintShort(keyFp);
   renderLocked();
   syncAdd();
   loadLog();
