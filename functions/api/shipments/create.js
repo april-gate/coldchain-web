@@ -38,7 +38,7 @@ import {
   TransactionInstruction,
 } from "@solana/web3.js";
 import {
-  CONFIG_VERSION,
+  CONFIG_VERSION_FOR,
   configCommitment,
 } from "../../../public/shared/shipment-config.js";
 import {
@@ -47,6 +47,11 @@ import {
   validatePrivateProvisioning,
 } from "../../../public/shared/deployment-options.js";
 import { savePrivateProvisioning } from "../../../server/private-provisioning.js";
+import {
+  containsPrivateKey,
+  keyFingerprint,
+  parseProvisioningPublicKey,
+} from "../../../public/shared/provisioning.js";
 
 const PROGRAM_ID = new PublicKey("APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez");
 const SYSTEM_PROGRAM_ID = new PublicKey("11111111111111111111111111111111");
@@ -79,11 +84,17 @@ async function rpc(rpcUrl, method, params) {
 }
 
 export async function onRequestPost({ request, env }) {
-  let data;
+  let data, raw;
   try {
-    data = await request.json();
+    raw = await request.text();
+    data = JSON.parse(raw);
   } catch {
     return json({ ok: false, error: "Invalid JSON body." }, 200);
+  }
+  // A provisioning PRIVATE key must never reach April Gate. Refuse the whole
+  // request rather than risk storing or logging it anywhere.
+  if (containsPrivateKey(raw)) {
+    return json({ ok: false, error: "Never send the private provisioning key. Only its public key is needed." }, 200);
   }
 
   // ── Deployment type (config v3.0). Validation is enforced here, server-side;
@@ -97,6 +108,19 @@ export async function onRequestPost({ request, env }) {
   //    separately, NEVER put in the config, its hash, logs or any response. ──
   const priv = validatePrivateProvisioning(type, data.private_provisioning);
   if (!priv.ok) return json({ ok: false, error: priv.error }, 200);
+
+  // ── Provisioning key (monitors only, config v3.1): the org's PUBLIC key,
+  //    committed in the config so the device knows who may set its WiFi.
+  //    Shipment devices have no provisioning key. ──
+  let provisioningKey = null, provisioningKeyFingerprint = null;
+  if (isMonitor) {
+    provisioningKey = clean(data.provisioning_key, 64);
+    try { parseProvisioningPublicKey(provisioningKey); }
+    catch { return json({ ok: false, error: "Generate a provisioning key before creating the monitor." }, 200); }
+    provisioningKeyFingerprint = await keyFingerprint(provisioningKey);
+  } else if (data.provisioning_key) {
+    return json({ ok: false, error: "Shipments have no provisioning key." }, 200);
+  }
 
   // ── Validate mandatory fields (mirror the client) ──
   const name = clean(data.name, 100);
@@ -194,7 +218,7 @@ export async function onRequestPost({ request, env }) {
     // Field order here is cosmetic; the shared module fixes the hashed order.
     // Private provisioning is deliberately absent.
     const config = {
-      version: CONFIG_VERSION,
+      version: CONFIG_VERSION_FOR[type],
       type,
       shipment_id: shipmentId,
       name, tier,
@@ -207,6 +231,8 @@ export async function onRequestPost({ request, env }) {
             deployment_location: v3.fields.deployment_location,
             mobility: v3.fields.mobility,
             gps_policy: v3.fields.gps_policy,
+            provisioning_key: provisioningKey,
+            provisioning_key_fingerprint: provisioningKeyFingerprint,
           }
         : { estimated_duration: v3.fields.estimated_duration, origin, destination }),
       notes,
@@ -285,7 +311,7 @@ export async function onRequestPost({ request, env }) {
       .bind(
         shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
-        authorityB58, configJson, CONFIG_VERSION, type
+        authorityB58, configJson, CONFIG_VERSION_FOR[type], type
       )
       .run();
   } catch (err) {
@@ -302,7 +328,8 @@ export async function onRequestPost({ request, env }) {
   // ── Private provisioning, stored apart from the config. Never echoed back:
   //    the error message names the step only, never the values. ──
   try {
-    await savePrivateProvisioning(env.WAITLIST_DB, shipmentId, priv);
+    const op = priv.operator;
+    if (op.name || op.email || op.phone) await savePrivateProvisioning(env.WAITLIST_DB, shipmentId, priv);
   } catch (err) {
     console.error("D1 insert (deployment_private) failed:", err && err.name);
     return json({

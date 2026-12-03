@@ -77,14 +77,23 @@
     .wifi-off { border:none; padding:0; margin:0; min-width:0; opacity:0.45; }
     .wifi-off input { cursor:not-allowed; }
     #wifiSoon { margin:-0.6rem 0 1rem; }
-    #err-operator { display:none; font-family:var(--mono); font-size:0.66rem; color:var(--danger); margin:0.35rem 0 0.8rem; }
+    .check { display:flex; align-items:center; gap:0.5rem; font-family:var(--mono); font-size:0.72rem; color:var(--text2); margin:0.2rem 0 1rem; }
+    #keyDialog { max-width:34rem; width:calc(100% - 2rem); background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:2px; padding:1.4rem; }
+    #keyDialog::backdrop { background:rgba(0,0,0,0.55); }
+    #keyDialog h2 { font-family:var(--mono); font-size:0.85rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-bright); margin-bottom:0.8rem; }
+    #keyText { width:100%; font-family:var(--mono); font-size:0.8rem; background:var(--bg); color:var(--text-bright); border:1px solid var(--border); padding:0.6rem; margin:0.6rem 0; resize:none; }
+    .dlg-actions { display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:0.6rem; }
+    .dlg-warn { color:var(--text-bright); font-weight:400; margin-bottom:0.4rem; }
+    #err-provkey, #err-operator { display:none; font-family:var(--mono); font-size:0.66rem; color:var(--danger); margin:0.35rem 0 0.8rem; }
     .hidden { display:none !important; }
     [hidden] { display:none !important; }
 
     @media (max-width:820px){ .nav-mid .nav-tag{display:none;} .two-col{grid-template-columns:1fr;} .type-tabs{grid-template-columns:1fr;} }
   </style>
   <link rel="stylesheet" href="/theme.css">
-  <script src="/theme.js"></script>
+  <script src="/theme.js" integrity="sha384-d2xcfrHxhtaF6o8PqwGi9HibqxACG/mj89IOVmdn+DU1s4Ge9rOdv7hirHvc3cfE"></script>
+  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-EV3BRUiPXdwUaRKr8c3HP4DPajEWWtGXx8fwLIYeTr/CiecBjT9y8zItYiYXjw47" />
+  <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-vdeS2zYANiS0wpawXq3AtJhqtf+u7fUw8XRCyNjerbmccqIS0emduQqxCePL6/cZ" />
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
@@ -96,7 +105,7 @@
       <a href="/team.html" class="nav-tag">Team</a>
       <a href="/waitlist.html" class="nav-cta">★ Waitlist</a>
       <a href="/operator/" class="nav-tag active">Operator Portal</a>
-      <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
+      <button class="theme-toggle" type="button" id="themeToggle"></button>
       <button class="btn-signin" type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true">Sign In</button>
     </div>
   </nav>
@@ -256,17 +265,27 @@
         <details class="trace" id="wifiSection" data-for="long_term_monitoring">
           <summary>Private provisioning <span class="wip-badge">Never on-chain</span></summary>
           <div class="trace-body">
-            <p class="helper">WiFi networks the device may join. Goes only to the device itself: never sent to April Gate, never stored, never on-chain.</p>
-            <!-- Grayed out until device discovery exists (later): the values will
-                 be written straight to the discovered device. They are never part
-                 of the form payload. -->
-            <fieldset class="wifi-off" disabled aria-describedby="wifiSoon">
-              <div class="wifi-row">
-                <div class="field"><label for="wifiSsid">WiFi SSID</label><input type="text" id="wifiSsid" maxlength="32" autocomplete="off" placeholder="Network name" /></div>
-                <div class="field"><label for="wifiPass">WiFi password</label><input type="password" id="wifiPass" maxlength="63" autocomplete="off" placeholder="Required if SSID is set" /></div>
+            <p class="helper">The provisioning key lets your team set or change WiFi on these devices on-site, over Bluetooth. April Gate keeps only its public half; the private half goes in your company password manager.</p>
+
+            <div id="orgKeyNote" class="trace-route" hidden></div>
+            <div id="newKeyArea">
+              <button type="button" class="add-btn" id="genKey"
+                      title="Needed to set or change WiFi on your devices after they arrive.">Generate provisioning key</button>
+              <div class="field">
+                <label for="provKeyPub">Provisioning key <span class="opt">(public key)</span></label>
+                <input type="text" id="provKeyPub" readonly placeholder="Not generated yet" />
+                <div class="helper" id="provKeyFp"></div>
               </div>
-            </fieldset>
-            <div class="helper" id="wifiSoon">Available once a device is discovered nearby (coming soon).</div>
+              <button type="button" class="add-btn" id="saveKey" disabled>Save key</button>
+              <label class="check"><input type="checkbox" id="keySaved" disabled /> I've saved the provisioning key</label>
+            </div>
+            <span id="err-provkey"></span>
+
+            <p class="helper" style="margin-top:1rem;">WiFi is set on the device itself after it arrives: open the monitor and choose <b>Set up WiFi on device</b>. WiFi is never sent to April Gate.</p>
+            <div class="field">
+              <label for="smsNumber">Operator SMS number <span class="opt">(coming soon)</span></label>
+              <input type="tel" id="smsNumber" disabled placeholder="Coming soon" />
+            </div>
           </div>
         </details>
 
@@ -280,210 +299,37 @@
             </div>
             <div class="two-col">
               <div class="field">
-                <label for="opEmail">Email</label>
+                <label for="opEmail">Email <span class="opt">(optional)</span></label>
                 <input type="email" id="opEmail" maxlength="200" placeholder="name@company.com" />
               </div>
               <div class="field">
-                <label for="opPhone">Phone</label>
+                <label for="opPhone">Phone <span class="opt">(optional)</span></label>
                 <input type="tel" id="opPhone" maxlength="40" placeholder="+1 312 555 0100" />
               </div>
             </div>
-            <div class="helper">An email or a phone number is required.</div>
             <span id="err-operator"></span>
           </div>
         </details>
 
         <button type="submit" class="submit-btn" id="submitBtn">Create Shipment</button>
       </form>
+
+      <dialog id="keyDialog" aria-labelledby="keyDialogTitle">
+        <h2 id="keyDialogTitle">Save your provisioning key</h2>
+        <div id="keyShow">
+          <p class="dlg-warn">Save this in your company password manager (1Password or similar). April Gate can't recover it.</p>
+          <textarea id="keyText" readonly rows="2" spellcheck="false" autocomplete="off"></textarea>
+          <div class="dlg-actions">
+            <button type="button" class="add-btn" id="copyKey">Copy</button>
+            <button type="button" class="add-btn" id="downloadKey">Download</button>
+          </div>
+          <p class="helper">This is the only time it's shown. Once you close this window it's gone from this page.</p>
+        </div>
+        <div class="dlg-actions" style="justify-content:flex-end;"><button type="button" class="add-btn" id="closeKey">Close</button></div>
+      </dialog>
     </div>
   </main>
 
-  <script type="module">
-    import {
-      READING_INTERVALS_MIN, DEFAULT_READING_INTERVAL_MIN, ESTIMATED_DURATIONS,
-      SHIPMENT_CADENCES, MONITOR_CADENCES, MOBILITY_OPTIONS,
-      validateDeploymentFields, validatePrivateProvisioning,
-    } from "/shared/deployment-options.js";
-
-    const TIER_MIN = { Essential:1, Assured:4, Fortified:4 };
-    const TIER_TIP = {
-      Essential:"Single-device attestation. Cheapest tier. Suitable for low-value shipments.",
-      Assured:"4-device deployment. Standard tier for pharma / high-value cargo.",
-      Fortified:"4-device ruggedized deployment. Cellular/satellite backup. For critical shipments."
-    };
-    const PRESETS = { frozen:{min:-25,max:-15}, refrigerated:{min:2,max:8}, cool:{min:8,max:15}, ambient:{min:15,max:25} };
-    const SHIPMENT_CADENCE_NOTE = "Parametric insurance payouts often require immediate chain anchoring. For routine shipments, hourly or end-of-shipment batching reduces cost without affecting audit integrity.";
-
-    const el = (id) => document.getElementById(id);
-    const tier = el("tier"), tempPreset = el("tempPreset"), numDevices = el("numDevices"),
-          form = el("shipForm"), submitBtn = el("submitBtn"), topError = el("topError");
-    let type = new URLSearchParams(location.search).get("type") === "monitoring" ? "long_term_monitoring" : "shipment";
-
-    const fillSelect = (sel, opts, def) => {
-      sel.innerHTML = opts.map(o => '<option value="' + o.value + '"' + (o.value === def ? " selected" : "") + ">" + o.label + "</option>").join("");
-    };
-    fillSelect(el("interval"), READING_INTERVALS_MIN.map(m => ({ value:String(m), label:m + " min" })), String(DEFAULT_READING_INTERVAL_MIN));
-    fillSelect(el("duration"), ESTIMATED_DURATIONS, "2_4d");
-    fillSelect(el("mobility"), MOBILITY_OPTIONS, "stays_put");
-
-    function setError(id, on){ el(id).closest(".field").classList.toggle("has-error", !!on); }
-
-    // ── Tabs ──
-    const cadenceOptions = () => type === "shipment" ? SHIPMENT_CADENCES : MONITOR_CADENCES;
-    function onCadenceChange(){
-      const c = cadenceOptions().find(o => o.value === el("cadence").value);
-      el("cadenceHelp").textContent = type === "shipment" ? SHIPMENT_CADENCE_NOTE : (c && c.help) || "";
-    }
-    function applyType(){
-      document.querySelectorAll(".type-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.type === type)));
-      document.querySelectorAll("[data-for]").forEach(n => { n.hidden = n.dataset.for !== type; });
-      const mon = type === "long_term_monitoring";
-      el("nameLabel").textContent = mon ? "Monitor name" : "Shipment name";
-      el("name").placeholder = mon ? "e.g., NE corner cold room" : "e.g., Insulin batch #4471 — BOS→DEN";
-      el("cadenceLabel").textContent = mon ? "Blockchain proof cadence" : "Chain anchor cadence";
-      const opts = cadenceOptions();
-      fillSelect(el("cadence"), opts, (opts.find(o => o.isDefault) || opts[0]).value);
-      onCadenceChange();
-      submitBtn.textContent = mon ? "Create Monitor" : "Create Shipment";
-      document.title = "April Gate — New " + (mon ? "Monitor" : "Shipment");
-      const url = new URL(location.href);
-      if (mon) url.searchParams.set("type", "monitoring"); else url.searchParams.delete("type");
-      history.replaceState(null, "", url);
-      topError.classList.remove("show");
-    }
-    document.querySelectorAll(".type-tab").forEach(b => b.addEventListener("click", () => { type = b.dataset.type; applyType(); }));
-    el("cadence").addEventListener("change", onCadenceChange);
-
-    // ── Existing behaviour: tier, temperature presets, route mirror ──
-    function onTierChange(){
-      const min = TIER_MIN[tier.value];
-      numDevices.min = min;
-      if (!numDevices.value || parseInt(numDevices.value,10) < min) numDevices.value = min;
-      el("devHelper").textContent = "Recommended: " + min;
-      el("tierHelp").textContent = TIER_TIP[tier.value];
-    }
-    function onPresetChange(){ el("customTemp").classList.toggle("hidden", tempPreset.value !== "custom"); }
-    tier.addEventListener("change", onTierChange);
-    tempPreset.addEventListener("change", onPresetChange);
-    onTierChange(); onPresetChange();
-    function syncRoute(){
-      el("traceFrom").textContent = el("origin").value.trim() || "—";
-      el("traceTo").textContent = el("destination").value.trim() || "—";
-    }
-    el("origin").addEventListener("input", syncRoute);
-    el("destination").addEventListener("input", syncRoute);
-    syncRoute();
-
-    // ── Mobility → GPS policy (derived; the server derives it too) ──
-    function onMobilityChange(){
-      const travels = el("mobility").value === "travels";
-      el("mobilityHelp").classList.toggle("hidden", !travels);
-      el("gpsLine").classList.toggle("hidden", !travels);   // hidden when it stays put
-    }
-    el("mobility").addEventListener("change", onMobilityChange);
-    onMobilityChange();
-
-    function resolveTemp(){
-      if (tempPreset.value === "custom") {
-        const mn = parseFloat(el("tempMin").value), mx = parseFloat(el("tempMax").value);
-        if (Number.isNaN(mn) || Number.isNaN(mx)) return null;
-        return { min:mn, max:mx };
-      }
-      return PRESETS[tempPreset.value];
-    }
-    function showInline(errId, msg, section){
-      const span = el(errId);
-      span.textContent = msg || "";
-      span.style.display = msg ? "block" : "none";
-      if (msg && section) el(section).open = true;
-    }
-
-    applyType();
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      topError.classList.remove("show");
-      let ok = true;
-      const mon = type === "long_term_monitoring";
-
-      const name = el("name").value.trim();
-      setError("name", !name); if (!name) ok = false;
-
-      const temp = resolveTemp();
-      const nd = parseInt(numDevices.value,10);
-      const badDevices = !Number.isInteger(nd) || nd < TIER_MIN[tier.value];
-      setError("numDevices", badDevices); if (badDevices) ok = false;
-
-      const payload = {
-        type, name, tier: tier.value,
-        temp_c_min: temp ? temp.min : null, temp_c_max: temp ? temp.max : null,
-        num_devices: nd,
-        reading_interval_min: Number(el("interval").value),
-        anchor_cadence: el("cadence").value,
-        notes: el("notes").value.trim(),
-      };
-      if (mon) {
-        payload.deployment_location = el("location").value.trim();
-        payload.mobility = el("mobility").value;
-        setError("location", !payload.deployment_location); if (!payload.deployment_location) ok = false;
-      } else {
-        payload.estimated_duration = el("duration").value;
-        payload.origin = el("origin").value.trim();
-        payload.destination = el("destination").value.trim();
-        const qtyRaw = el("quantity").value.trim();
-        const qty = qtyRaw === "" ? null : Number(qtyRaw);
-        const badQty = qty !== null && !(Number.isFinite(qty) && qty > 0);
-        setError("quantity", badQty);
-        if (badQty) { ok = false; el("traceSection").open = true; }
-        payload.traceability_lot_code = el("tlc").value.trim();
-        payload.product = el("product").value.trim();
-        payload.quantity = qty;
-        payload.quantity_unit = el("quantityUnit").value.trim();
-      }
-
-      // Same rules as the server (shared module).
-      const v = validateDeploymentFields(type, payload);
-      const tempErr = !temp || (!v.ok && /temperature/i.test(v.error));
-      el("err-temp").closest(".field").classList.toggle("has-error", tempErr);
-      if (tempErr) ok = false;
-      const cadErr = !v.ok && /cadence/i.test(v.error) ? v.error : "";
-      el("err-cadence").textContent = cadErr || "Proof cadence cannot be shorter than the reading interval.";
-      setError("cadence", !!cadErr); if (cadErr) ok = false;
-
-      // Private provisioning — sent separately, never part of the config.
-      // WiFi is deliberately absent: it only ever goes to the device.
-      payload.private_provisioning = {
-        operator: { name: el("opName").value.trim(), email: el("opEmail").value.trim(), phone: el("opPhone").value.trim() },
-      };
-      const p = validatePrivateProvisioning(type, payload.private_provisioning);
-      const opErr = p.ok ? "" : p.error;
-      showInline("err-operator", opErr, "operatorSection");
-      if (opErr) ok = false;
-
-      if (ok && !v.ok) { topError.textContent = v.error; topError.classList.add("show"); ok = false; }
-      if (!ok) return;
-
-      submitBtn.disabled = true; const orig = submitBtn.textContent;
-      submitBtn.textContent = "Creating on devnet…";
-      try {
-        const res = await fetch("/api/shipments/create", {
-          method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
-        });
-        // Read as text first: a missing Functions bundle answers with an empty
-        // 405 or HTML, and res.json() would hide the real failure.
-        const body = await res.text();
-        let data = null;
-        try { data = body ? JSON.parse(body) : null; } catch (_) {}
-        if (!data) throw new Error("Server returned a non-JSON response (HTTP " + res.status + "). The API may not be deployed.");
-        if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
-        location.href = "/operator/shipment/" + encodeURIComponent(data.shipment_id) + "?created=1";
-      } catch (err) {
-        submitBtn.disabled = false; submitBtn.textContent = orig;
-        topError.textContent = "Could not create " + (mon ? "monitor" : "shipment") + ": " + err.message;
-        topError.classList.add("show");
-        topError.scrollIntoView({ behavior:"smooth", block:"center" });
-      }
-    });
-  </script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-p6ceBGf3JYDDmb+aUYJY9n9xJZc4AYn+dJxKe1X7S/REHLhbx4kbxNOUY0kUkY8Q"></script>
 </body>
 </html>

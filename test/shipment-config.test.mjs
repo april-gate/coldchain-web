@@ -18,7 +18,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  CONFIG_VERSION,
+  CONFIG_VERSION_FOR,
   SUPPORTED_CONFIG_VERSIONS,
   canonicalConfigString,
   configCommitmentHex,
@@ -48,11 +48,11 @@ const EXPECTED_STRING =
 const EXPECTED_SHA256 =
   "1922073e5ba28416fc0006bb2240af0f8749bfd4b89f058bd63eb7f37cbbfe1b";
 
-test("v1.0 and v2.0 are still supported; new deployments are created as v3.0", () => {
+test("v1.0 and v2.0 are still supported; new shipments are created as v3.0", () => {
   // v1.0 / v2.0 shipments are anchored on devnet and used in demos. Never drop them.
   assert.ok(SUPPORTED_CONFIG_VERSIONS.includes("v1.0"));
   assert.ok(SUPPORTED_CONFIG_VERSIONS.includes("v2.0"));
-  assert.equal(CONFIG_VERSION, "v3.0");
+  assert.equal(CONFIG_VERSION_FOR.shipment, "v3.0");
 });
 
 test("canonicalizes the pinned document to the exact expected string", () => {

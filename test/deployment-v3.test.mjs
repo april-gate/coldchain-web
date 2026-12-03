@@ -112,8 +112,10 @@ test("only the listed intervals, cadences and durations are accepted, per type",
   assert.equal(validateDeploymentFields("warehouse", shipIn).ok, false);
 });
 
-test("operator info needs an email or a phone", () => {
-  assert.equal(validatePrivateProvisioning("shipment", { operator: { name: "Jo" } }).ok, false);
+test("operator info is entirely optional; only entered values are format-checked", () => {
+  assert.ok(validatePrivateProvisioning("shipment", {}).ok);
+  assert.ok(validatePrivateProvisioning("long_term_monitoring", { operator: {} }).ok);
+  assert.ok(validatePrivateProvisioning("shipment", { operator: { name: "Jo" } }).ok);
   assert.ok(validatePrivateProvisioning("shipment", { operator: { email: "jo@x.co" } }).ok);
   assert.ok(validatePrivateProvisioning("shipment", { operator: { phone: "+1 312 555 0100" } }).ok);
   assert.equal(validatePrivateProvisioning("shipment", { operator: { email: "nope" } }).ok, false);

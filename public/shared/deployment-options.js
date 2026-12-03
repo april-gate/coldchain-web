@@ -112,7 +112,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Validate private provisioning. NEVER anchored, never in the config document.
- *   operator: { name?, email?, phone? } — email or phone required.
+ *   operator: { name?, email?, phone? } — all optional. Who actually buys and
+ *   owns a deployment comes from the signed-in account, not from these fields;
+ *   they are only a contact the operator chooses to note.
  * WiFi credentials are never accepted: they go only to the device itself
  * (on-site provisioning, later), never to the server or its database.
  * Returns { ok: true, operator } or { ok: false, error }.
@@ -129,7 +131,6 @@ export function validatePrivateProvisioning(type, data) {
     email: str(op.email, 200),
     phone: str(op.phone, 40),
   };
-  if (!operator.email && !operator.phone) return fail("Operator info: enter an email or a phone number.");
   if (operator.email && !EMAIL_RE.test(operator.email)) return fail("Operator info: that email address doesn't look right.");
   if (operator.phone && !/^[+()\d\s.-]{5,40}$/.test(operator.phone)) return fail("Operator info: that phone number doesn't look right.");
   return { ok: true, operator };

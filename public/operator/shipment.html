@@ -119,7 +119,7 @@
       var MOBILITY_LABEL = { stays_put:"Stays put", travels:"Travels with its contents" };
       var GPS_LABEL = { at_install_then_on_command:"At install, then on command", always_on:"Always on" };
       function v3doc(s){
-        try { var d = s.config_json ? JSON.parse(s.config_json) : null; return d && d.version === "v3.0" ? d : null; }
+        try { var d = s.config_json ? JSON.parse(s.config_json) : null; return d && /^v3\./.test(d.version) ? d : null; }
         catch (e) { return null; }
       }
       function isMonitor(s){ return s.type === "long_term_monitoring"; }
@@ -141,7 +141,9 @@
         if (d.type === "long_term_monitoring") {
           out += row("Location", esc(d.deployment_location||"—")) +
                  row("Mobility", esc(MOBILITY_LABEL[d.mobility] || d.mobility)) +
-                 row("GPS policy", esc(GPS_LABEL[d.gps_policy] || d.gps_policy));
+                 row("GPS policy", esc(GPS_LABEL[d.gps_policy] || d.gps_policy)) +
+                 (d.provisioning_key_fingerprint
+                   ? row("Provisioning key", "fingerprint " + esc(d.provisioning_key_fingerprint.slice(0, 8)) + "…") : "");
         } else {
           out += row("Estimated duration", esc(DURATION_LABEL[d.estimated_duration] || d.estimated_duration)) +
                  row("Origin", esc(d.origin||"—")) +
@@ -316,7 +318,10 @@
 
           var devicesHtml = '<div class="card" id="devicesCard"><h2>Assigned Devices</h2>' +
                             '<p class="muted" id="devicesBody">Reading assignments from devnet…</p></div>';
+          var setupHtml = (res.j.ok && isMonitor(s))
+            ? '<a class="btn-secondary" href="/operator/device-setup?id='+encodeURIComponent(shipmentId)+'">Set up WiFi on device</a>' : '';
           var actionsHtml = '<div class="actions"><a class="btn-primary" href="/operator/dashboard?shipment='+encodeURIComponent(shipmentId)+'">Dashboard →</a>' +
+                            setupHtml +
                             '<a class="btn-secondary" href="/verify/'+encodeURIComponent(shipmentId)+'" target="_blank" rel="noopener">View Verify Page ↗</a>' +
                             '<a class="btn-secondary" href="/operator/">Back to list</a></div>';
           contentEl.innerHTML = headHtml + metaHtml + devicesHtml + actionsHtml;

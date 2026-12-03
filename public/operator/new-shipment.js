@@ -1,0 +1,261 @@
+import {
+  READING_INTERVALS_MIN, DEFAULT_READING_INTERVAL_MIN, ESTIMATED_DURATIONS,
+  SHIPMENT_CADENCES, MONITOR_CADENCES, MOBILITY_OPTIONS,
+  validateDeploymentFields, validatePrivateProvisioning,
+} from "/shared/deployment-options.js";
+import { generateProvisioningKey, fingerprintShort } from "/shared/provisioning.js";
+
+const TIER_MIN = { Essential:1, Assured:4, Fortified:4 };
+const TIER_TIP = {
+  Essential:"Single-device attestation. Cheapest tier. Suitable for low-value shipments.",
+  Assured:"4-device deployment. Standard tier for pharma / high-value cargo.",
+  Fortified:"4-device ruggedized deployment. Cellular/satellite backup. For critical shipments."
+};
+const PRESETS = { frozen:{min:-25,max:-15}, refrigerated:{min:2,max:8}, cool:{min:8,max:15}, ambient:{min:15,max:25} };
+const SHIPMENT_CADENCE_NOTE = "Parametric insurance payouts often require immediate chain anchoring. For routine shipments, hourly or end-of-shipment batching reduces cost without affecting audit integrity.";
+
+const el = (id) => document.getElementById(id);
+const tier = el("tier"), tempPreset = el("tempPreset"), numDevices = el("numDevices"),
+      form = el("shipForm"), submitBtn = el("submitBtn"), topError = el("topError");
+let type = new URLSearchParams(location.search).get("type") === "monitoring" ? "long_term_monitoring" : "shipment";
+
+const fillSelect = (sel, opts, def) => {
+  sel.innerHTML = opts.map(o => '<option value="' + o.value + '"' + (o.value === def ? " selected" : "") + ">" + o.label + "</option>").join("");
+};
+fillSelect(el("interval"), READING_INTERVALS_MIN.map(m => ({ value:String(m), label:m + " min" })), String(DEFAULT_READING_INTERVAL_MIN));
+fillSelect(el("duration"), ESTIMATED_DURATIONS, "2_4d");
+fillSelect(el("mobility"), MOBILITY_OPTIONS, "stays_put");
+
+function setError(id, on){ el(id).closest(".field").classList.toggle("has-error", !!on); }
+
+// ── Tabs ──
+const cadenceOptions = () => type === "shipment" ? SHIPMENT_CADENCES : MONITOR_CADENCES;
+function onCadenceChange(){
+  const c = cadenceOptions().find(o => o.value === el("cadence").value);
+  el("cadenceHelp").textContent = type === "shipment" ? SHIPMENT_CADENCE_NOTE : (c && c.help) || "";
+}
+function applyType(){
+  document.querySelectorAll(".type-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.type === type)));
+  document.querySelectorAll("[data-for]").forEach(n => { n.hidden = n.dataset.for !== type; });
+  const mon = type === "long_term_monitoring";
+  el("nameLabel").textContent = mon ? "Monitor name" : "Shipment name";
+  el("name").placeholder = mon ? "e.g., NE corner cold room" : "e.g., Insulin batch #4471 — BOS→DEN";
+  el("cadenceLabel").textContent = mon ? "Blockchain proof cadence" : "Chain anchor cadence";
+  const opts = cadenceOptions();
+  fillSelect(el("cadence"), opts, (opts.find(o => o.isDefault) || opts[0]).value);
+  onCadenceChange();
+  submitBtn.textContent = mon ? "Create Monitor" : "Create Shipment";
+  document.title = "April Gate — New " + (mon ? "Monitor" : "Shipment");
+  const url = new URL(location.href);
+  if (mon) url.searchParams.set("type", "monitoring"); else url.searchParams.delete("type");
+  history.replaceState(null, "", url);
+  topError.classList.remove("show");
+}
+document.querySelectorAll(".type-tab").forEach(b => b.addEventListener("click", () => { type = b.dataset.type; applyType(); }));
+el("cadence").addEventListener("change", onCadenceChange);
+
+// ── Existing behaviour: tier, temperature presets, route mirror ──
+function onTierChange(){
+  const min = TIER_MIN[tier.value];
+  numDevices.min = min;
+  if (!numDevices.value || parseInt(numDevices.value,10) < min) numDevices.value = min;
+  el("devHelper").textContent = "Recommended: " + min;
+  el("tierHelp").textContent = TIER_TIP[tier.value];
+}
+function onPresetChange(){ el("customTemp").classList.toggle("hidden", tempPreset.value !== "custom"); }
+tier.addEventListener("change", onTierChange);
+tempPreset.addEventListener("change", onPresetChange);
+onTierChange(); onPresetChange();
+function syncRoute(){
+  el("traceFrom").textContent = el("origin").value.trim() || "—";
+  el("traceTo").textContent = el("destination").value.trim() || "—";
+}
+el("origin").addEventListener("input", syncRoute);
+el("destination").addEventListener("input", syncRoute);
+syncRoute();
+
+// ── Mobility → GPS policy (derived; the server derives it too) ──
+function onMobilityChange(){
+  const travels = el("mobility").value === "travels";
+  el("mobilityHelp").classList.toggle("hidden", !travels);
+  el("gpsLine").classList.toggle("hidden", !travels);   // hidden when it stays put
+}
+el("mobility").addEventListener("change", onMobilityChange);
+onMobilityChange();
+
+function resolveTemp(){
+  if (tempPreset.value === "custom") {
+    const mn = parseFloat(el("tempMin").value), mx = parseFloat(el("tempMax").value);
+    if (Number.isNaN(mn) || Number.isNaN(mx)) return null;
+    return { min:mn, max:mx };
+  }
+  return PRESETS[tempPreset.value];
+}
+function showInline(errId, msg, section){
+  const span = el(errId);
+  span.textContent = msg || "";
+  span.style.display = msg ? "block" : "none";
+  if (msg && section) el(section).open = true;
+}
+
+applyType();
+
+// Theme toggle (no inline handlers: this page runs under a strict CSP).
+el("themeToggle").addEventListener("click", () => window.toggleTheme && window.toggleTheme());
+
+// ── Provisioning key (monitors) ────────────────────────────────────────────
+// Generated in this browser. Only the PUBLIC key is ever sent; the private key
+// text exists only while the Save dialog is open, then is dropped.
+let provKey = null;              // { publicKey, fingerprint }
+let privateKeyText = null;       // only between Generate and closing the dialog
+
+// One provisioning key per organization. Organizations arrive with sign-in;
+// until then there is no stored org key to reuse.
+// TODO(sign-in): look up the signed-in org's provisioning public key.
+async function orgProvisioningKey(){ return null; }
+
+(async () => {
+  const org = await orgProvisioningKey();
+  if (!org) return;
+  provKey = org;
+  el("newKeyArea").hidden = true;
+  el("orgKeyNote").hidden = false;
+  el("orgKeyNote").textContent = "Using your organization's provisioning key (fingerprint " + fingerprintShort(org.fingerprint) + ")";
+})();
+
+el("genKey").addEventListener("click", async () => {
+  const k = await generateProvisioningKey();
+  provKey = { publicKey: k.publicKey, fingerprint: k.fingerprint };
+  privateKeyText = k.privateKeyText;
+  el("provKeyPub").value = k.publicKey;
+  el("provKeyFp").textContent = "Fingerprint " + fingerprintShort(k.fingerprint);
+  el("genKey").textContent = "Generate a different key";
+  el("saveKey").disabled = false;
+  el("saveKey").textContent = "Save key";
+  el("keySaved").checked = false;
+  el("keySaved").disabled = true;       // enabled once the key has been shown
+  showInline("err-provkey", "");
+});
+
+const dialog = el("keyDialog");
+el("saveKey").addEventListener("click", () => {
+  if (!privateKeyText) return;
+  el("keyText").value = privateKeyText;
+  dialog.showModal();
+});
+el("copyKey").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(el("keyText").value); el("copyKey").textContent = "Copied"; }
+  catch { el("keyText").select(); el("copyKey").textContent = "Press Ctrl/Cmd+C"; }
+});
+el("downloadKey").addEventListener("click", () => {
+  const text = "April Gate provisioning key (private). Keep it in your company password manager.\n" +
+               "Fingerprint: " + provKey.fingerprint + "\n\n" + el("keyText").value + "\n";
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = "april-gate-provisioning-key-" + provKey.fingerprint.slice(0, 8) + ".txt";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+function closeKeyDialog(){
+  // Shown once: drop the private key from the page for good.
+  el("keyText").value = "";
+  privateKeyText = null;
+  el("saveKey").disabled = true;
+  el("saveKey").textContent = "Key shown — saved?";
+  el("keySaved").disabled = false;
+  el("copyKey").textContent = "Copy";
+  if (dialog.open) dialog.close();
+}
+el("closeKey").addEventListener("click", closeKeyDialog);
+dialog.addEventListener("cancel", (e) => { e.preventDefault(); closeKeyDialog(); });
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  topError.classList.remove("show");
+  let ok = true;
+  const mon = type === "long_term_monitoring";
+
+  const name = el("name").value.trim();
+  setError("name", !name); if (!name) ok = false;
+
+  const temp = resolveTemp();
+  const nd = parseInt(numDevices.value,10);
+  const badDevices = !Number.isInteger(nd) || nd < TIER_MIN[tier.value];
+  setError("numDevices", badDevices); if (badDevices) ok = false;
+
+  const payload = {
+    type, name, tier: tier.value,
+    temp_c_min: temp ? temp.min : null, temp_c_max: temp ? temp.max : null,
+    num_devices: nd,
+    reading_interval_min: Number(el("interval").value),
+    anchor_cadence: el("cadence").value,
+    notes: el("notes").value.trim(),
+  };
+  if (mon) {
+    payload.provisioning_key = provKey ? provKey.publicKey : "";
+    const keyErr = !provKey ? "Generate a provisioning key first."
+                 : (!el("orgKeyNote").hidden || el("keySaved").checked) ? ""
+                 : "Save the provisioning key, then tick \"I've saved the provisioning key\".";
+    showInline("err-provkey", keyErr, "wifiSection");
+    if (keyErr) ok = false;
+    payload.deployment_location = el("location").value.trim();
+    payload.mobility = el("mobility").value;
+    setError("location", !payload.deployment_location); if (!payload.deployment_location) ok = false;
+  } else {
+    payload.estimated_duration = el("duration").value;
+    payload.origin = el("origin").value.trim();
+    payload.destination = el("destination").value.trim();
+    const qtyRaw = el("quantity").value.trim();
+    const qty = qtyRaw === "" ? null : Number(qtyRaw);
+    const badQty = qty !== null && !(Number.isFinite(qty) && qty > 0);
+    setError("quantity", badQty);
+    if (badQty) { ok = false; el("traceSection").open = true; }
+    payload.traceability_lot_code = el("tlc").value.trim();
+    payload.product = el("product").value.trim();
+    payload.quantity = qty;
+    payload.quantity_unit = el("quantityUnit").value.trim();
+  }
+
+  // Same rules as the server (shared module).
+  const v = validateDeploymentFields(type, payload);
+  const tempErr = !temp || (!v.ok && /temperature/i.test(v.error));
+  el("err-temp").closest(".field").classList.toggle("has-error", tempErr);
+  if (tempErr) ok = false;
+  const cadErr = !v.ok && /cadence/i.test(v.error) ? v.error : "";
+  el("err-cadence").textContent = cadErr || "Proof cadence cannot be shorter than the reading interval.";
+  setError("cadence", !!cadErr); if (cadErr) ok = false;
+
+  // Private provisioning — sent separately, never part of the config.
+  // WiFi is deliberately absent: it only ever goes to the device.
+  payload.private_provisioning = {
+    operator: { name: el("opName").value.trim(), email: el("opEmail").value.trim(), phone: el("opPhone").value.trim() },
+  };
+  const p = validatePrivateProvisioning(type, payload.private_provisioning);
+  const opErr = p.ok ? "" : p.error;
+  showInline("err-operator", opErr, "operatorSection");
+  if (opErr) ok = false;
+
+  if (ok && !v.ok) { topError.textContent = v.error; topError.classList.add("show"); ok = false; }
+  if (!ok) return;
+
+  submitBtn.disabled = true; const orig = submitBtn.textContent;
+  submitBtn.textContent = "Creating on devnet…";
+  try {
+    const res = await fetch("/api/shipments/create", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
+    });
+    // Read as text first: a missing Functions bundle answers with an empty
+    // 405 or HTML, and res.json() would hide the real failure.
+    const body = await res.text();
+    let data = null;
+    try { data = body ? JSON.parse(body) : null; } catch (_) {}
+    if (!data) throw new Error("Server returned a non-JSON response (HTTP " + res.status + "). The API may not be deployed.");
+    if (!res.ok || !data.ok) throw new Error(data.error || ("HTTP " + res.status));
+    location.href = "/operator/shipment/" + encodeURIComponent(data.shipment_id) + "?created=1";
+  } catch (err) {
+    submitBtn.disabled = false; submitBtn.textContent = orig;
+    topError.textContent = "Could not create " + (mon ? "monitor" : "shipment") + ": " + err.message;
+    topError.classList.add("show");
+    topError.scrollIntoView({ behavior:"smooth", block:"center" });
+  }
+});
