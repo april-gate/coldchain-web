@@ -17,3 +17,13 @@
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
+
+# Scripts pinned by SRI must never be served from a stale browser cache: a
+# cached old copy would fail its new integrity hash and the page would break
+# until the cache expired. Revalidate every time (cheap: ETag / 304).
+/shared/*
+  Cache-Control: no-cache
+/operator/*.js
+  Cache-Control: no-cache
+/theme.js
+  Cache-Control: no-cache
