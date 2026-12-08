@@ -55,7 +55,7 @@ test("garbage is not accepted as a provisioning key", async () => {
 test("genuine device: discover, send WiFi, device stores it and reports SSIDs only", async () => {
   const { mock, loaded } = await setup();
   const device = await discoverDevice(mock.transport, mock.registry);
-  assert.equal(device.serial, "MOCK-0123456789");
+  assert.equal(device.serial, "0123d7acbc349f9e");
   assert.ok(device.visible_networks.includes("AprilGate-Lab"));
   const res = await sendWifi(mock.transport, device, loaded.signingKey, NETS);
   assert.deepEqual(res.ssids, ["AprilGate-Lab", "Guest"]);

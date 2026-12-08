@@ -1,27 +1,30 @@
 /**
  * April Gate — MOCK monitor device speaking ag-prov/1 (see provisioning.js).
  *
- * Stand-in for the firmware until it supports the Bluetooth handshake. The
- * device-setup page uses it only behind the ?mock_device=1 flag; tests use it
- * directly. It behaves like the firmware spec (Part B2/B3):
- *   - proves itself with its identity key (P-256) over the portal's challenge
- *   - issues single-use challenges
- *   - accepts exactly one operation, set_wifi, signed by the provisioning key
- *     from its committed config; anything else is refused and security-logged
- *   - backs off after 5 failed signature attempts
- *   - keeps ≤ 4 networks in memory and reports only their SSIDs
+ * Mirrors the firmware rules (coldchain-firmware V3 BLE/WiFi doc, section 5):
+ *   - hello: checks the protocol, proves identity (P-256) over the portal's
+ *     challenge, reports visible and configured networks (names only)
+ *   - get_challenge: one outstanding challenge, replaced by a new request,
+ *     expires after 60 s
+ *   - set_wifi, the only operation: rate limit → not_provisioned → consume
+ *     challenge → verify signature → decrypt → validate → apply. The list is the
+ *     complete new state; {ssid, keep:true} keeps a stored password.
+ *   - back-off after 5 consecutive bad signatures: 30 s × 2^(n−5), max 1 h
+ * The device-setup page uses it only behind ?mock_device=1; tests use it directly.
  *
- * `counterfeit: true` simulates a fake device: it holds a different identity
- * key from the one registered for its serial.
+ * Options: provisioningPublicKey (null → not provisioned), counterfeit (holds a
+ * different identity key from the one registered for its serial), networks
+ * (initial stored list of {ssid,password}), now (clock, for tests).
  */
 
 import {
   b64u, randomBytes, helloMessage, payloadHash, setWifiMessage, decryptWifi,
-  OP_SET_WIFI, MAX_WIFI_NETWORKS,
+  OP_SET_WIFI, MAX_WIFI_NETWORKS, PROTOCOL,
 } from "./provisioning.js";
 
-const SERIAL = "MOCK-0123456789";
+const SERIAL = "0123d7acbc349f9e";
 const DEVICE_ID = "mock-device-01";
+const CHALLENGE_TTL_MS = 60000;
 
 async function identityKeys() {
   const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
@@ -31,17 +34,40 @@ async function identityKeys() {
   return { sign: kp.privateKey, ecdh, pub: b64u.enc(await crypto.subtle.exportKey("raw", kp.publicKey)) };
 }
 
-export async function createMockDevice({ provisioningPublicKey, counterfeit = false, now = () => Date.now() }) {
+const bytes = (s) => new TextEncoder().encode(s).length;
+
+/** Firmware validation + `keep` resolution. Returns the new list or null (bad_payload). */
+function resolveNetworks(entries, stored) {
+  if (!Array.isArray(entries) || entries.length > MAX_WIFI_NETWORKS) return null;
+  const seen = new Set();
+  const next = [];
+  for (const e of entries) {
+    if (!e || typeof e.ssid !== "string" || bytes(e.ssid) < 1 || bytes(e.ssid) > 32 || seen.has(e.ssid)) return null;
+    seen.add(e.ssid);
+    if (e.keep === true) {
+      const old = stored.find((n) => n.ssid === e.ssid);
+      if (!old) return null;
+      next.push({ ssid: e.ssid, password: old.password });
+    } else {
+      if (typeof e.password !== "string" || bytes(e.password) < 8 || bytes(e.password) > 63) return null;
+      next.push({ ssid: e.ssid, password: e.password });
+    }
+  }
+  return next;
+}
+
+export async function createMockDevice({ provisioningPublicKey, counterfeit = false, networks = [], now = () => Date.now() }) {
   const genuine = await identityKeys();
   const own = counterfeit ? await identityKeys() : genuine;     // what this device actually holds
-  const provKey = await crypto.subtle.importKey("raw", b64u.dec(provisioningPublicKey),
-    { name: "Ed25519" }, false, ["verify"]);
+  const provKey = provisioningPublicKey
+    ? await crypto.subtle.importKey("raw", b64u.dec(provisioningPublicKey), { name: "Ed25519" }, false, ["verify"])
+    : null;
 
   const state = {
     received: [],          // message types, in order (tests check nothing sensitive was sent)
     securityLog: [],
-    networks: [],
-    challenge: null,       // the one outstanding challenge, or null
+    networks: networks.map((n) => ({ ...n })),
+    challenge: null,       // { value, at } — the one outstanding challenge
     failures: 0,
     lockedUntil: 0,
   };
@@ -51,6 +77,7 @@ export async function createMockDevice({ provisioningPublicKey, counterfeit = fa
     state.received.push(msg && msg.type);
     switch (msg && msg.type) {
       case "hello": {
+        if (msg.protocol !== PROTOCOL) return fail("unsupported_protocol");
         const challenge = b64u.dec(msg.challenge);
         const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, own.sign,
           helloMessage(challenge, DEVICE_ID));
@@ -58,18 +85,22 @@ export async function createMockDevice({ provisioningPublicKey, counterfeit = fa
           type: "hello", device_id: DEVICE_ID, serial: SERIAL,
           identity_pub: own.pub, signature: b64u.enc(sig),
           visible_networks: ["AprilGate-Lab", "Warehouse-North", "Guest"],
+          configured_networks: state.networks.map((n) => n.ssid),
         };
       }
       case "get_challenge": {
-        state.challenge = b64u.enc(randomBytes(32));
-        return { type: "challenge", challenge: state.challenge };
+        state.challenge = { value: b64u.enc(randomBytes(32)), at: now() };
+        return { type: "challenge", challenge: state.challenge.value };
       }
       case OP_SET_WIFI: {
         if (now() < state.lockedUntil) return fail("rate_limited");
-        const expected = state.challenge;
-        state.challenge = null;                           // single-use, whatever happens next
-        if (!expected || msg.challenge !== expected) return fail("challenge_used");
-        const challenge = b64u.dec(expected);
+        if (!provKey) return fail("not_provisioned");
+        const outstanding = state.challenge;
+        state.challenge = null;                           // consumed, whatever happens next
+        if (!outstanding || now() - outstanding.at > CHALLENGE_TTL_MS || msg.challenge !== outstanding.value) {
+          return fail("challenge_used");
+        }
+        const challenge = b64u.dec(outstanding.value);
         let ok = false;
         try {
           ok = await crypto.subtle.verify({ name: "Ed25519" }, provKey, b64u.dec(msg.signature),
@@ -77,16 +108,17 @@ export async function createMockDevice({ provisioningPublicKey, counterfeit = fa
         } catch { ok = false; }
         if (!ok) {
           state.failures++;
-          if (state.failures >= 5) state.lockedUntil = now() + 30000 * 2 ** (state.failures - 5);
+          if (state.failures >= 5) state.lockedUntil = now() + Math.min(30000 * 2 ** (state.failures - 5), 3600000);
           return fail("bad_signature");
         }
-        let networks;
-        try { networks = await decryptWifi(msg.payload, own.ecdh, challenge, DEVICE_ID); }
-        catch { return fail("bad_payload"); }
-        if (!Array.isArray(networks) || networks.length > MAX_WIFI_NETWORKS) return fail("bad_payload");
         state.failures = 0;
-        state.networks = networks;
-        return { type: "result", ok: true, ssids: networks.map((n) => n.ssid) };
+        let entries;
+        try { entries = await decryptWifi(msg.payload, own.ecdh, challenge, DEVICE_ID); }
+        catch { return fail("bad_payload"); }
+        const next = resolveNetworks(entries, state.networks);
+        if (!next) return fail("bad_payload");            // nothing changes
+        state.networks = next;                            // replaced in one step
+        return { type: "result", ok: true, ssids: next.map((n) => n.ssid) };
       }
       default:
         state.securityLog.push({ op: msg && msg.type, at: now() });
@@ -98,6 +130,8 @@ export async function createMockDevice({ provisioningPublicKey, counterfeit = fa
     transport: { request },
     // The registry knows the GENUINE key for this serial, whatever the device holds.
     registry: async (serial) => (serial === SERIAL ? genuine.pub : null),
+    name: "AG-" + SERIAL.slice(-4).toUpperCase(),
+    disconnect() {},
     state,
   };
 }
