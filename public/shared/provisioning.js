@@ -17,7 +17,8 @@
  * ── Bluetooth protocol "ag-prov/1" (JSON messages; the firmware must match) ──
  *  1. Device proves itself first.
  *     → { type:"hello", challenge }                         challenge: 32 random bytes, b64url
- *     ← { type:"hello", device_id, serial, identity_pub, signature, visible_networks:[ssid…] }
+ *     ← { type:"hello", device_id, serial, identity_pub, signature,
+ *         visible_networks:[ssid…], configured_networks:[ssid…] }   (names only, priority order)
  *       identity_pub: device identity key, P-256, raw uncompressed point, b64url
  *       signature:    ECDSA P-256 / SHA-256, raw r‖s, over HELLO_TAG ‖ challenge ‖ utf8(device_id)
  *     The portal compares identity_pub with the key registered for `serial`
@@ -31,13 +32,27 @@
  *                  ECDH(P-256 ephemeral, identity_pub) → HKDF-SHA-256
  *                  (salt = challenge, info = "AG-WIFI-V1" ‖ device_id)
  *                  → AES-256-GCM (AAD = device_id).
- *                  Plaintext: {"networks":[{"ssid","password"}…]}, ≤ 4 networks;
- *                  an empty list removes all networks.
+ *                  Plaintext: {"networks":[entry…]}, ≤ 4 entries, no duplicate SSIDs.
+ *                  entry = {"ssid","password"} (add / replace password) or
+ *                          {"ssid","keep":true} (keep the stored password).
+ *                  The list is the COMPLETE new state, in priority order:
+ *                  stored SSIDs not in it are removed; [] removes all.
  *       signature: Ed25519 over challenge ‖ utf8(device_id) ‖ 0x00 ‖ "set_wifi" ‖ 0x00
  *                  ‖ sha256(utf8(eph_pub + "." + iv + "." + ct))
  *     ← { type:"result", ok:true, ssids:[…] }  |  { type:"result", ok:false, error }
  *  The device accepts no other operation. Errors: unsupported_operation,
- *  challenge_used, bad_signature, bad_payload, rate_limited.
+ *  unsupported_protocol, not_provisioned, challenge_used, bad_signature,
+ *  bad_payload, rate_limited.
+ *
+ * ── Bluetooth link (GATT) ──
+ *  Service 582e1110-4aac-42eb-ae3e-c6104088d852, advertised as "AG-XXXX"
+ *  (last 4 hex chars of the serial). RX (portal → device, write with response)
+ *  5a63dd83-0c1f-4678-8a77-64aaec68cc00; TX (device → portal, notify)
+ *  64fc8548-40a2-429f-a05d-98f724c81b2c.
+ *  Frame = 2-byte big-endian length ‖ UTF-8 JSON (≤ 4096 bytes), sent as
+ *  consecutive chunks of ≤ 180 bytes. A partial frame is discarded after a 5 s
+ *  gap. One request at a time; exactly one reply frame per request.
+ *  Test vectors: test/fixtures/ag-prov-1-test-vectors.json.
  */
 
 export const PROTOCOL = "ag-prov/1";
@@ -115,8 +130,16 @@ export const containsPrivateKey = (text) => typeof text === "string" && text.inc
  * Load a private key the operator pasted or loaded from a file.
  * Returns { signingKey (non-extractable CryptoKey), publicKey, fingerprint }.
  */
+const KEY_RE = /AGPK1-([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/;
+
+/** The `AGPK1-…` key inside any text (a pasted line or a saved file), or null. */
+export function extractProvisioningKey(text) {
+  const m = typeof text === "string" && text.match(KEY_RE);
+  return m ? m[0] : null;
+}
+
 export async function loadProvisioningKey(text) {
-  const m = typeof text === "string" && text.match(/AGPK1-([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/);
+  const m = typeof text === "string" && text.match(KEY_RE);
   if (!m) throw new Error("That doesn't look like an April Gate provisioning key (it starts with AGPK1-).");
   const seed = b64u.dec(m[1]);
   if (seed.length !== 32) throw new Error("That provisioning key is damaged.");
@@ -149,12 +172,38 @@ export class DeviceError extends Error {
   }
 }
 const DEVICE_ERRORS = {
+  not_provisioned: "This device hasn't been set up for this monitor yet. Contact April Gate.",
+  unsupported_protocol: "This device needs a firmware update before WiFi can be set.",
   bad_signature: "The device rejected the provisioning key. Check that you loaded your organization's key.",
   challenge_used: "The device rejected a reused request. Try again.",
   rate_limited: "Too many failed attempts. The device is pausing before it accepts another try.",
   bad_payload: "The device couldn't read the WiFi settings. Try again.",
   unsupported_operation: "The device doesn't allow that operation.",
 };
+
+// ── Committed config, verified against the chain ────────────────────────────
+
+export class ConfigMismatchError extends Error {
+  constructor() {
+    super("This monitor's configuration doesn't match the public record. Don't send WiFi; contact April Gate.");
+    this.name = "ConfigMismatchError";
+  }
+}
+
+/**
+ * Accept a monitor's canonical config only if sha256(canonical) equals the
+ * commitment READ FROM THE CHAIN (never a database copy). Returns the parsed
+ * config; its provisioning_key is then trustworthy. Throws ConfigMismatchError.
+ */
+export async function verifyCommittedConfig(canonicalConfig, chainCommitmentHex, shipmentId) {
+  if (typeof canonicalConfig !== "string" || typeof chainCommitmentHex !== "string") throw new ConfigMismatchError();
+  const digest = hex(await sha256(te.encode(canonicalConfig)));
+  if (digest !== chainCommitmentHex.toLowerCase()) throw new ConfigMismatchError();
+  let doc;
+  try { doc = JSON.parse(canonicalConfig); } catch { throw new ConfigMismatchError(); }
+  if (!doc || doc.shipment_id !== shipmentId || doc.type !== "long_term_monitoring") throw new ConfigMismatchError();
+  return doc;
+}
 
 // ── Portal side of a session ────────────────────────────────────────────────
 
@@ -186,20 +235,38 @@ export async function discoverDevice(transport, registry) {
     identity_pub: registered,
     visible_networks: Array.isArray(hello.visible_networks)
       ? hello.visible_networks.filter((s) => typeof s === "string").slice(0, 20) : [],
+    configured_networks: Array.isArray(hello.configured_networks)
+      ? hello.configured_networks.filter((s) => typeof s === "string").slice(0, MAX_WIFI_NETWORKS) : [],
   };
 }
 
-/** Validate the WiFi list typed by the operator. Returns { ok, networks } or { ok:false, error }. */
-export function validateNetworks(rows) {
+/**
+ * Validate the new WiFi list (the complete new state, in priority order).
+ * Each row is { ssid, password } (add / change) or { ssid, keep: true } (keep the
+ * password already on the device; the SSID must be in `configured`).
+ * Returns { ok, networks } or { ok:false, error }.
+ */
+export function validateNetworks(rows, configured = []) {
   const networks = [];
+  const seen = new Set();
   for (const r of rows || []) {
     const ssid = typeof r?.ssid === "string" ? r.ssid.trim() : "";
+    if (r?.keep === true) {
+      if (!configured.includes(ssid)) return { ok: false, error: `"${ssid}" isn't on the device, so its password can't be kept.` };
+      if (seen.has(ssid)) return { ok: false, error: `"${ssid}" is listed twice.` };
+      seen.add(ssid);
+      networks.push({ ssid, keep: true });
+      continue;
+    }
     const password = typeof r?.password === "string" ? r.password : "";
     if (!ssid && !password) continue;
     if (!ssid) return { ok: false, error: "Enter the network name (SSID) for each password." };
-    if (ssid.length > 32) return { ok: false, error: "Network names are at most 32 characters." };
+    if (new TextEncoder().encode(ssid).length > 32) return { ok: false, error: "Network names are at most 32 bytes." };
     if (!password) return { ok: false, error: `Enter the password for "${ssid}".` };
-    if (password.length < 8 || password.length > 63) return { ok: false, error: `The password for "${ssid}" must be 8–63 characters.` };
+    const pwLen = new TextEncoder().encode(password).length;
+    if (pwLen < 8 || pwLen > 63) return { ok: false, error: `The password for "${ssid}" must be 8–63 characters.` };
+    if (seen.has(ssid)) return { ok: false, error: `"${ssid}" is listed twice.` };
+    seen.add(ssid);
     networks.push({ ssid, password });
   }
   if (networks.length > MAX_WIFI_NETWORKS) return { ok: false, error: `At most ${MAX_WIFI_NETWORKS} networks.` };
@@ -247,7 +314,7 @@ export async function decryptWifi(payload, identityEcdhPrivateKey, challenge, de
  * challenge. Throws DeviceError with the device's reason on refusal.
  */
 export async function sendWifi(transport, device, signingKey, networks) {
-  const v = validateNetworks(networks);
+  const v = validateNetworks(networks, device.configured_networks || []);
   if (!v.ok) throw new Error(v.error);
   const reply = await transport.request({ type: "get_challenge" });
   let challenge;
@@ -262,11 +329,110 @@ export async function sendWifi(transport, device, signingKey, networks) {
   return { ssids: Array.isArray(res.ssids) ? res.ssids.filter((s) => typeof s === "string") : [] };
 }
 
+// ── Bluetooth link ──────────────────────────────────────────────────────────
+
+export const BLE_SERVICE_UUID = "582e1110-4aac-42eb-ae3e-c6104088d852";
+export const BLE_RX_UUID = "5a63dd83-0c1f-4678-8a77-64aaec68cc00";   // portal → device
+export const BLE_TX_UUID = "64fc8548-40a2-429f-a05d-98f724c81b2c";   // device → portal
+export const MAX_FRAME = 4096;
+export const MAX_CHUNK = 180;
+export const FRAME_GAP_MS = 5000;
+const STOPPED = "The device stopped responding. Move closer and try again.";
+
+/** Encode one message as a frame, split into ≤ 180-byte chunks. */
+export function encodeFrame(msg) {
+  const body = te.encode(JSON.stringify(msg));
+  if (body.length > MAX_FRAME) throw new Error("Message too large for the device.");
+  const frame = concatBytes([body.length >> 8, body.length & 0xff], body);
+  const chunks = [];
+  for (let o = 0; o < frame.length; o += MAX_CHUNK) chunks.push(frame.slice(o, o + MAX_CHUNK));
+  return chunks;
+}
+
+/** Reassembles notification chunks into messages. Drops a partial frame after a 5 s gap. */
+export class FrameAssembler {
+  constructor() { this.buf = new Uint8Array(0); this.last = 0; }
+  /** Add one chunk; returns the parsed messages it completed (usually 0 or 1). */
+  push(chunk, now = Date.now()) {
+    if (this.buf.length && now - this.last > FRAME_GAP_MS) this.buf = new Uint8Array(0);
+    this.last = now;
+    this.buf = concatBytes(this.buf, new Uint8Array(chunk));
+    const out = [];
+    while (this.buf.length >= 2) {
+      const len = (this.buf[0] << 8) | this.buf[1];
+      if (len > MAX_FRAME) { this.buf = new Uint8Array(0); break; }      // corrupt: resync
+      if (this.buf.length < 2 + len) break;
+      const body = this.buf.slice(2, 2 + len);
+      this.buf = this.buf.slice(2 + len);
+      try { out.push(JSON.parse(new TextDecoder().decode(body))); } catch { /* skip a bad frame */ }
+    }
+    return out;
+  }
+}
+
+/** Look up a device's registered identity key on April Gate's registry (W2). */
+export async function fetchRegisteredIdentity(serial) {
+  const r = await fetch("/api/devices/identity?serial=" + encodeURIComponent(serial), { cache: "no-store" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("Couldn't reach the device registry.");
+  const j = await r.json();
+  return j && j.serial === serial && typeof j.identity_pub === "string" ? j.identity_pub : null;
+}
+
 /**
- * Real Bluetooth transport. Not available until the device firmware
- * implements ag-prov/1 over BLE; the page keeps Discover behind a flag and uses
- * the mock device (provisioning-mock.js) meanwhile.
+ * Real Bluetooth transport (Web Bluetooth; Chrome / Edge).
+ * Must be called from a user gesture (the browser shows its device picker).
+ * Returns { transport, registry, disconnect, name }.
  */
-export async function connectBluetoothDevice() {
-  throw new Error("Bluetooth setup needs device firmware support, which isn't released yet.");
+export async function connectBluetoothDevice({ bluetooth = globalThis.navigator?.bluetooth } = {}) {
+  if (!bluetooth) throw new Error("Use Chrome or Edge on a laptop to set up WiFi.");
+  const device = await bluetooth.requestDevice({ filters: [{ services: [BLE_SERVICE_UUID] }] });
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+  const rx = await service.getCharacteristic(BLE_RX_UUID);
+  const tx = await service.getCharacteristic(BLE_TX_UUID);
+
+  const assembler = new FrameAssembler();
+  let pending = null;                       // { resolve, reject, timer }
+  let queue = Promise.resolve();
+  let closed = false;
+
+  const settle = (fn, value) => {
+    if (!pending) return;
+    const p = pending; pending = null;
+    clearTimeout(p.timer);
+    p[fn](value);
+  };
+  tx.addEventListener("characteristicvaluechanged", (e) => {
+    const v = e.target.value;
+    for (const msg of assembler.push(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) settle("resolve", msg);
+  });
+  device.addEventListener("gattserverdisconnected", () => { closed = true; settle("reject", new Error(STOPPED)); });
+  await tx.startNotifications();
+
+  function send(msg) {
+    return new Promise((resolve, reject) => {
+      if (closed) return reject(new Error(STOPPED));
+      const timeout = msg.type === "hello" ? 20000 : 10000;   // hello includes a WiFi scan
+      pending = { resolve, reject, timer: setTimeout(() => settle("reject", new Error(STOPPED)), timeout) };
+      (async () => {
+        try { for (const chunk of encodeFrame(msg)) await rx.writeValueWithResponse(chunk); }
+        catch { settle("reject", new Error(STOPPED)); }
+      })();
+    });
+  }
+  const transport = {
+    // One request at a time: later calls wait for earlier ones.
+    request(msg) {
+      const run = queue.then(() => send(msg));
+      queue = run.catch(() => {});
+      return run;
+    },
+  };
+  return {
+    transport,
+    registry: fetchRegisteredIdentity,
+    name: device.name || "",
+    disconnect() { closed = true; try { if (device.gatt.connected) device.gatt.disconnect(); } catch { /* already gone */ } },
+  };
 }

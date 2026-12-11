@@ -1,0 +1,47 @@
+{
+  "note": "ag-prov/1 known-answer vectors. TEST KEYS ONLY - never use on a real device.",
+  "device_id": "ag-test-01",
+  "serial": "0123d7acbc34a9f9ee",
+  "provisioning_private_seed_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+  "provisioning_public_key_b64u": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+  "identity_private_d_hex": "ae645dc2ba910d09618dcca3f89f519e791a0c5d7acad29a4fe0ebba5ef4c8e1",
+  "identity_pub_b64u": "BKj5s49FDg9_xkfdTGDCJx5aTCztSu35VLv2cE5VoI-_Ih3LbxYYSUu_Yc29b2dpX0mgQ-qYv3bgV26XFU4hLKU",
+  "hello": {
+    "challenge_b64u": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+    "signed_message_hex": "41472d48454c4c4f2d563100222222222222222222222222222222222222222222222222222222222222222261672d746573742d3031",
+    "example_signature_b64u": "Q_Szwz_qvtV1SJLQOKUsxJqxFPTqvANXIPEPv-QWw6Il-Wc_j28uOWg8IstE5xBu5az1Dt4kOjpdIaOwQcbG-w"
+  },
+  "set_wifi": {
+    "challenge_b64u": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
+    "ephemeral_private_d_hex": "279a24c9ffd2b68ff0186b3190f39e7fa303868ef6be212759280341667ed8b8",
+    "ecdh_shared_secret_hex": "2ec1c20060007b938c269c371cc641931abd4c30eb856b0462cc0db946235d50",
+    "hkdf_info_utf8": "AG-WIFI-V1ag-test-01",
+    "aes_key_hex": "f81560c9793ba1a0e54460c1985d9aabc9a2fc83691c50734566f9b642740546",
+    "plaintext_utf8": "{\"networks\":[{\"ssid\":\"AprilGate-Lab\",\"password\":\"correct horse battery\"}]}",
+    "payload": {
+      "eph_pub": "BBaxeLZHy7W2dQo2SyaMiWdRCC0-UEXdO08t2NV3qLDjFLcnNqtzfEdrAfpiVPvlYbnMjhkn2PpP7mI0dtHoU5g",
+      "iv": "RERERERERERERERE",
+      "ct": "51hlOMZlBt8lHHEzLhutdFX4iZ6d9e-iuW6rsRG_kARj99e-xl1Pg2KayiZZUSfO6n2vTYasVUzI3JcnIpbvOX5YXTovOgNVGcVgHNVdMle_WKd5ZVOYDXBr"
+    },
+    "payload_hash_hex": "f116d6d97920bbc492a40959c2009aca20bac4ff005231a2eed6376b4b72049d",
+    "signed_message_hex": "333333333333333333333333333333333333333333333333333333333333333361672d746573742d3031007365745f7769666900f116d6d97920bbc492a40959c2009aca20bac4ff005231a2eed6376b4b72049d",
+    "signature_b64u": "xq2gUghy462WuYVWIrQjKmCAA7fBv12q4yyb-B5TmSJ2qeXIasuIaIwJJKG6wkxgrVVcsn9t5rHSKv5ToLN2BQ",
+    "request": {
+      "type": "set_wifi",
+      "challenge": "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
+      "payload": {
+        "eph_pub": "BBaxeLZHy7W2dQo2SyaMiWdRCC0-UEXdO08t2NV3qLDjFLcnNqtzfEdrAfpiVPvlYbnMjhkn2PpP7mI0dtHoU5g",
+        "iv": "RERERERERERERERE",
+        "ct": "51hlOMZlBt8lHHEzLhutdFX4iZ6d9e-iuW6rsRG_kARj99e-xl1Pg2KayiZZUSfO6n2vTYasVUzI3JcnIpbvOX5YXTovOgNVGcVgHNVdMle_WKd5ZVOYDXBr"
+      },
+      "signature": "xq2gUghy462WuYVWIrQjKmCAA7fBv12q4yyb-B5TmSJ2qeXIasuIaIwJJKG6wkxgrVVcsn9t5rHSKv5ToLN2BQ"
+    },
+    "expected_result": {
+      "type": "result",
+      "ok": true,
+      "ssids": [
+        "AprilGate-Lab"
+      ]
+    }
+  }
+}

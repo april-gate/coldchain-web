@@ -55,7 +55,7 @@ test("garbage is not accepted as a provisioning key", async () => {
 test("genuine device: discover, send WiFi, device stores it and reports SSIDs only", async () => {
   const { mock, loaded } = await setup();
   const device = await discoverDevice(mock.transport, mock.registry);
-  assert.equal(device.serial, "MOCK-0123456789");
+  assert.equal(device.serial, "0123d7acbc349f9e");
   assert.ok(device.visible_networks.includes("AprilGate-Lab"));
   const res = await sendWifi(mock.transport, device, loaded.signingKey, NETS);
   assert.deepEqual(res.ssids, ["AprilGate-Lab", "Guest"]);
@@ -204,4 +204,15 @@ test("fingerprint helper matches sha256 of the raw key", async () => {
   const pub = b64u.enc(new Uint8Array(32).fill(7));
   assert.equal(await keyFingerprint(pub),
     createHash("sha256").update(Buffer.alloc(32, 7)).digest("hex"));
+});
+
+test("extractProvisioningKey pulls only the key out of a saved file, old or new format", async () => {
+  const { generateProvisioningKey, extractProvisioningKey } = await import("../public/shared/provisioning.js");
+  const k = await generateProvisioningKey();
+  const oldFile = "April Gate provisioning key (private). Keep it in your company password manager.\n" +
+    "Fingerprint: " + k.fingerprint + "\n\n" + k.privateKeyText + "\n";
+  assert.equal(extractProvisioningKey(oldFile), k.privateKeyText);
+  assert.equal(extractProvisioningKey(k.privateKeyText + "\n"), k.privateKeyText);
+  assert.equal(extractProvisioningKey(oldFile.replace(/\n/g, "")), k.privateKeyText);
+  assert.equal(extractProvisioningKey("no key here"), null);
 });

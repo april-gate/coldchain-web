@@ -3,11 +3,12 @@
 # The two pages that handle the WiFi provisioning key run under a strict
 # Content-Security-Policy: scripts only from this origin (each with Subresource
 # Integrity, see scripts/sri.mjs), no inline scripts or handlers, no framing,
-# requests only to this origin. The device-setup page, where the private key is
-# pasted, loads no third-party resources at all.
+# requests only to this origin (plus, on device-setup, the public Solana devnet
+# RPC, to read the monitor's on-chain commitment). The device-setup page, where
+# the private key is pasted, loads no third-party code or styles at all.
 
 /operator/device-setup*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://api.devnet.solana.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   Permissions-Policy: bluetooth=(self)
   X-Content-Type-Options: nosniff
