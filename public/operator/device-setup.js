@@ -17,7 +17,7 @@
  */
 
 import {
-  discoverDevice, sendWifi, loadProvisioningKey, validateNetworks, fingerprintShort,
+  discoverDevice, sendWifi, loadProvisioningKey, extractProvisioningKey, validateNetworks, fingerprintShort,
   connectBluetoothDevice, NotGenuineError, MAX_WIFI_NETWORKS, keyFingerprint, b64u,
   verifyCommittedConfig, ConfigMismatchError,
 } from "/shared/provisioning.js";
@@ -181,6 +181,7 @@ function onRowsChanged() {
 function clearSecrets() {
   el("privKey").value = "";
   el("keyFile").value = "";
+  setStatus("keyStatus", "");
   document.querySelectorAll("#wifiFs .pass").forEach((p) => { p.value = ""; p.type = "password"; });
   document.querySelectorAll("#wifiFs .show").forEach((b) => { b.textContent = "Show"; });
 }
@@ -189,10 +190,36 @@ addEventListener("pagehide", () => { clearSecrets(); if (link) link.disconnect()
 el("keyFile").addEventListener("change", async () => {
   const f = el("keyFile").files[0];
   if (!f) return;
-  if (f.size > 4096) { setStatus("sendStatus", "That file is too large to be a provisioning key.", "bad"); return; }
-  el("privKey").value = await f.text();
   el("keyFile").value = "";
+  if (f.size > 4096) { setStatus("keyStatus", "That file is too large to be a provisioning key.", "bad"); return; }
+  const key = extractProvisioningKey(await f.text());
+  if (!key) { setStatus("keyStatus", "No provisioning key (AGPK1-…) in " + f.name + ".", "bad"); return; }
+  el("privKey").value = key;          // only the key, never the rest of the file
+  checkKey();
 });
+el("privKey").addEventListener("input", () => checkKey());
+
+/** Says at once whether the pasted or loaded key is this monitor's, by fingerprint. */
+async function checkKey() {
+  const text = el("privKey").value;
+  if (!text.trim()) { setStatus("keyStatus", ""); return; }
+  if (!extractProvisioningKey(text)) {
+    setStatus("keyStatus", "That doesn't look like an April Gate provisioning key (it starts with AGPK1-).", "bad");
+    return;
+  }
+  try {
+    const k = await loadProvisioningKey(text);
+    if (text !== el("privKey").value) return;          // changed while checking
+    if (doc && k.publicKey === doc.provisioning_key) {
+      setStatus("keyStatus", "Key matches this monitor ✓ (fingerprint " + fingerprintShort(keyFp) + ")", "ok");
+    } else {
+      setStatus("keyStatus", "This key belongs to a different monitor (its fingerprint is " + fingerprintShort(k.fingerprint) +
+        "; this monitor's is " + fingerprintShort(keyFp) + "). Use the key saved when this monitor was created.", "bad");
+    }
+  } catch (e) {
+    setStatus("keyStatus", e.message, "bad");
+  }
+}
 
 // ── Discover ────────────────────────────────────────────────────────────────
 async function connect() {
@@ -252,7 +279,8 @@ el("sendBtn").addEventListener("click", async () => {
   try {
     key = await loadProvisioningKey(el("privKey").value);
     if (key.publicKey !== doc.provisioning_key) {
-      throw new Error("That provisioning key doesn't match this monitor (its key's fingerprint is " + fingerprintShort(keyFp) + ").");
+      throw new Error("That provisioning key belongs to a different monitor (its fingerprint is " + fingerprintShort(key.fingerprint) +
+        "; this monitor's is " + fingerprintShort(keyFp) + ").");
     }
     const res = await sendWifi(link.transport, device, key.signingKey, v.networks);
     sent = true;

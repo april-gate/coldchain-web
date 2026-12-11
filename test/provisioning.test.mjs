@@ -205,3 +205,14 @@ test("fingerprint helper matches sha256 of the raw key", async () => {
   assert.equal(await keyFingerprint(pub),
     createHash("sha256").update(Buffer.alloc(32, 7)).digest("hex"));
 });
+
+test("extractProvisioningKey pulls only the key out of a saved file, old or new format", async () => {
+  const { generateProvisioningKey, extractProvisioningKey } = await import("../public/shared/provisioning.js");
+  const k = await generateProvisioningKey();
+  const oldFile = "April Gate provisioning key (private). Keep it in your company password manager.\n" +
+    "Fingerprint: " + k.fingerprint + "\n\n" + k.privateKeyText + "\n";
+  assert.equal(extractProvisioningKey(oldFile), k.privateKeyText);
+  assert.equal(extractProvisioningKey(k.privateKeyText + "\n"), k.privateKeyText);
+  assert.equal(extractProvisioningKey(oldFile.replace(/\n/g, "")), k.privateKeyText);
+  assert.equal(extractProvisioningKey("no key here"), null);
+});

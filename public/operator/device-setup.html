@@ -68,7 +68,7 @@
   </style>
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js" integrity="sha384-d2xcfrHxhtaF6o8PqwGi9HibqxACG/mj89IOVmdn+DU1s4Ge9rOdv7hirHvc3cfE"></script>
-  <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-W2cOPMIQ47BNW5zznMXueaOyc1T5qwQo9scjvwiPKA/OBkOJfyQJTdf2ixRrvCr7" />
+  <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-CxJr5d2eL1PMtJt9+2nVLpNb3KsS/N67e9FyUbJIo35AeFN+KUbVZiSaGKe36CN5" />
   <link rel="modulepreload" href="/shared/provisioning-mock.js" integrity="sha384-+tcOWX6lNpR8Kc4XRYDWnpobwWZTtzogeP2eBd02xIpackqQWuvC8G3YyofcOsCp" />
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
@@ -128,6 +128,7 @@
                 <label class="btn ghost" for="keyFile">Load key from file</label>
                 <input type="file" id="keyFile" accept=".txt,text/plain" hidden />
               </div>
+              <p class="status" id="keyStatus"></p>
               <p class="helper">Held in this tab's memory only. Never stored, never sent to April Gate. Cleared after sending and when the tab closes.</p>
 
               <p class="summary" id="summary"></p>
@@ -149,6 +150,6 @@
       </div>
     </div>
   </main>
-  <script type="module" src="/operator/device-setup.js" integrity="sha384-tTOiJiZ8VC6CNBH8dKM9If17w/nonK4QDvWi7bHcAI/DGtf34AFOHdwRICbkjzlk"></script>
+  <script type="module" src="/operator/device-setup.js" integrity="sha384-C9hylkM1MtMHapXYXmI4yiVamUJkmGP6LzzIV81mYnvJYLBTvlI2IkPp+cXXZSxM"></script>
 </body>
 </html>

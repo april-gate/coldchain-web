@@ -148,11 +148,13 @@ el("copyKey").addEventListener("click", async () => {
   catch { el("keyText").select(); el("copyKey").textContent = "Press Ctrl/Cmd+C"; }
 });
 el("downloadKey").addEventListener("click", () => {
-  const text = "April Gate provisioning key (private). Keep it in your company password manager.\n" +
-               "Fingerprint: " + provKey.fingerprint + "\n\n" + el("keyText").value + "\n";
+  // The file holds the key and nothing else, so "Load key from file" reads exactly it.
+  // Named after the deployment so the right file is easy to pick later.
+  const text = el("keyText").value.trim() + "\n";
+  const slug = (el("name").value || "monitor").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "monitor";
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
   const a = document.createElement("a");
-  a.href = url; a.download = "april-gate-provisioning-key-" + provKey.fingerprint.slice(0, 8) + ".txt";
+  a.href = url; a.download = "april-gate-key-" + slug + "-" + provKey.fingerprint.slice(0, 8) + ".txt";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });

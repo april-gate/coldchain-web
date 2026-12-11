@@ -130,8 +130,16 @@ export const containsPrivateKey = (text) => typeof text === "string" && text.inc
  * Load a private key the operator pasted or loaded from a file.
  * Returns { signingKey (non-extractable CryptoKey), publicKey, fingerprint }.
  */
+const KEY_RE = /AGPK1-([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/;
+
+/** The `AGPK1-…` key inside any text (a pasted line or a saved file), or null. */
+export function extractProvisioningKey(text) {
+  const m = typeof text === "string" && text.match(KEY_RE);
+  return m ? m[0] : null;
+}
+
 export async function loadProvisioningKey(text) {
-  const m = typeof text === "string" && text.match(/AGPK1-([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/);
+  const m = typeof text === "string" && text.match(KEY_RE);
   if (!m) throw new Error("That doesn't look like an April Gate provisioning key (it starts with AGPK1-).");
   const seed = b64u.dec(m[1]);
   if (seed.length !== 32) throw new Error("That provisioning key is damaged.");
