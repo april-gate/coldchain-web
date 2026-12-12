@@ -1,6 +1,7 @@
 /**
  * April Gate — temperature telemetry ingest.
  * Cloudflare Pages Function.  Route: POST /api/ingest
+ * Device-facing format: docs/INGEST.md (keep it in sync with this file).
  *
  * Write endpoint for devices / the local gateway. Requires a shared secret
  * header so the public can't spam readings.
