@@ -182,7 +182,7 @@ form.addEventListener("submit", async (e) => {
 
   const temp = resolveTemp();
   const nd = parseInt(numDevices.value,10);
-  const badDevices = !Number.isInteger(nd) || nd < TIER_MIN[tier.value];
+  const badDevices = !Number.isInteger(nd) || nd < TIER_MIN[tier.value] || nd > 32;   // MAX_DEVICES on-chain
   setError("numDevices", badDevices); if (badDevices) ok = false;
 
   const payload = {

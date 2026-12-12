@@ -6,11 +6,13 @@
  * devnet keypair (Wrangler secret), then stores the human-readable metadata in
  * D1 keyed by the on-chain shipment PDA.
  *
- * On-chain (device_registry, program APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez):
- *   create_shipment(nonce: [u8;32], manifest_commitment: [u8;32])
+ * On-chain (device_registry, CURRENT_PROGRAM_ID in public/shared/solana-programs.js):
+ *   create_shipment(nonce: [u8;32], manifest_commitment: [u8;32], expected_device_count: u8)
  *   accounts: [shipment (PDA, init), authority (signer+payer), system_program]
  *   PDA seeds: ["shipment", authority, nonce]
- * The instruction is hand-rolled (discriminator + two 32-byte args) rather than
+ * New shipments go to the current program; the row records which (program_id),
+ * so shipments on the legacy program keep reading from it.
+ * The instruction is hand-rolled (see createShipmentData) rather than
  * via the Anchor client, which pulls Node-only APIs the Workers runtime lacks.
  * web3.js is used only for offline tx assembly/signing; RPC is raw fetch.
  *
@@ -46,15 +48,19 @@ import {
   validateDeploymentFields,
   validatePrivateProvisioning,
 } from "../../../public/shared/deployment-options.js";
+import {
+  CURRENT_PROGRAM_ID,
+  MAX_DEVICES,
+  createShipmentData,
+} from "../../../public/shared/solana-programs.js";
 import { savePrivateProvisioning } from "../../../server/private-provisioning.js";
 import {
   containsPrivateKey,
   parseProvisioningPublicKey,
 } from "../../../public/shared/provisioning.js";
 
-const PROGRAM_ID = new PublicKey("APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez");
+const PROGRAM_ID = new PublicKey(CURRENT_PROGRAM_ID);
 const SYSTEM_PROGRAM_ID = new PublicKey("11111111111111111111111111111111");
-const CREATE_SHIPMENT_DISCRIMINATOR = Uint8Array.from([67, 64, 17, 114, 30, 143, 249, 247]);
 // Public devnet RPC blocks Cloudflare's edge IPs, so a dedicated endpoint
 // (env.SOLANA_RPC_URL — Helius/QuickNode/Alchemy devnet) is required in prod.
 const DEFAULT_RPC_URL = "https://api.devnet.solana.com";
@@ -138,8 +144,9 @@ export async function onRequestPost({ request, env }) {
   const numDevices = parseInt(data.num_devices, 10);
   // Sanity bounds. These values are committed permanently, so a typo'd 100000
   // is worth rejecting at the door rather than anchoring forever.
-  if (!Number.isInteger(numDevices) || numDevices < 1 || numDevices > 255) {
-    return json({ ok: false, error: "Number of devices must be between 1 and 255." }, 200);
+  // The program sizes the shipment account for exactly this many devices.
+  if (!Number.isInteger(numDevices) || numDevices < 1 || numDevices > MAX_DEVICES) {
+    return json({ ok: false, error: `Number of devices must be between 1 and ${MAX_DEVICES}.` }, 200);
   }
   if (numDevices < TIER_MIN_DEVICES[tier]) {
     return json({ ok: false, error: "Assured and Fortified tiers require a minimum of 4 devices." }, 200);
@@ -244,11 +251,8 @@ export async function onRequestPost({ request, env }) {
     configJson = JSON.stringify(config);
     console.log("[create] commitment", toHex(commitment));
 
-    // instruction data = discriminator ‖ nonce ‖ manifest_commitment
-    const ixData = new Uint8Array(8 + 32 + 32);
-    ixData.set(CREATE_SHIPMENT_DISCRIMINATOR, 0);
-    ixData.set(nonce, 8);
-    ixData.set(commitment, 40);
+    // instruction data = discriminator ‖ nonce ‖ manifest_commitment ‖ expected_device_count
+    const ixData = createShipmentData(nonce, commitment, numDevices);
 
     const ix = new TransactionInstruction({
       programId: PROGRAM_ID,
@@ -302,13 +306,13 @@ export async function onRequestPost({ request, env }) {
       `INSERT INTO shipments
          (shipment_id, name, tier, temp_c_min, temp_c_max, num_devices, duration_days,
           origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
-          authority, config_json, config_version, type, network, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', datetime('now'))`
+          authority, config_json, config_version, type, program_id, network, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', datetime('now'))`
     )
       .bind(
         shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
-        authorityB58, configJson, CONFIG_VERSION_FOR[type], type
+        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID
       )
       .run();
   } catch (err) {

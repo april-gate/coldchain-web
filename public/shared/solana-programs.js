@@ -1,0 +1,49 @@
+/**
+ * April Gate — the device_registry programs a shipment can live on.
+ *
+ * LEGACY  APRBVwwJ…  the original devnet program. Every shipment created before
+ *         2026-12-11, including all demo shipments. Devices are separate
+ *         DeviceAssignment accounts; proofs are single `submit_proof` calls.
+ * CURRENT APRN34en…  the Option A release (coldchain-programs CHANGELOG,
+ *         2026-12-10/11). Devices live inside the Shipment account
+ *         (`add_devices`); proofs are batched (`submit_proofs`). New shipments
+ *         are created here.
+ *
+ * Both keep the same Shipment prefix: 8 discriminator ‖ 32 authority ‖ 32 nonce
+ * ‖ 32 manifest_commitment, so the config check (bytes 72..104) is the same on
+ * either. Everything after that differs; read it per program.
+ *
+ * A shipment's program is stored per row (shipments.program_id); rows from
+ * before the column existed default to LEGACY.
+ */
+
+export const LEGACY_PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";
+export const CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP";
+
+/** The program a stored shipment row lives on. */
+export const programIdOf = (row) => (row && row.program_id) || LEGACY_PROGRAM_ID;
+
+/** sha256("global:create_shipment")[0..8]; unchanged between the two programs. */
+export const CREATE_SHIPMENT_DISCRIMINATOR = Uint8Array.from([67, 64, 17, 114, 30, 143, 249, 247]);
+
+/** CURRENT: 1..=MAX_DEVICES devices per shipment (logic.rs MAX_DEVICES). */
+export const MAX_DEVICES = 32;
+
+/**
+ * Instruction data for CURRENT `create_shipment(nonce, manifest_commitment,
+ * expected_device_count)`: discriminator ‖ nonce ‖ commitment ‖ u8 count.
+ * Accounts are unchanged: [shipment PDA (init, w), authority (signer, w), system_program].
+ */
+export function createShipmentData(nonce, commitment, expectedDeviceCount) {
+  if (!(nonce instanceof Uint8Array) || nonce.length !== 32) throw new Error("nonce must be 32 bytes");
+  if (!(commitment instanceof Uint8Array) || commitment.length !== 32) throw new Error("commitment must be 32 bytes");
+  if (!Number.isInteger(expectedDeviceCount) || expectedDeviceCount < 1 || expectedDeviceCount > MAX_DEVICES) {
+    throw new Error(`expected_device_count must be 1..${MAX_DEVICES}`);
+  }
+  const data = new Uint8Array(8 + 32 + 32 + 1);
+  data.set(CREATE_SHIPMENT_DISCRIMINATOR, 0);
+  data.set(nonce, 8);
+  data.set(commitment, 40);
+  data[72] = expectedDeviceCount;
+  return data;
+}

@@ -1,5 +1,8 @@
 import { PublicKey } from "@solana/web3.js";
-import { makeReadOnlyProgram, fetchShipment, fetchHistory, decodeProofs } from "./solana";
+import { Connection } from "@solana/web3.js";
+import {
+  makeReadOnlyProgram, fetchShipment, fetchHistory, decodeProofs, owningProgram, CURRENT_PROGRAM_ID,
+} from "./solana";
 import { recomputeChain, bytesEqual, toHex } from "./chainHash";
 import { shipmentPda } from "./pdas";
 
@@ -61,7 +64,18 @@ export async function verifyShipment(
   }
 
   try {
-    const program = makeReadOnlyProgram(rpcUrl);
+    // Which program owns the account decides the IDL (legacy demos vs Option A).
+    const owner = await owningProgram(new Connection(rpcUrl, "confirmed"), pda);
+    if (!owner) {
+      return {
+        status: "NOT_FOUND",
+        shipment: pda.toBase58(),
+        proofCount: 0,
+        detail: "No shipment record found at this address on-chain.",
+      };
+    }
+    const program = makeReadOnlyProgram(rpcUrl, owner);
+    const isOptionA = owner === CURRENT_PROGRAM_ID;
 
     let shipment;
     try {
@@ -97,7 +111,10 @@ export async function verifyShipment(
         .map((t) => t.blockTime)
         .filter((t): t is number => t != null)
         .sort((a, b) => a - b);
-      proofs = decodeProofs(program, pda, history.txs);
+      // Option A folds the device key and proof timestamp into the chain and
+      // batches proofs; its replay isn't implemented yet, so it never feeds
+      // the legacy fold (which would wrongly report TAMPERED).
+      proofs = isOptionA ? [] : decodeProofs(program, pda, history.txs);
     } catch {
       proofs = [];
     }
@@ -140,11 +157,14 @@ export async function verifyShipment(
         onChainChainHash: toHex(onChain),
         activityTimes,
         historySource,
-        detail:
-          `${onChainCount} proof(s) recorded on-chain — count verified from the ` +
-          `program-owned shipment account. Full integrity replay was unavailable ` +
-          `(the proof events could not be read from transaction history; an ` +
-          `archival RPC is needed to replay the hash chain).`,
+        detail: isOptionA
+          ? `${onChainCount} proof(s) recorded on-chain — count verified from the ` +
+            `program-owned shipment account. Hash-chain replay for this program ` +
+            `version isn't available in the verifier yet.`
+          : `${onChainCount} proof(s) recorded on-chain — count verified from the ` +
+            `program-owned shipment account. Full integrity replay was unavailable ` +
+            `(the proof events could not be read from transaction history; an ` +
+            `archival RPC is needed to replay the hash chain).`,
       };
     }
 
