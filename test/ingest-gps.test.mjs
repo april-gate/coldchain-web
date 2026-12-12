@@ -9,3 +9,25 @@ test("gpsJson stores the object verbatim, ignores anything else", () => {
   for (const v of [undefined, null, "40.7,-74.0", 5, [1, 2], true]) assert.equal(gpsJson(v), null);
   assert.equal(gpsJson({ junk: "x".repeat(2000) }), null);
 });
+
+test("GPS is never exposed: no public code outside ingest mentions it", async () => {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const root = new URL("..", import.meta.url).pathname;
+  async function* walk(dir) {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) yield* walk(p);
+      else if (/\.(js|mjs|ts|html)$/.test(e.name)) yield p;
+    }
+  }
+  const offenders = [];
+  for (const dir of ["functions", "public", "src"]) {
+    for await (const f of walk(join(root, dir))) {
+      if (f.endsWith(join("functions", "api", "ingest.js"))) continue;
+      const src = await readFile(f, "utf8");
+      if (/gps_json/.test(src.replace(/\/\/[^\n]*/g, ""))) offenders.push(f);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
