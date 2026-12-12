@@ -39,11 +39,28 @@ Pages secret (`npx wrangler pages secret put INGEST_KEY`). It is never committed
 | `device_serial` | strongly recommended | hex string, even length, ≤64 chars | Lowercase; a leading `0x` is allowed. Links the reading to its device. Invalid → stored as empty. |
 | `device_id` | no | string, ≤120 chars | Human label, display only. |
 | `proof_count` | no | integer | Non-integers are stored as empty. |
-| `timestamp` | no | string, ≤40 chars | Device time of the reading, ISO-8601 UTC (`…Z`). Not validated. **Omit it if the device has no trustworthy clock** (the gateway has no RTC); the server always records when it received the reading. |
+| `timestamp` | send once the clock is synced | string, ≤40 chars | When the reading was taken, ISO-8601 UTC (`…Z`). Not validated. See [Time](#time). |
 | `gps` | no | object, ≤1 KB as JSON | See [GPS](#gps). |
 | `v` | no | integer | Format version. Not read by the backend yet; send `1`. |
 
 Any other field is ignored.
+
+## Time
+
+`timestamp` must be when the reading was **taken**, not when it was sent. Otherwise
+readings buffered during an outage would all land at reconnect time and the gap
+would vanish from the record.
+
+- The gateway (LILYGO T-SIM7080G-S3) has no battery-backed RTC. It sets its clock
+  from SNTP over WiFi or from cellular network time, and resyncs whenever it's
+  connected.
+- Readings taken before the first sync since boot: stamp them with uptime, and
+  once the clock syncs convert them to UTC (`sync_time − (uptime_at_sync −
+  uptime_at_reading)`) before sending.
+- Leave `timestamp` out only when the reading can't be dated (the device
+  rebooted before any sync). The server then uses the time it received the reading.
+- Long disconnected shipments (weeks at sea) will need an external
+  temperature-compensated RTC (e.g. DS3231 or RV-3028-C7). Planned, not built.
 
 ## Temperature
 
