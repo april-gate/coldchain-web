@@ -24,24 +24,22 @@ Pages secret (`npx wrangler pages secret put INGEST_KEY`). It is never committed
   "device_serial": "288485385fc8",
   "shipment_id": "<base58 shipment PDA>",
   "proof_count": 42,
-  "timestamp": "2026-12-12T14:32:05Z",
   "temp_c_centi": 450,
   "sensor_ok": true,
-  "gps": { "fix": true, "lat": 40.712776, "lon": -74.005974, "alt_m": 12.3,
-           "hdop": 0.9, "sats": 8, "fix_time": "2026-12-12T14:31:50Z" }
+  "gps": { "fix": true, "lat": 40.712776, "lon": -74.005974, "sats": 7, "age_s": 0 }
 }
 ```
 
 | Field | Required | Type | Notes |
 |---|---|---|---|
 | `shipment_id` | **yes** | string, ≤120 chars | The base58 shipment PDA. Missing → 400. |
-| `temp_c_centi` | yes, unless `sensor_ok` is `false` | integer | Hundredths of a degree Celsius: `450` = 4.50 °C. **Preferred.** |
+| `temp_c_centi` | yes, unless `sensor_ok` is `false` | integer | Hundredths of a degree Celsius: `450` = 4.50 °C. **Preferred.** Round when converting from a finer unit (e.g. milli-degrees); truncating biases every reading cold. |
 | `temp_c` + `unit` | alternative to `temp_c_centi` | number + `"C"` or `"centi_C"` | See [Temperature](#temperature). |
 | `sensor_ok` | no | boolean | `false` = the sensor read failed. The row is stored as a fault and no temperature is needed. |
 | `device_serial` | strongly recommended | hex string, even length, ≤64 chars | Lowercase; a leading `0x` is allowed. Links the reading to its device. Invalid → stored as empty. |
 | `device_id` | no | string, ≤120 chars | Human label, display only. |
 | `proof_count` | no | integer | Non-integers are stored as empty. |
-| `timestamp` | no | string, ≤40 chars | Device time of the reading, ISO-8601 UTC (`…Z`). Not validated. The server also records when it received the reading. |
+| `timestamp` | no | string, ≤40 chars | Device time of the reading, ISO-8601 UTC (`…Z`). Not validated. **Omit it if the device has no trustworthy clock** (the gateway has no RTC); the server always records when it received the reading. |
 | `gps` | no | object, ≤1 KB as JSON | See [GPS](#gps). |
 | `v` | no | integer | Format version. Not read by the backend yet; send `1`. |
 
@@ -71,10 +69,15 @@ cold-chain record is evidence, and the backend never fills it in.
 
 ## GPS
 
-- Successful fix: `{ "fix": true, "lat", "lon", … }`. Optional extras such as
-  `alt_m`, `hdop`, `sats` and `fix_time` are welcome.
-- Failed fix: `{ "fix": false, "reason": "timeout" }`. Other reasons might be
-  `"no_signal"` or `"modem_busy"`. A failed fix is data, not an error.
+Three states:
+
+- Fix: `{ "fix": true, "lat", "lon", "sats", "age_s" }`. `age_s` is how many
+  seconds old the fix is (0 = taken for this reading; more = a cached fix). It is
+  used instead of an absolute fix time because the device has no RTC. Optional
+  extras such as `alt_m` and `hdop` are welcome.
+- Fix attempted but failed: `{ "fix": false, "reason": "no_fix" }`. Other
+  reasons might be `"timeout"` or `"modem_busy"`. A failed fix is data, not an
+  error.
 - No fix attempted: leave `gps` out.
 
 `gps` is stored exactly as sent in `readings.gps_json` and is not validated. Any
@@ -100,5 +103,5 @@ echo 'INGEST_KEY=test-ingest-key' > .dev.vars     # gitignored
 npx wrangler pages dev --port 8788
 curl -X POST localhost:8788/api/ingest \
   -H 'X-Ingest-Key: test-ingest-key' -H 'content-type: application/json' \
-  -d '{"v":1,"device_id":"test-01","device_serial":"288485385fc8","shipment_id":"ship-001","proof_count":42,"timestamp":"2026-12-12T14:32:05Z","temp_c_centi":450}'
+  -d '{"v":1,"device_id":"test-01","device_serial":"288485385fc8","shipment_id":"ship-001","proof_count":42,"temp_c_centi":450}'
 ```
