@@ -30,6 +30,11 @@
  * program stores in DeviceRegistry.device_id. It is what joins a reading to its
  * on-chain DeviceAssignment. The human `device_id` is a display label only.
  *
+ * ── GPS ────────────────────────────────────────────────────────────────────
+ * Optional `gps` object, e.g. { "fix": true, "lat": 40.71, "lon": -74.0, ... }
+ * or { "fix": false, "reason": "timeout" }. Not validated or interpreted yet:
+ * stored verbatim as JSON text in readings.gps_json (see gpsJson below).
+ *
  * ── SENSOR FAULTS ──────────────────────────────────────────────────────────
  * A reading is recorded as a fault (sensor_ok = 0, temp_c = NULL) when either:
  *   • the device sends `sensor_ok: false`, or
@@ -57,6 +62,17 @@ function hex(v, max = 64) {
   if (typeof v !== "string") return null;
   const s = v.trim().toLowerCase().replace(/^0x/, "");
   return /^[0-9a-f]+$/.test(s) && s.length % 2 === 0 && s.length <= max ? s : null;
+}
+
+/**
+ * The device's `gps` object as JSON text, or null when absent or not an object.
+ * Oversized values are dropped rather than truncated (truncated JSON is junk).
+ */
+const GPS_MAX_CHARS = 1024;
+export function gpsJson(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const s = JSON.stringify(v);
+  return s.length <= GPS_MAX_CHARS ? s : null;
 }
 
 // Widest band any real cold-chain sensor can report. The DS18B20 spans
@@ -155,6 +171,7 @@ export async function onRequestPost({ request, env }) {
     temp_c:        temp.temp_c,
     ingest_v:      temp.ingest_v,
     sensor_ok:     temp.sensor_ok,
+    gps_json:      gpsJson(data.gps),
     source_ip:     request.headers.get("CF-Connecting-IP") || "",
   };
 
@@ -167,12 +184,12 @@ export async function onRequestPost({ request, env }) {
     await env.WAITLIST_DB.prepare(
       `INSERT INTO readings
          (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
-          ingest_v, sensor_ok, received_at, source_ip)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
+          ingest_v, sensor_ok, gps_json, received_at, source_ip)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
     )
       .bind(
         row.shipment_id, row.device_id, row.device_serial, row.proof_count,
-        row.timestamp, row.temp_c, row.ingest_v, row.sensor_ok, row.source_ip
+        row.timestamp, row.temp_c, row.ingest_v, row.sensor_ok, row.gps_json, row.source_ip
       )
       .run();
   } catch (err) {
