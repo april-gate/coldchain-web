@@ -9,7 +9,8 @@
     "watch": "vite build --watch",
     "typecheck": "tsc --noEmit",
     "mint": "tsx scripts/mint-test-shipment.ts",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:auth-e2e": "node scripts/auth-e2e/run.mjs"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.30.1",

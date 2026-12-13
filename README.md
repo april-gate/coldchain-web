@@ -64,6 +64,48 @@ Both have a reading interval (5/15/30/60 min) and a blockchain proof cadence. On
 
 Config versions v1.0, v2.0, v3.0 and v3.1 all stay verifiable; validation rules for both types live in `public/shared/deployment-options.js` and are enforced server-side in `functions/api/shipments/create.js`.
 
+## Operator sign-in (WorkOS AuthKit)
+
+The operator portal (`/operator/*`) and every API route that reads or changes
+deployment data require a WorkOS session. Public: the marketing pages,
+`/verify`, `/api/ingest` (devices, `X-Ingest-Key`), `/api/chain/history`,
+`/api/monitoring` (first/last reading time only), `/api/devices/identity`.
+Code: `functions/auth/*` (login, callback, logout, switch),
+`functions/api/_middleware.js` and `functions/operator/_middleware.js`
+(default deny), `server/auth/*`, organization-scoped queries in
+`server/org-data.js`. WorkOS is called over REST (no SDK).
+
+### WorkOS dashboard (staging first; production after the move to aprilgate.tech)
+1. **Authentication:** AuthKit with **Google** and **email + password**. **Sign-up off**: users join by invitation only.
+2. **MFA:** environment-wide "Required" can't exempt one user. Use **organization policies** instead: require MFA on **ARC** and **Space Shack**; leave **April Gate Demo** without it (shared read-only login). Staff are asked for MFA when they enter a pilot organization.
+3. **Redirects** (staging): Redirect URI `http://localhost:8788/auth/callback`, sign-in URL `http://localhost:8788/auth/login`, sign-out redirect `http://localhost:8788/`. Production: the same paths on `https://aprilgate.tech`.
+4. **Roles:** `admin`, `operator`, `viewer`, `staff`.
+5. **Organizations:** April Gate Demo (shared `viewer` login), ARC, Space Shack. Staff (Irina, Nina) are members of all three with role `staff`.
+
+### Secrets
+`WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_REDIRECT_URI`, `WORKOS_COOKIE_PASSWORD` (32+ random characters, e.g. `openssl rand -base64 32`).
+Locally in `.dev.vars` (gitignored); in production with `npx wrangler pages secret put <NAME> --project-name aprilgate`.
+Only the client ID ever reaches the browser (in the sign-in redirect).
+
+### Database
+```bash
+npx wrangler d1 execute aprilgate-waitlist --file=./schema/auth_orgs.sql --local      # once; --remote for production
+node scripts/migrate-orgs.mjs --demo org_… --arc org_… --spaceshack org_…          # idempotent; --remote for production
+```
+`migrate-orgs.mjs` creates the three organizations (IDs from the WorkOS dashboard) and moves every existing shipment into April Gate Demo.
+
+### Roles
+| Role | Can |
+|---|---|
+| `viewer` | read |
+| `operator` | viewer + create deployments, device setup |
+| `admin` | operator + alert contacts, invitations |
+| `staff` | read; device setup in pilot organizations; every page view and action audited |
+Nothing is ever written in the demo organization, whatever the role. All checks run on the server.
+
+### Tests
+`npm test` (unit) and `npm run test:auth-e2e` (the whole flow against a mock WorkOS and a throwaway local database; `E2E_SCREENSHOTS=<dir>` also saves the portal as each role sees it).
+
 ## Related repositories
 
 - [april-gate/coldchain-programs](https://github.com/april-gate/coldchain-programs) — Solana on-chain programs
