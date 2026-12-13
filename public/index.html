@@ -204,10 +204,28 @@
 
     .hero-cta {
       display: flex;
+      flex-direction: column;
+      align-items: flex-start;
       gap: 1rem;
-      flex-wrap: wrap;
       animation: fadeUp 0.8s 0.4s ease both;
     }
+
+    .hero-cta-note {
+      font-family: var(--body);
+      color: var(--ink-2);
+      font-size: 1.125rem;
+      margin: 0;
+    }
+
+    .hero-cta-link {
+      font-family: var(--body);
+      font-size: 1.125rem;
+      font-weight: 500;
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+    .hero-cta-link:hover { text-decoration-thickness: 2px; }
 
     .btn-primary {
       display: inline-flex;
@@ -832,31 +850,23 @@
         </g>
       </svg>
 
-      <div class="hero-eyebrow">Tamper-Evident Cold Chain Verification</div>
+      <div class="hero-eyebrow">Cold chain proof for food, seafood and pharma</div>
 
       <h1 class="hero-title">
-        APRIL
-        <span class="accent-word">GATE</span>
+        Settle cold chain disputes
+        <span class="accent-word">with one click.</span>
       </h1>
 
-      <div class="hero-subtitle">// POWERED BY SOLANA · TAMPER-EVIDENT PROOF CHAIN · HARDWARE CRYPTOGRAPHY</div>
+      <div class="hero-subtitle">// SIGNED AT THE SENSOR · CHECKED BY ANYONE</div>
 
       <p class="hero-description">
-        Pharmaceutical cargo worth <strong>billions</strong> spoils or gets disputed every year —
-        because cold chain records can be altered, backdated, and challenged.
-        April Gate makes tampering <strong>cryptographically impossible</strong>.
-        Not just hard. Impossible.
+        A sealed device signs each temperature reading as it's taken and anchors the proof to a public ledger. Anyone holding the shipment configuration can check it, without asking the shipper for data.
       </p>
 
-      <div class="hero-cta">
-        <a href="waitlist.html" class="btn-primary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg> GET EARLY ACCESS</a> <a href="/operator/" class="btn-secondary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg> OPERATOR PORTAL</a> <a href="mailto:irina@aprilgatehq.com" class="btn-secondary">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,12 2,6"/></svg>
-          GET IN TOUCH
-        </a>
-        <a href="verify.html" class="btn-secondary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg> VERIFY SHIPMENT</a> <a href="how-it-works.html" class="btn-secondary">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12,8 12,12 14,14"/></svg>
-          HOW IT WORKS
-        </a>
+      <div class="hero-cta" id="hero-cta">
+        <a href="waitlist.html" class="btn-primary">Get early access</a>
+        <p class="hero-cta-note">Join the pilot list. We reply within two business days. No cost to join.</p>
+        <a href="mailto:irina@aprilgatehq.com?subject=Pilot%20inquiry" class="hero-cta-link">Talk to us about a pilot →</a>
       </div>
 
     </div>
