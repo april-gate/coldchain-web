@@ -39,7 +39,7 @@ function applyType(){
   document.querySelectorAll("[data-for]").forEach(n => { n.hidden = n.dataset.for !== type; });
   const mon = type === "long_term_monitoring";
   el("nameLabel").textContent = mon ? "Monitor name" : "Shipment name";
-  el("name").placeholder = mon ? "e.g., Smoked meats cold room, NE corner" : "e.g., Osetra caviar lot #4471 — BOS→DEN";
+  el("name").placeholder = mon ? "e.g., NE corner cold room" : "e.g., Osetra caviar lot #4471 — BOS→DEN";
   el("cadenceLabel").textContent = mon ? "Blockchain proof cadence" : "Chain anchor cadence";
   const opts = cadenceOptions();
   fillSelect(el("cadence"), opts, (opts.find(o => o.isDefault) || opts[0]).value);
