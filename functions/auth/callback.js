@@ -5,7 +5,9 @@
  * registered, records the user's email, writes `sign_in` to the audit log,
  * sets the sealed session cookie and redirects to return_to.
  */
-import { unseal, readCookie, clearCookie } from "../../server/auth/seal.js";
+import { unseal, readCookie, clearCookie, cookie } from "../../server/auth/seal.js";
+
+const RETRY_COOKIE = "ag_auth_retry";
 import { authenticateWithCode, verifyAccessToken, requireConfig, logoutUrl } from "../../server/auth/workos.js";
 import { sealSession, sessionCookie, STATE_COOKIE, loadSession } from "../../server/auth/session.js";
 import { audit } from "../../server/auth/audit.js";
@@ -24,7 +26,14 @@ export async function onRequestGet({ request, env }) {
   const saved = await unseal(readCookie(request, STATE_COOKIE), env.WORKOS_COOKIE_PASSWORD, "auth-state");
   const code = url.searchParams.get("code");
   if (!saved || !code || saved.state !== url.searchParams.get("state") || !(saved.exp > Date.now())) {
-    return page("Sign-in expired", "This sign-in link is no longer valid. Please sign in again.", 400, [clearState]);
+    // A sign-in that began on WorkOS's side (password-reset or invitation email,
+    // a bookmarked AuthKit page) arrives without our state. Never exchange that
+    // code (login CSRF); start a fresh sign-in instead. AuthKit already has the
+    // user's session, so this completes without asking again. One retry only.
+    if (!readCookie(request, RETRY_COOKIE)) {
+      return redirect("/auth/login?return_to=%2Foperator%2F", [clearState, cookie(RETRY_COOKIE, "1", { maxAge: 120, path: "/auth" })]);
+    }
+    return page("Sign-in expired", "This sign-in link is no longer valid. Please sign in again.", 400, [clearState, clearCookie(RETRY_COOKIE, "/auth")]);
   }
 
   let result;
@@ -57,10 +66,14 @@ export async function onRequestGet({ request, env }) {
   const probe = new Request(request.url, { headers: { Cookie: sc.split(";")[0] } });
   const { auth, reason } = await loadSession(env, probe);
   if (!auth) {
+    console.error("[auth] sign-in refused:", reason, "org", org, "role", v.claims.role || "(none)");
+    const sent = [v.claims.role, ...(Array.isArray(v.claims.roles) ? v.claims.roles : [])].filter(Boolean);
     return page("No access", reason === "unknown organization"
       ? "Your organization isn't set up in April Gate yet. Please contact April Gate."
-      : "Your account has no role in this organization. Ask your administrator.", 403, [clearState], endWorkOS);
+      : `WorkOS signed you in with the role "${[...new Set(sent)].join(", ") || "none"}" in this organization. ` +
+        "The portal needs viewer, operator, admin or staff. Ask your administrator to change your role, then sign in again.",
+      403, [clearState], endWorkOS);
   }
   await audit(env, auth, "sign_in", null, { method: result.authentication_method || null });
-  return redirect(saved.returnTo || "/operator/", [sc, clearState]);
+  return redirect(saved.returnTo || "/operator/", [sc, clearState, clearCookie(RETRY_COOKIE, "/auth")]);
 }

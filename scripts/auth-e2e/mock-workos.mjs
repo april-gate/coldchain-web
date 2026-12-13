@@ -28,6 +28,8 @@ export const USERS = {
   demo: { id: "user_e2e_demo", email: "demo@example.test", m: [[ORG.demo, "viewer"]] },
   staff: { id: "user_e2e_staff", email: "staff@example.test", m: [[ORG.demo, "staff"], [ORG.arc, "staff"], [ORG.ss, "staff"]] },
   noOrg: { id: "user_e2e_noorg", email: "noorg@example.test", m: [] },
+  member: { id: "user_e2e_member", email: "member@example.test", m: [[ORG.demo, "member"]] },
+  orgViewer: { id: "user_e2e_orgviewer", email: "orgviewer@example.test", m: [[ORG.demo, "org-viewer"]] },
   stranger: { id: "user_e2e_stranger", email: "x@stranger.test", m: [[ORG.stranger, "admin"]] },
 };
 

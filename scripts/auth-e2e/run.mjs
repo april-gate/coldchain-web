@@ -227,13 +227,28 @@ try {
   ok(r.status === 403 && !no.jar.has("ag_session"), "user in no organization → refused, no session", String(r.status));
   const html = await r.text();
   ok(/href="[^"]*\/user_management\/sessions\/logout\?session_id=/.test(html), "refusal page's Sign out ends the WorkOS session");
+  const mem = new Browser();
+  r = await mem.signIn("member");
+  ok(r.status === 403 && /role &quot;member&quot;|role "member"/.test(await r.text()), "WorkOS default role 'member' → refused, page names the role");
+  const ov = new Browser();
+  r = await ov.signIn("orgViewer");
+  ok(r.status === 200 && ov.jar.has("ag_session"), "organization-level role org-viewer works as viewer", String(r.status));
   const st = new Browser();
   r = await st.signIn("stranger");
   ok(r.status === 403 && !st.jar.has("ag_session"), "organization not registered in April Gate → refused", String(r.status));
   const csrf = new Browser();
   await csrf.req("/auth/login");
   r = await csrf.req("/auth/callback?code=whatever&state=forged");
-  ok(r.status === 400 && !csrf.jar.has("ag_session"), "callback with a forged state → 400");
+  ok(r.status === 302 && r.headers.get("location").startsWith("/auth/login") && !csrf.jar.has("ag_session"),
+    "callback without a valid state never uses the code; restarts sign-in once", `${r.status} ${r.headers.get("location")}`);
+  r = await csrf.req("/auth/callback?code=whatever&state=forged");
+  ok(r.status === 400 && !csrf.jar.has("ag_session"), "…and a second bad callback → 400, no loop");
+  // A sign-in that began on WorkOS's side (password-reset email): no state cookie at all.
+  const fromEmail = new Browser();
+  await fetch(`http://127.0.0.1:${MOCK_PORT}/mock/next?user=arcAdmin`);
+  r = await fromEmail.req("/auth/callback?code=code_from_workos_page&state=");
+  for (let hop = 0; hop < 6 && r.status >= 300 && r.status < 400; hop++) r = await fromEmail.req(r.headers.get("location"));
+  ok(r.status === 200 && fromEmail.jar.has("ag_session"), "sign-in started from a WorkOS email lands in the portal", String(r.status));
   const redir = new Browser();
   await fetch(`http://127.0.0.1:${MOCK_PORT}/mock/next?user=arcAdmin`);
   r = await redir.req("/auth/login?return_to=//evil.example/");
