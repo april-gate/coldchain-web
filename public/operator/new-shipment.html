@@ -120,7 +120,7 @@
       <div class="type-tabs" role="tablist" aria-label="Deployment type">
         <button type="button" class="type-tab" role="tab" data-type="shipment" aria-selected="true">
           <span class="tt-title">Shipment</span>
-          <span class="tt-sub">Finite trip: pallet, parcel or vaccine run. Closed at delivery.</span>
+          <span class="tt-sub">Finite trip: a seafood pallet or a caviar parcel. Closed at delivery.</span>
         </button>
         <button type="button" class="type-tab" role="tab" data-type="long_term_monitoring" aria-selected="false">
           <span class="tt-title">Long term monitoring</span>
@@ -133,7 +133,7 @@
       <form id="shipForm" novalidate>
         <div class="field">
           <label for="name"><span id="nameLabel">Shipment name</span> <span class="req">*</span></label>
-          <input type="text" id="name" maxlength="100" placeholder="e.g., Insulin batch #4471 — BOS→DEN" required />
+          <input type="text" id="name" maxlength="100" placeholder="e.g., Osetra caviar lot #4471 — BOS→DEN" required />
           <span class="field-error" id="err-name">Please enter a name.</span>
         </div>
 
@@ -202,7 +202,7 @@
           </div>
           <div class="field">
             <label for="destination">Destination <span class="opt">(optional)</span></label>
-            <input type="text" id="destination" placeholder="e.g., Denver hospital pharmacy" />
+            <input type="text" id="destination" placeholder="e.g., Denver seafood distributor" />
           </div>
         </div>
 
@@ -240,7 +240,7 @@
             </div>
             <div class="field">
               <label for="product">Product description / product ID <span class="opt">(optional)</span></label>
-              <input type="text" id="product" maxlength="200" placeholder="e.g., Romaine hearts, 3-pack · GTIN 00012345678905" />
+              <input type="text" id="product" maxlength="200" placeholder="e.g., Cold-smoked salmon, 8 oz · GTIN 00012345678905" />
             </div>
             <div class="qty-row">
               <div class="field">
@@ -330,6 +330,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-Alecz8yVC/mWaJmtRlFnWrrqjRH29ePz3ukYEMXqSjrRtf3y9eYpO+4hC/BUBfeb"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-ZXiKLXZ+HXJPxU4SzHK7cF1cIIaudCWMESQ0CgrgRbkJArzidBrSES2JZrjbWU8e"></script>
 </body>
 </html>
