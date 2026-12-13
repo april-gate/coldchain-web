@@ -587,6 +587,13 @@
       letter-spacing: 0.1em;
     }
 
+    /* ── FAQ ── */
+    .faq-list { margin-top: 2.5rem; display: grid; gap: 0; max-width: 760px; }
+    .faq-item { padding: 1.5rem 0; border-bottom: 1px solid var(--border); }
+    .faq-item:first-child { border-top: 1px solid var(--border); }
+    .faq-q { font-family: var(--body); font-weight: 500; font-size: 1.25rem; color: var(--text-bright); margin-bottom: 0.5rem; line-height: 1.4; }
+    .faq-a { font-size: 1.125rem; color: var(--ink-2); line-height: 1.65; }
+
     /* ── CONTACT ── */
     .contact-section {
       background: var(--bg2);
@@ -856,28 +863,14 @@
   <!-- PROBLEM -->
   <section>
     <div class="container">
-      <div class="section-tag">The Problem</div>
-      <h2 class="section-title">RECORDS THAT CAN BE CHANGED<br>ARE RECORDS THAT CAN'T BE TRUSTED</h2>
+      <div class="section-tag">The problem</div>
+      <h2 class="section-title">WHOSE TEMPERATURE LOG<br>DO YOU BELIEVE?</h2>
 
       <div class="problem-grid">
         <div class="problem-text">
-          <p>
-            When a pharmaceutical cold chain dispute arises today, there is
-            <strong>no immutable record</strong>. Centralized logs live on servers
-            controlled by one party. Sensor data can be backdated. Liability
-            arguments drag on for months — and someone always loses money they
-            shouldn't have.
-          </p>
-          <p>
-            Insurers pay disputed claims they can't disprove. Distributors absorb
-            losses for excursions they didn't cause. Pharma companies discard product
-            they can't prove was compromised. The entire system runs on <strong>trust
-            that has no mathematical foundation</strong>.
-          </p>
-          <p>
-            April Gate changes the trust model at the root. Not just better logging.
-            <strong>Cryptographically provable truth.</strong>
-          </p>
+          <p>When a load is rejected, the temperature record usually belongs to one party, and nobody else has to accept it. So the argument isn't about the temperature. It's about whose data to trust.</p>
+          <p>A national food distributor told us about $30K of frozen seafood a grocery customer threw out in June. Five months later, they were still arguing over who pays.</p>
+          <p>April Gate gives every party the same proof to check.</p>
         </div>
 
         <div class="problem-visual">
@@ -964,18 +957,67 @@
     </div>
   </section>
 
+  <!-- WHO IT'S FOR -->
+  <section id="who">
+    <div class="container">
+      <div class="section-tag">Who it's for</div>
+      <h2 class="section-title">BUILT FOR FOOD FIRST</h2>
+
+      <div class="team-grid">
+        <div class="team-card">
+          <div class="team-name">Food distributors and producers</div>
+          <p class="team-bio">Chilled and frozen loads, rejected-load claims and buyer disputes, settled on one shared proof.</p>
+        </div>
+        <div class="team-card">
+          <div class="team-name">Seafood processors and shippers</div>
+          <p class="team-bio">High-value loads with little margin for argument. Our shipment setup already includes traceability fields for FSMA 204, which applies to seafood from July 2028.</p>
+        </div>
+        <div class="team-card">
+          <div class="team-name">Pharma, labs and cold-chain insurers</div>
+          <p class="team-bio">Strict temperature limits, cold rooms and lab fridges, and claims that need evidence every party accepts.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ (the JSON-LD FAQPage in <head> must match this text exactly) -->
+  <section class="how-bg" id="faq">
+    <div class="container">
+      <div class="section-tag">FAQ</div>
+      <h2 class="section-title">QUESTIONS</h2>
+      <div class="faq-list">
+        <div class="faq-item">
+          <h3 class="faq-q">What does April Gate do?</h3>
+          <p class="faq-a">It gives every party in a cold shipment, or a cold room, the same temperature proof to check, so disputes are settled on facts rather than on whose records to believe.</p>
+        </div>
+        <div class="faq-item">
+          <h3 class="faq-q">Do I have to make my temperature data public?</h3>
+          <p class="faq-a">No. Your readings stay private and go to your own systems. Only a small proof goes to a public ledger.</p>
+        </div>
+        <div class="faq-item">
+          <h3 class="faq-q">What if the truck loses signal?</h3>
+          <p class="faq-a">The device keeps signing readings and syncs them when it reconnects.</p>
+        </div>
+        <div class="faq-item">
+          <h3 class="faq-q">Is it only for shipments?</h3>
+          <p class="faq-a">No. The same device and proof work for cold storage: warehouses, cold rooms and lab fridges.</p>
+        </div>
+        <div class="faq-item">
+          <h3 class="faq-q">When can I get it?</h3>
+          <p class="faq-a">Our first pilot devices ship in December 2026. Join the pilot list and we'll be in touch.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- CONTACT -->
   <section class="contact-section">
     <div class="container">
       <div class="contact-inner">
         <div class="contact-left">
           <div class="section-tag">Contact</div>
-          <h2 class="section-title">LET'S TALK ABOUT YOUR COLD CHAIN RISK</h2>
-          <p>
-            We're actively speaking with pharmaceutical cargo insurers and logistics operators
-            to validate our approach. If cold chain claims disputes are a real cost in your
-            business — we'd value 20 minutes of your time.
-          </p>
+          <h2 class="section-title">TALK TO US ABOUT A PILOT</h2>
+          <p>We're piloting with Space Shack (frozen desserts) and American Radiolabeled Chemicals (lab cold storage). If rejected loads or temperature claims cost you money, we'd like 20 minutes of your time.</p>
           <div class="colosseum-badge">
             <div class="colosseum-badge-dot"></div>
             <span class="colosseum-badge-text">PRESENTED AT COLOSSEUM · SOLANA FRONTIER HACKATHON · MAY 2026</span>
@@ -995,15 +1037,11 @@
           </div>
           <div class="contact-item">
             <span class="contact-item-label">// LOCATION</span>
-            <span class="contact-item-value">Chicago, IL · Denver, CO</span>
+            <span class="contact-item-value">Chicagoland</span>
           </div>
           <div class="contact-item">
             <span class="contact-item-label">// STATUS</span>
-            <span class="contact-item-value">In Development · Seeking Pilot Partners</span>
-          </div>
-          <div class="contact-item">
-            <span class="contact-item-label">// BLOCKCHAIN</span>
-            <span class="contact-item-value">Solana Mainnet (Devnet Active)</span>
+            <span class="contact-item-value">Pilot devices shipping December 2026</span>
           </div>
         </div>
       </div>
