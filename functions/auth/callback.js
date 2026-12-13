@@ -6,7 +6,7 @@
  * sets the sealed session cookie and redirects to return_to.
  */
 import { unseal, readCookie, clearCookie } from "../../server/auth/seal.js";
-import { authenticateWithCode, verifyAccessToken, requireConfig } from "../../server/auth/workos.js";
+import { authenticateWithCode, verifyAccessToken, requireConfig, logoutUrl } from "../../server/auth/workos.js";
 import { sealSession, sessionCookie, STATE_COOKIE, loadSession } from "../../server/auth/session.js";
 import { audit } from "../../server/auth/audit.js";
 import { redirect, page } from "../../server/auth/http.js";
@@ -37,9 +37,12 @@ export async function onRequestGet({ request, env }) {
   const v = await verifyAccessToken(env, result.access_token);
   if (!v.ok) return page("Sign-in failed", "We couldn't verify your sign-in. Please try again.", 400, [clearState]);
 
+  // Refused sign-ins never get our cookie, so "Sign out" must end the WorkOS
+  // session itself, or AuthKit would sign the same account straight back in.
+  const endWorkOS = logoutUrl(env, v.claims.sid, new URL("/", request.url).toString());
   const org = result.organization_id || v.claims.org_id;
   if (!org) {
-    return page("No organization", "Your account isn't a member of an organization yet. Ask your administrator for an invitation.", 403, [clearState]);
+    return page("No organization", "Your account isn't a member of an organization yet. Ask your administrator for an invitation.", 403, [clearState], endWorkOS);
   }
   if (result.user && result.user.email) {
     await env.WAITLIST_DB.prepare(
@@ -56,7 +59,7 @@ export async function onRequestGet({ request, env }) {
   if (!auth) {
     return page("No access", reason === "unknown organization"
       ? "Your organization isn't set up in April Gate yet. Please contact April Gate."
-      : "Your account has no role in this organization. Ask your administrator.", 403, [clearState]);
+      : "Your account has no role in this organization. Ask your administrator.", 403, [clearState], endWorkOS);
   }
   await audit(env, auth, "sign_in", null, { method: result.authentication_method || null });
   return redirect(saved.returnTo || "/operator/", [sc, clearState]);

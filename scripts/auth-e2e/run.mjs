@@ -225,6 +225,8 @@ try {
   const no = new Browser();
   r = await no.signIn("noOrg");
   ok(r.status === 403 && !no.jar.has("ag_session"), "user in no organization → refused, no session", String(r.status));
+  const html = await r.text();
+  ok(/href="[^"]*\/user_management\/sessions\/logout\?session_id=/.test(html), "refusal page's Sign out ends the WorkOS session");
   const st = new Browser();
   r = await st.signIn("stranger");
   ok(r.status === 403 && !st.jar.has("ag_session"), "organization not registered in April Gate → refused", String(r.status));

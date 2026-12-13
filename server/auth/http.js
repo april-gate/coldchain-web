@@ -13,7 +13,7 @@ export function redirect(location, cookies = [], status = 302) {
 }
 
 /** A small, self-contained HTML page (errors like "no organization"). */
-export function page(title, message, status = 200, cookies = []) {
+export function page(title, message, status = 200, cookies = [], signOutHref = "/auth/logout") {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const h = new Headers({ "Content-Type": "text/html; charset=utf-8", ...NO_STORE });
   for (const c of cookies) if (c) h.append("Set-Cookie", c);
@@ -22,7 +22,7 @@ export function page(title, message, status = 200, cookies = []) {
 <style>body{background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:1rem}
 main{max-width:34rem;background:var(--surface);border:1px solid var(--border);padding:2rem;border-radius:4px}h1{font-size:1.4rem;margin:0 0 .75rem}p{line-height:1.6;color:var(--ink-2)}
 a{color:var(--accent)}</style></head><body><main><h1>${esc(title)}</h1><p>${esc(message)}</p>
-<p><a href="/">Home</a> · <a href="/auth/logout">Sign out</a></p></main></body></html>`, { status, headers: h });
+<p><a href="/">Home</a> · <a href="${esc(signOutHref)}">Sign out</a></p></main></body></html>`, { status, headers: h });
 }
 
 /**
