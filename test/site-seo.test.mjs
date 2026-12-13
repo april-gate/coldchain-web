@@ -31,3 +31,19 @@ test("every public page has canonical, Open Graph and Twitter tags", () => {
   }
   assert.ok(existsSync(pub("og-image.png")));
 });
+
+test("robots.txt disallows the portal and API and points to the sitemap; sitemap lists the 6 pages", () => {
+  const robots = read("robots.txt");
+  assert.match(robots, /^Disallow: \/operator\/$/m);
+  assert.match(robots, /^Disallow: \/api\/$/m);
+  for (const ua of ["ChatGPT-User", "Claude-User", "Perplexity-User", "OAI-SearchBot"]) assert.match(robots, new RegExp(`^User-agent: ${ua}$`, "m"));
+  assert.match(robots, /^Sitemap: https:\/\/aprilgatehq\.com\/sitemap\.xml$/m);
+  const locs = [...read("sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  assert.equal(locs.length, 6);
+  // Every sitemap URL is a page's canonical URL.
+  const canon = PAGES.map((p) => read(p + ".html").match(/<link rel="canonical" href="([^"]+)"/)[1]);
+  assert.deepEqual([...locs].sort(), [...canon].sort());
+  // _redirects must not intercept them.
+  const redirects = read("_redirects");
+  assert.ok(!/^\/(robots\.txt|sitemap\.xml|\*)\s/m.test(redirects));
+});

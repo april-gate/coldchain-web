@@ -1,0 +1,18 @@
+# April Gate — https://aprilgatehq.com/robots.txt
+# Everyone may crawl the public site. The operator portal and the API are not
+# for indexing. AI assistants fetching a page for a user are explicitly welcome.
+
+User-agent: *
+Allow: /
+Disallow: /operator/
+Disallow: /api/
+
+User-agent: ChatGPT-User
+User-agent: Claude-User
+User-agent: Perplexity-User
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /operator/
+Disallow: /api/
+
+Sitemap: https://aprilgatehq.com/sitemap.xml
