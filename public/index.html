@@ -800,25 +800,28 @@
 
   </style>
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
   <script src="theme.js"></script>
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
 
   <!-- NAV -->
-  <nav>
-    <div class="nav-logo"><img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" /></div>
-    <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
-      <a href="how-it-works.html" class="nav-tag">LEGAL &amp; COMPLIANCE</a>
-      <a href="verify.html" class="nav-tag">VERIFY</a>
-      <a href="team.html" class="nav-tag">TEAM</a>
-      <a href="waitlist.html" class="nav-cta">★ Join the Waitlist</a>
-      <a href="/operator/" class="nav-tag">OPERATOR PORTAL</a>
+  <nav class="site-nav">
+    <a href="index.html" class="nav-logo"><img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" /></a>
+    <div class="site-nav-right">
+      <div class="site-nav-links" id="site-nav-links">
+        <a href="#how" class="nav-tag">How it works</a>
+        <a href="verify.html" class="nav-tag">Verify a shipment</a>
+        <a href="team.html" class="nav-tag">Team</a>
+        <a href="/operator/" class="nav-tag">Operator sign-in</a>
+      </div>
       <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
-      <div class="nav-tag">IN DEVELOPMENT · 2026</div>
-      <button type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true" style="font-family:var(--mono);font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);background:transparent;border:1px solid var(--border);padding:0.3rem 0.9rem;border-radius:2px;opacity:0.5;cursor:not-allowed;">Sign In</button>
+      <button class="site-nav-menu" type="button" aria-expanded="false" aria-controls="site-nav-links">Menu</button>
+      <a href="waitlist.html" class="nav-cta">Get early access</a>
     </div>
-      <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
+    <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </nav>
 
   <!-- HERO -->
@@ -1076,8 +1079,8 @@
       <div class="footer-inner">
         <div style="display:flex;gap:1.5rem;align-items:center;">
           <a href="verify.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">VERIFY</a>
-          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR PORTAL</a>
-          <a href="how-it-works.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">LEGAL &amp; COMPLIANCE</a>
+          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR SIGN-IN</a>
+          <a href="how-it-works.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">FOR INSURERS &amp; LEGAL TEAMS</a>
           <a href="sources.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">SOURCES &amp; REFERENCES</a>
           <a href="mailto:irina@aprilgatehq.com" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">CONTACT</a>
         </div>

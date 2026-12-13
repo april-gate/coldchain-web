@@ -566,22 +566,26 @@
     }
   </style>
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
   <script src="theme.js"></script>
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
 
   <!-- NAV -->
-  <nav>
+  <nav class="site-nav">
     <a href="index.html" class="nav-logo"><img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" /></a>
-    <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
-      <a href="how-it-works.html" class="nav-tag nav-desktop-tag">LEGAL &amp; COMPLIANCE</a>
-      <a href="verify.html" class="nav-tag nav-desktop-tag">VERIFY</a>
-      <a href="team.html" class="nav-tag nav-desktop-tag">TEAM</a>
-      <a href="waitlist.html" class="nav-cta">★ Join the Waitlist</a>
-      <a href="/operator/" class="nav-tag nav-desktop-tag">OPERATOR PORTAL</a>
+    <div class="site-nav-right">
+      <div class="site-nav-links" id="site-nav-links">
+        <a href="index.html#how" class="nav-tag">How it works</a>
+        <a href="verify.html" class="nav-tag">Verify a shipment</a>
+        <a href="team.html" class="nav-tag">Team</a>
+        <a href="/operator/" class="nav-tag">Operator sign-in</a>
+      </div>
       <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
-      <button type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true" style="font-family:var(--mono);font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);background:transparent;border:1px solid var(--border);padding:0.3rem 0.9rem;border-radius:2px;opacity:0.5;cursor:not-allowed;">Sign In</button>
+      <button class="site-nav-menu" type="button" aria-expanded="false" aria-controls="site-nav-links">Menu</button>
+      <a href="waitlist.html" class="nav-cta">Get early access</a>
     </div>
     <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </nav>
@@ -754,7 +758,7 @@
         <div class="footer-links">
           <a href="index.html">HOME</a>
           <a href="verify.html">VERIFY</a>
-          <a href="how-it-works.html">LEGAL &amp; COMPLIANCE</a>
+          <a href="how-it-works.html">FOR INSURERS &amp; LEGAL TEAMS</a>
           <a href="team.html">TEAM</a>
           <a href="waitlist.html" style="color:var(--accent);">WAITLIST</a>
           <a href="mailto:irina@aprilgatehq.com">CONTACT</a>
