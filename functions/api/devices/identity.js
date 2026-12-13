@@ -6,7 +6,7 @@
  *      device-setup page uses it to check that a discovered device is genuine.
  *
  * POST → register a device. Called by the provisioning station
- *      (coldchain-firmware provision.py) right after it reads the device's
+ *      (coldchain-firmware provision.py, via scripts/provisioning/register_device.py) right after it reads the device's
  *      AG-IDENTITY line. Format and the signed message: docs/DEVICE_REGISTRATION.md.
  *
  *      Authorized ONLY by an Ed25519 signature from April Gate's provisioning

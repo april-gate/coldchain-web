@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { webcrypto } from "node:crypto";
 import { registrationMessage, parseRegistration, verifyEd25519 } from "../functions/api/devices/identity.js";
 
@@ -25,17 +27,22 @@ test("parseRegistration rejects malformed fields", () => {
   assert.equal(parseRegistration({ ...ok, replace: "yes" }).value.replace, false);
 });
 
-test("the Python station signer produces signatures the endpoint accepts", async () => {
+// The station client lives in the firmware repo; checked out next to this one.
+const STATION_DIR = fileURLToPath(new URL("../../coldchain-firmware/scripts/provisioning/", import.meta.url));
+const haveStation = existsSync(STATION_DIR + "register_device.py");
+
+test("the firmware's Python station signer produces signatures the endpoint accepts",
+     { skip: !haveStation && "coldchain-firmware not checked out next to coldchain-web" }, async () => {
   // Fixed test seed (not a real key). Python signs; the endpoint's verifier checks.
   const seed = Buffer.alloc(32, 7);
   const py = `
-import sys; sys.path.insert(0, "scripts/station")
+import sys; sys.path.insert(0, ${JSON.stringify(STATION_DIR)})
 from register_device import ed25519_sign, registration_message
 m = registration_message(${JSON.stringify(reg.serial)}, ${JSON.stringify(reg.device_id)}, ${JSON.stringify(reg.identity_pub)}, ${JSON.stringify(reg.device_key)}, ${JSON.stringify(reg.ts)}, False)
 pub, sig = ed25519_sign(bytes([7]*32), m)
 print(pub.hex(), sig.hex())`;
   let out;
-  try { out = execFileSync("python3", ["-I", "-c", py], { encoding: "utf8" }).trim(); }
+  try { out = execFileSync("python3", ["-I", "-B", "-c", py], { encoding: "utf8" }).trim(); }
   catch { return; } // no python3 on this machine
   const [pubHex, sigHex] = out.split(" ");
   const pub = Buffer.from(pubHex, "hex"), sig = Buffer.from(sigHex, "hex");

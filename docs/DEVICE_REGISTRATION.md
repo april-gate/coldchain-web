@@ -2,8 +2,8 @@
 
 How the provisioning station registers a device's keys with April Gate, so the
 portal can later recognise it over Bluetooth as genuine. Implementation:
-`functions/api/devices/identity.js`. Reference client (Python, no third-party
-dependencies): `scripts/station/register_device.py`. If this document and the
+`functions/api/devices/identity.js`. Station client (Python, no third-party
+dependencies): `coldchain-firmware/scripts/provisioning/register_device.py`. If this document and the
 code disagree, the code wins; fix the document.
 
 ## When
@@ -100,7 +100,7 @@ print(result["status"], result.get("name"))
 Standalone:
 
 ```bash
-./scripts/station/register_device.py \
+./scripts/provisioning/register_device.py \   # in coldchain-firmware
   --identity "AG-IDENTITY serial=… device_id=… identity_pub=…" \
   --device-key <attestation pubkey hex> \
   --keypair "$(solana config get | sed -n 's/^Keypair Path: *//p')" [--replace]
