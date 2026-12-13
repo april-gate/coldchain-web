@@ -101,3 +101,50 @@
   .site-nav .nav-logo img { height: 28px !important; }
   .site-nav .nav-cta { padding: 0.45rem 0.7rem; letter-spacing: 0.05em; }
 }
+
+/* ── READABLE TYPE (A4) ──────────────────────────────────────────────────────
+   Minimums: body text ≥1.125rem (18px), mono labels ≥0.85rem, paragraphs
+   ≤ ~65ch. Overrides the per-page sizes; colors stay theme tokens.          */
+body { font-weight: 400; font-size: 1.125rem; }
+
+.hero-title { font-size: clamp(3rem, 7vw, 6rem); max-width: 16ch; }
+.hero-description { font-size: 1.5rem; line-height: 1.55; max-width: 34ch; }
+.hero-eyebrow, .section-tag { font-size: 0.95rem; letter-spacing: 0.15em; }
+
+.problem-text p, .contact-left p { font-size: 1.3rem; line-height: 1.6; max-width: 60ch; color: var(--ink-2); }
+.step-title { font-size: 1.1rem; }
+.step-desc, .team-bio { font-size: 1.15rem; color: var(--ink-2); }
+
+.stat-label, .log-entry, .log-time, .log-value, .log-status,
+.contact-item-label, .team-tag, .team-role, .step-number { font-size: 0.85rem; }
+
+.btn-primary, .btn-secondary { font-size: 0.95rem; }
+
+footer a, footer .footer-copy, footer .footer-solana, footer .footer-logo { font-size: 0.85rem !important; }
+
+p { max-width: 65ch; }
+.colosseum-badge-text { font-size: 0.85rem; }
+
+/* Page-specific classes brought up to the same minimums. */
+/* body text ≥ 1.125rem; lead paragraphs a step larger */
+.hero-subhead, .problem-line, .lead-copy p, .simple-story p, .faq-q { font-size: 1.25rem; line-height: 1.6; }
+.incentive li, .bottom-cta p, .form-success p, .form-audience, .benefit-desc,
+.analogy p, .step-body p, .section-intro, .case-name, .case-summary, .case-relevance,
+.leg-title, .leg-desc, .faq-a, .cta-block p, .comparison-row,
+.comparison-row div:first-child, .field textarea { font-size: 1.125rem; }
+.benefit-desc { color: var(--ink-2); }
+/* mono labels ≥ 0.85rem */
+.incentive-head, .form-kicker, .field label, .field-error, .form-microcopy, .form-toperror,
+.benefit-title, .founder-note, .hero-label, .analogy-label,
+.case-year, .case-court, .case-link, .leg-jurisdiction, .hero-subtitle,
+.solana-label, .solana-stat .label, .contact-item-value, .footer-links a { font-size: 0.85rem; }
+.field label .opt { font-size: 1em; }
+/* buttons */
+.submit-btn, .tab-btn, .cta-btn { font-size: 0.95rem; }
+.comparison-header { font-size: 1.125rem; }
+
+/* Footers: let link rows wrap on narrow screens instead of overflowing. */
+@media (max-width: 768px) {
+  .footer-inner { flex-wrap: wrap; gap: 1rem; }
+  .footer-inner > div, .footer-links { flex-wrap: wrap; row-gap: 0.75rem; }
+}
