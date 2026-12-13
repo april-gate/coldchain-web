@@ -903,7 +903,7 @@
       <a href="/#how" class="nav-link">How it works</a>
       <a href="/verify" class="nav-link active" aria-current="page">Verify a shipment</a>
       <a href="/team.html" class="nav-link">Team</a>
-      <a href="/operator/" class="nav-link">Operator sign-in</a>
+      <a href="/auth/login" class="nav-link">Operator sign-in</a>
       <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
       <a href="/waitlist.html" class="nav-link nav-cta">Get early access</a>
     </nav>
@@ -1201,7 +1201,7 @@
     <div class="container">
       <div class="footer-inner">
         <div style="display:flex;gap:1.5rem;align-items:center;">
-          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR SIGN-IN</a>
+          <a href="/auth/login" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR SIGN-IN</a>
           <a href="/how-it-works.html" class="footer-feature">For insurers &amp; legal teams →</a>
           <a href="/sources.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">SOURCES &amp; REFERENCES</a>
           <a href="mailto:irina@aprilgatehq.com" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">CONTACT</a>
@@ -1547,15 +1547,15 @@
      * for a while, so both ends are given to the minute.
      */
     const isAddress = (v) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v);
-    const rxTime = (row) => {
-      const t = row && row.received_at ? Date.parse(row.received_at.replace(' ', 'T') + 'Z') : NaN;
+    const rxTime = (s) => {
+      const t = s ? Date.parse(String(s).replace(' ', 'T') + 'Z') : NaN;
       return Number.isFinite(t) ? Math.floor(t / 1000) : null;
     };
-    async function edgeReading(pda, order) {
-      const r = await fetch('/api/readings?shipment_id=' + encodeURIComponent(pda) +
-                            '&order=' + order + '&limit=1', { cache: 'no-store' });
+    // Public: first/last reading time only (/api/monitoring). Full readings need sign-in.
+    async function monitoringWindow(pda) {
+      const r = await fetch('/api/monitoring?shipment_id=' + encodeURIComponent(pda), { cache: 'no-store' });
       const j = await r.json();
-      return j && j.ok && j.readings && j.readings.length ? rxTime(j.readings[0]) : null;
+      return j && j.ok ? [rxTime(j.first_received_at), rxTime(j.last_received_at)] : [null, null];
     }
     let monSeq = 0;
     async function loadMonitoring() {
@@ -1564,7 +1564,7 @@
       const seq = ++monSeq;
       if (!isAddress(pda) || !isValidated()) { box.hidden = true; return; }
       let first = null, last = null;
-      try { [first, last] = await Promise.all([edgeReading(pda, 'asc'), edgeReading(pda, 'desc')]); }
+      try { [first, last] = await monitoringWindow(pda); }
       catch { /* telemetry unavailable: show dashes */ }
       if (seq !== monSeq) return;                     // a newer ID was typed meanwhile
       const now = Math.floor(Date.now() / 1000);

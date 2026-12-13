@@ -16,13 +16,28 @@ const MON = {
 };
 const sha = (s) => createHash("sha256").update(s, "utf8").digest("hex");
 
+// The route runs behind functions/api/_middleware.js, which puts the session in
+// data.auth. The fake DB records the query so tests can check it's org-scoped.
+const AUTH = { orgId: 7 };
+let lastQuery;
 function env(row) {
-  return { WAITLIST_DB: { prepare: () => ({ bind: () => ({ first: async () => row }) }) } };
+  return { WAITLIST_DB: { prepare: (sql) => ({ bind: (...args) => { lastQuery = { sql, args }; return { first: async () => row }; } }) } };
 }
-const call = async (row, id = "MonitorPda111") => {
-  const res = await onRequestGet({ request: new Request("https://x/api/shipments/canonical?id=" + id), env: env(row) });
+const call = async (row, id = "MonitorPda111", auth = AUTH) => {
+  const res = await onRequestGet({ request: new Request("https://x/api/shipments/canonical?id=" + id), env: env(row), data: { auth } });
   return { status: res.status, body: await res.json() };
 };
+
+test("the config query is scoped to the session's organization; no organization → no query", async () => {
+  lastQuery = null;
+  await call(null);
+  assert.match(lastQuery.sql, /org_id = \?/);
+  assert.deepEqual(lastQuery.args, ["MonitorPda111", 7]);
+  lastQuery = null;
+  const { status } = await call(null, "MonitorPda111", null);
+  assert.equal(status, 500);
+  assert.equal(lastQuery, null, "must not query without an organization");
+});
 
 test("v3.1 monitor: returned string hashes to the commitment and contains provisioning_key", async () => {
   const pretty = JSON.stringify(Object.fromEntries(Object.entries(MON).reverse()), null, 2);  // stored ≠ canonical text

@@ -11,18 +11,15 @@ const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-export async function onRequestGet({ env }) {
+import { listShipments } from "../../../server/org-data.js";
+
+/** This organization's deployments only (auth from functions/api/_middleware.js). */
+export async function onRequestGet({ env, data }) {
   if (!env.WAITLIST_DB) {
     return json({ ok: false, error: "Storage not configured." }, 500);
   }
   try {
-    const { results } = await env.WAITLIST_DB.prepare(
-      `SELECT shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
-              duration_days, origin, destination, create_sig, network, created_at, type, config_version, program_id
-         FROM shipments
-        ORDER BY created_at DESC
-        LIMIT 200`
-    ).all();
+    const results = await listShipments(env.WAITLIST_DB, data.auth, 200);
     return json({ ok: true, count: results.length, shipments: results });
   } catch (err) {
     console.error("D1 select (shipments list) failed:", err && err.message);

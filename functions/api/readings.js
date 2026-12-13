@@ -5,8 +5,10 @@
  * Newest first by default. `order=asc` returns the oldest rows first — the
  * verify page uses it to find a shipment's first reading, compliant or not.
  *
- * Public read is fine for the demo. Returns ONLY reading fields — never LOI or
- * any other table's data.
+ * Signed-in operators only, and only for their own organization's shipments
+ * (functions/api/_middleware.js + server/org-data.js). The public verify page
+ * uses /api/monitoring instead, which returns only first/last reading times.
+ * Returns ONLY reading fields — never LOI or any other table's data.
  *
  * `ingest_v` travels with every row so the caller knows the temperature scale:
  * 1 = temp_c is legacy centi-Celsius, 2 = temp_c is degrees Celsius. Callers
@@ -27,7 +29,10 @@ const JSON_HEADERS = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-export async function onRequestGet({ request, env }) {
+import { listReadings, ownedShipment } from "../../server/org-data.js";
+
+/** Signed-in only, and only for this organization's shipments (public verify uses /api/monitoring). */
+export async function onRequestGet({ request, env, data }) {
   const params = new URL(request.url).searchParams;
   const shipmentId = params.get("shipment_id");
   if (!shipmentId) {
@@ -43,16 +48,10 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
-    // Never add gps_json here: this endpoint is public and GPS reveals where a
-    // monitor is. It stays private until the operator portal is behind login.
-    const { results } = await env.WAITLIST_DB.prepare(
-      `SELECT id, shipment_id, device_id, device_serial, proof_count, timestamp,
-              temp_c, ingest_v, sensor_ok, received_at
-         FROM readings
-        WHERE shipment_id = ?
-        ORDER BY id ${order}
-        LIMIT ?`
-    ).bind(shipmentId, limit).all();
+    // Never add gps_json here until GPS display is designed (it reveals where a
+    // monitor is). This route is behind sign-in now, but still no GPS.
+    if (!(await ownedShipment(env.WAITLIST_DB, data.auth, shipmentId))) return json({ ok: false, error: "Shipment not found." }, 404);
+    const results = await listReadings(env.WAITLIST_DB, data.auth, shipmentId, { order, limit });
 
     return json({ ok: true, shipment_id: shipmentId, count: results.length, readings: results });
   } catch (err) {

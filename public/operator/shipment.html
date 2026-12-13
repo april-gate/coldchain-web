@@ -20,7 +20,6 @@
     .nav-tag { font-family:var(--mono); font-size:0.7rem; color:var(--nav-fg); letter-spacing:0.1em; border:1px solid var(--border); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; }
     .nav-tag:hover,.nav-tag.active { color:var(--accent); border-color:var(--accent); }
     .nav-cta { font-family:var(--mono); font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase; background:var(--accent); color:var(--bg); border:1px solid var(--accent); padding:0.42rem 1.05rem; border-radius:2px; text-decoration:none; font-weight:500; }
-    .btn-signin { font-family:var(--mono); font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim); background:transparent; border:1px solid var(--border); padding:0.3rem 0.9rem; border-radius:2px; opacity:0.5; cursor:not-allowed; }
 
     main { padding:8rem 0 4rem; }
     .crumb { font-family:var(--mono); font-size:0.7rem; color:var(--text-dim); letter-spacing:0.1em; margin-bottom:1rem; }
@@ -62,6 +61,8 @@
   </style>
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/operator/session.css">
+  <script src="/operator/session.js" defer></script>
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
@@ -74,7 +75,7 @@
       <a href="/waitlist.html" class="nav-cta">★ Waitlist</a>
       <a href="/operator/" class="nav-tag active">Operator Portal</a>
       <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
-      <button class="btn-signin" type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true">Sign In</button>
+      <span class="ag-session" id="agSession"></span>
     </div>
   </nav>
 
@@ -332,7 +333,7 @@
           var devicesHtml = '<div class="card" id="devicesCard"><h2>Assigned Devices</h2>' +
                             '<p class="muted" id="devicesBody">Reading assignments from devnet…</p></div>';
           var setupHtml = (res.j.ok && isMonitor(s))
-            ? '<a class="btn-secondary" href="/operator/device-setup?id='+encodeURIComponent(shipmentId)+'">Set up WiFi on device</a>' : '';
+            ? '<a class="btn-secondary" data-requires="deviceSetup" href="/operator/device-setup?id='+encodeURIComponent(shipmentId)+'">Set up WiFi on device</a>' : '';
           var actionsHtml = '<div class="actions"><a class="btn-primary" href="/operator/dashboard?shipment='+encodeURIComponent(shipmentId)+'">Dashboard →</a>' +
                             setupHtml +
                             '<a class="btn-secondary" href="/verify/'+encodeURIComponent(shipmentId)+'" target="_blank" rel="noopener">View Verify Page ↗</a>' +

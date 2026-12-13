@@ -54,6 +54,8 @@ import {
   createShipmentData,
 } from "../../../public/shared/solana-programs.js";
 import { savePrivateProvisioning } from "../../../server/private-provisioning.js";
+import { orgOf } from "../../../server/org-data.js";
+import { audit } from "../../../server/auth/audit.js";
 import {
   containsPrivateKey,
   parseProvisioningPublicKey,
@@ -88,7 +90,16 @@ async function rpc(rpcUrl, method, params) {
   return j.result;
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, data: ctxData }) {
+  // Signed-in (functions/api/_middleware.js); the role must allow creating
+  // deployments in this organization. Checked BEFORE anything touches the chain.
+  const auth = ctxData && ctxData.auth;
+  if (!auth || !auth.can.writeDeployments) {
+    return json({ ok: false, error: auth && auth.orgStatus === "demo"
+      ? "The demo account is read-only."
+      : "Your role can't create deployments in this organization." }, 403);
+  }
+  const orgId = orgOf(auth);
   let data, raw;
   try {
     raw = await request.text();
@@ -306,13 +317,13 @@ export async function onRequestPost({ request, env }) {
       `INSERT INTO shipments
          (shipment_id, name, tier, temp_c_min, temp_c_max, num_devices, duration_days,
           origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
-          authority, config_json, config_version, type, program_id, network, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', datetime('now'))`
+          authority, config_json, config_version, type, program_id, org_id, network, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', datetime('now'))`
     )
       .bind(
         shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
-        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID
+        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID, orgId
       )
       .run();
   } catch (err) {
@@ -330,7 +341,7 @@ export async function onRequestPost({ request, env }) {
   //    the error message names the step only, never the values. ──
   try {
     const op = priv.operator;
-    if (op.name || op.email || op.phone) await savePrivateProvisioning(env.WAITLIST_DB, shipmentId, priv);
+    if (op.name || op.email || op.phone) await savePrivateProvisioning(env.WAITLIST_DB, shipmentId, priv, orgId);
   } catch (err) {
     console.error("D1 insert (deployment_private) failed:", err && err.name);
     return json({
@@ -342,6 +353,7 @@ export async function onRequestPost({ request, env }) {
     });
   }
 
+  await audit(env, auth, "create_deployment", shipmentId, { type, tier, num_devices: numDevices });
   return json({
     ok: true,
     shipment_id: shipmentId,

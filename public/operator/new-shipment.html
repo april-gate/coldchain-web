@@ -20,7 +20,6 @@
     .nav-tag { font-family:var(--mono); font-size:0.7rem; color:var(--nav-fg); letter-spacing:0.1em; border:1px solid var(--border); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; }
     .nav-tag:hover,.nav-tag.active { color:var(--accent); border-color:var(--accent); }
     .nav-cta { font-family:var(--mono); font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase; background:var(--accent); color:var(--bg); border:1px solid var(--accent); padding:0.42rem 1.05rem; border-radius:2px; text-decoration:none; font-weight:500; }
-    .btn-signin { font-family:var(--mono); font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim); background:transparent; border:1px solid var(--border); padding:0.3rem 0.9rem; border-radius:2px; opacity:0.5; cursor:not-allowed; }
 
     main { padding:8rem 0 4rem; }
     .crumb { font-family:var(--mono); font-size:0.7rem; color:var(--text-dim); letter-spacing:0.1em; margin-bottom:1rem; }
@@ -92,6 +91,8 @@
   </style>
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js" integrity="sha384-d2xcfrHxhtaF6o8PqwGi9HibqxACG/mj89IOVmdn+DU1s4Ge9rOdv7hirHvc3cfE"></script>
+  <link rel="stylesheet" href="/operator/session.css">
+  <script src="/operator/session.js" defer integrity="sha384-xu4MbzmsPVXzBo0vbardA2dAIy9+je0lz6JT4Dt2L8cH3vfhJAw9hSRRu18wwRrf"></script>
   <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-EV3BRUiPXdwUaRKr8c3HP4DPajEWWtGXx8fwLIYeTr/CiecBjT9y8zItYiYXjw47" />
   <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-CxJr5d2eL1PMtJt9+2nVLpNb3KsS/N67e9FyUbJIo35AeFN+KUbVZiSaGKe36CN5" />
   <link rel="icon" type="image/png" href="/favicon.png">
@@ -106,7 +107,7 @@
       <a href="/waitlist.html" class="nav-cta">★ Waitlist</a>
       <a href="/operator/" class="nav-tag active">Operator Portal</a>
       <button class="theme-toggle" type="button" id="themeToggle"></button>
-      <button class="btn-signin" type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true">Sign In</button>
+      <span class="ag-session" id="agSession"></span>
     </div>
   </nav>
 

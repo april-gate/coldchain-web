@@ -10,19 +10,16 @@ const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-export async function onRequestGet({ request, env }) {
+import { getShipment } from "../../../server/org-data.js";
+
+/** One deployment of this organization; another organization's is "not found". */
+export async function onRequestGet({ request, env, data }) {
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return json({ ok: false, error: "id is required." }, 400);
   if (!env.WAITLIST_DB) return json({ ok: false, error: "Storage not configured." }, 500);
 
   try {
-    const row = await env.WAITLIST_DB.prepare(
-      `SELECT shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
-              duration_days, origin, destination, notes, nonce_hex,
-              manifest_commitment_hex, create_sig, authority, config_json,
-              config_version, network, created_at, type, program_id
-         FROM shipments WHERE shipment_id = ?`
-    ).bind(id).first();
+    const row = await getShipment(env.WAITLIST_DB, data.auth, id);
 
     if (!row) return json({ ok: false, error: "Shipment not found." }, 404);
     return json({ ok: true, shipment: row });

@@ -25,15 +25,15 @@ const HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 
-export async function onRequestGet({ request, env }) {
+import { getShipment } from "../../../server/org-data.js";
+
+export async function onRequestGet({ request, env, data }) {
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return json({ ok: false, error: "id is required." }, 400);
   if (!env.WAITLIST_DB) return json({ ok: false, error: "Storage not configured." }, 500);
   let row;
   try {
-    row = await env.WAITLIST_DB.prepare(
-      "SELECT shipment_id, type, config_json, config_version, manifest_commitment_hex FROM shipments WHERE shipment_id = ?"
-    ).bind(id).first();
+    row = await getShipment(env.WAITLIST_DB, data && data.auth, id);
   } catch (err) {
     console.error("D1 select (canonical) failed:", err && err.message);
     return json({ ok: false, error: "Could not load the config." }, 500);

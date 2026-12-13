@@ -1,0 +1,87 @@
+/**
+ * April Gate — organization-scoped data access.
+ *
+ * Every function takes the session's `auth` and filters by auth.orgId. A call
+ * without an organization throws (OrgScopeError) instead of querying, so no
+ * route can read another organization's data by forgetting a WHERE clause.
+ * A shipment in another organization looks exactly like one that doesn't
+ * exist (null → the route answers 404, never 403), so IDs don't leak.
+ *
+ * Readings carry no org_id (devices write them with INGEST_KEY, no session);
+ * they're reached only through a shipment this organization owns.
+ */
+export class OrgScopeError extends Error {}
+
+export function orgOf(auth) {
+  const id = auth && auth.orgId;
+  if (!Number.isInteger(id) || id <= 0) throw new OrgScopeError("Organization scope is required.");
+  return id;
+}
+
+const SHIPMENT_COLUMNS = `shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
+  duration_days, origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
+  authority, config_json, config_version, network, created_at, type, program_id`;
+
+export async function listShipments(db, auth, limit = 200) {
+  const org = orgOf(auth);
+  const { results } = await db.prepare(
+    `SELECT shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
+            duration_days, origin, destination, create_sig, network, created_at, type, config_version, program_id
+       FROM shipments WHERE org_id = ? ORDER BY created_at DESC LIMIT ?`
+  ).bind(org, limit).all();
+  return results;
+}
+
+export async function getShipment(db, auth, shipmentId) {
+  const org = orgOf(auth);
+  return db.prepare(`SELECT ${SHIPMENT_COLUMNS} FROM shipments WHERE shipment_id = ? AND org_id = ?`)
+    .bind(String(shipmentId), org).first();
+}
+
+/** Minimal ownership check: { shipment_id, type } or null. */
+export async function ownedShipment(db, auth, shipmentId) {
+  const org = orgOf(auth);
+  return db.prepare("SELECT shipment_id, type FROM shipments WHERE shipment_id = ? AND org_id = ?")
+    .bind(String(shipmentId), org).first();
+}
+
+export async function listReadings(db, auth, shipmentId, { order = "DESC", limit = 100 } = {}) {
+  const org = orgOf(auth);
+  const dir = order === "ASC" ? "ASC" : "DESC";
+  const { results } = await db.prepare(
+    `SELECT r.id, r.shipment_id, r.device_id, r.device_serial, r.proof_count, r.timestamp,
+            r.temp_c, r.ingest_v, r.sensor_ok, r.received_at
+       FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
+      WHERE r.shipment_id = ?
+      ORDER BY r.id ${dir} LIMIT ?`
+  ).bind(org, String(shipmentId), limit).all();
+  return results;
+}
+
+/** Reading counts per shipment, this organization only. */
+export async function readingSummary(db, auth, limit = 100) {
+  const org = orgOf(auth);
+  const { results } = await db.prepare(
+    `SELECT r.shipment_id, COUNT(*) AS reading_count, MAX(r.received_at) AS last_seen
+       FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
+      GROUP BY r.shipment_id ORDER BY last_seen DESC LIMIT ?`
+  ).bind(org, limit).all();
+  return results;
+}
+
+export async function listEvents(db, auth, shipmentId) {
+  const org = orgOf(auth);
+  const { results } = await db.prepare(
+    `SELECT event, device_id, network_count, actor, created_at FROM deployment_events
+      WHERE shipment_id = ? AND org_id = ? ORDER BY created_at DESC, id DESC LIMIT 50`
+  ).bind(String(shipmentId), org).all();
+  return results;
+}
+
+export async function addEvent(db, auth, shipmentId, { event, device_id, network_count, actor }) {
+  const org = orgOf(auth);
+  await db.prepare(
+    `INSERT INTO deployment_events (shipment_id, org_id, event, device_id, network_count, actor, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`
+  ).bind(String(shipmentId), org, event, device_id, network_count ?? null, actor).run();
+}
