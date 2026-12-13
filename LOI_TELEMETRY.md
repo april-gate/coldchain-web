@@ -7,7 +7,7 @@ Scope is deliberately narrow — no accounts/login, no Solana, no payments.
 |-------|------|-------|
 | LOI capture + magic link | `functions/loi.js` | `POST /loi` |
 | Magic-link verify | `functions/loi/verify.js` | `GET /loi/verify?token=…` |
-| Telemetry ingest (auth) | `functions/api/ingest.js` | `POST /api/ingest` |
+| Telemetry ingest (auth) | `functions/api/ingest.js` | `POST /api/ingest` (format: `docs/INGEST.md`) |
 | Telemetry read | `functions/api/readings.js` | `GET /api/readings?shipment_id=…` |
 | Dashboard live panel | `public/dashboard.html` | polls `/api/readings` |
 | Local device→cloud relay | `local/gateway.js` | runs on your laptop/Pi |
@@ -54,9 +54,9 @@ curl -X POST localhost:8788/loi -H 'content-type: application/json' \
   -d '{"fullName":"Dana Reyes","email":"dana@acmepharma.com","company":"Acme Pharma","title":"QA Director"}'
 #   → open http://localhost:8788/loi/verify?token=<token>  (email_verified flips to 1)
 
-# Ingest: 401 without the key, stored with it
+# Ingest: 401 without the key, stored with it. Full format: docs/INGEST.md
 curl -X POST localhost:8788/api/ingest -H 'X-Ingest-Key: test-ingest-key' -H 'content-type: application/json' \
-  -d '{"v":1,"device_id":"test-01","shipment_id":"ship-001","proof_count":42,"timestamp":"2026-07-25T14:32:05Z","temp_c":4.5}'
+  -d '{"v":1,"device_id":"test-01","device_serial":"288485385fc8","shipment_id":"ship-001","proof_count":42,"timestamp":"2026-07-25T14:32:05Z","temp_c_centi":450}'
 curl 'localhost:8788/api/readings?shipment_id=ship-001'
 
 # Dashboard: open http://localhost:8788/dashboard.html → "LIVE TELEMETRY" panel

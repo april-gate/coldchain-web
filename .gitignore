@@ -30,3 +30,4 @@ local/.env
 /media/
 /CLAUDE_INSTRUCTIONS
 
+__pycache__/

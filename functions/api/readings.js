@@ -43,6 +43,8 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
+    // Never add gps_json here: this endpoint is public and GPS reveals where a
+    // monitor is. It stays private until the operator portal is behind login.
     const { results } = await env.WAITLIST_DB.prepare(
       `SELECT id, shipment_id, device_id, device_serial, proof_count, timestamp,
               temp_c, ingest_v, sensor_ok, received_at

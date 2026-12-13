@@ -28,7 +28,9 @@
  * Any other provider returns 502 here and the browser falls back to public RPC.
  */
 
-const PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";
+import { LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID } from "../../../public/shared/solana-programs.js";
+// Shipments live on either device_registry program (legacy demos, or Option A).
+const PROGRAM_IDS = new Set([LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID]);
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const PAGE_LIMIT = 1000;
 // 40 pages = 40,000 txs, well under the Workers subrequest limit. A shipment
@@ -64,7 +66,7 @@ export async function onRequestGet({ request, env }) {
       { encoding: "base64", commitment: "confirmed", dataSlice: { offset: 0, length: 0 } },
     ]);
     if (!info || !info.value) return json({ ok: false, error: "No shipment at this address." }, 404);
-    if (info.value.owner !== PROGRAM_ID) {
+    if (!PROGRAM_IDS.has(info.value.owner)) {
       return json({ ok: false, error: "Not an April Gate shipment." }, 404);
     }
 

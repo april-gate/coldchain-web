@@ -1,7 +1,27 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import { Program, AnchorProvider, Idl } from "@coral-xyz/anchor";
-import idl from "../idl/device_registry.json";
+import legacyIdl from "../idl/device_registry.json";
+import optionAIdl from "../idl/device_registry_option_a.json";
 import { PROGRAM_ID } from "./pdas";
+
+/**
+ * The two device_registry programs a shipment can live on (see
+ * public/shared/solana-programs.js). Each has its own IDL; Anchor refuses to
+ * decode an account owned by a different program, so pick by the owner.
+ */
+export const LEGACY_PROGRAM_ID = PROGRAM_ID.toBase58();
+export const CURRENT_PROGRAM_ID = (optionAIdl as any).address as string;
+const IDL_BY_PROGRAM: Record<string, Idl> = {
+  [LEGACY_PROGRAM_ID]: legacyIdl as Idl,
+  [CURRENT_PROGRAM_ID]: optionAIdl as Idl,
+};
+
+/** The device_registry program that owns `pda`, or null if it's neither (or missing). */
+export async function owningProgram(connection: Connection, pda: PublicKey): Promise<string | null> {
+  const info = await connection.getAccountInfo(pda, "confirmed");
+  const owner = info ? info.owner.toBase58() : "";
+  return IDL_BY_PROGRAM[owner] ? owner : null;
+}
 
 /**
  * Read-only Solana access. We decode accounts via the program IDL rather than
@@ -25,7 +45,7 @@ export interface ProofAccount {
   blockTime: number | null; // unix seconds of the submit_proof tx, if the RPC has it
 }
 
-export function makeReadOnlyProgram(rpcUrl: string): Program {
+export function makeReadOnlyProgram(rpcUrl: string, programId: string = LEGACY_PROGRAM_ID): Program {
   const connection = new Connection(rpcUrl, "confirmed");
   // Read-only: a throwaway provider with a dummy wallet. We never sign anything.
   const provider = new AnchorProvider(
@@ -34,7 +54,7 @@ export function makeReadOnlyProgram(rpcUrl: string): Program {
     { commitment: "confirmed" }
   );
   // Anchor 0.30+: program id comes from idl.address; constructor is (idl, provider).
-  return new Program(idl as Idl, provider);
+  return new Program(IDL_BY_PROGRAM[programId] ?? (legacyIdl as Idl), provider);
 }
 
 export async function fetchShipment(
