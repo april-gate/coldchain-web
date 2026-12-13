@@ -148,3 +148,34 @@ p { max-width: 65ch; }
   .footer-inner { flex-wrap: wrap; gap: 1rem; }
   .footer-inner > div, .footer-links { flex-wrap: wrap; row-gap: 0.75rem; }
 }
+
+/* ── STICKY MOBILE CTA (A5, index) ──────────────────────────────────────────
+   ≤768px only. Shown by site.js once the hero CTA has scrolled out of view
+   upward; hidden again when it's back. body gets bottom padding so the
+   footer is never covered.                                                  */
+.sticky-cta { display: none; }
+@media (max-width: 768px) {
+  body.has-sticky-cta { padding-bottom: 80px; }
+  .sticky-cta {
+    display: block;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 90;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 18px rgba(0,0,0,0.12);
+    transform: translateY(110%);
+    visibility: hidden;
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+  }
+  .sticky-cta.is-visible { transform: none; visibility: visible; transition: transform 0.25s ease; }
+  .sticky-cta .btn-primary {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    min-height: 48px;
+    clip-path: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) { .sticky-cta, .sticky-cta.is-visible { transition: none; } }

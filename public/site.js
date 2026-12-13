@@ -19,3 +19,17 @@
     if (e.key === 'Escape' && nav.classList.contains('is-open')) { setOpen(false); btn.focus(); }
   });
 })();
+
+/* Sticky mobile CTA (index): visible only after the hero CTA has scrolled
+   out of view upward. CSS shows the bar at ≤768px only. */
+(function () {
+  var bar = document.getElementById('sticky-cta');
+  var hero = document.getElementById('hero-cta');
+  if (!bar || !hero || !('IntersectionObserver' in window)) return;
+  document.body.classList.add('has-sticky-cta');
+  new IntersectionObserver(function (entries) {
+    var e = entries[0];
+    var past = !e.isIntersecting && e.boundingClientRect.top < 0;
+    bar.classList.toggle('is-visible', past);
+  }).observe(hero);
+})();
