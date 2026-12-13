@@ -42,12 +42,12 @@ const html = `<!doctype html><html><head><meta charset="utf-8">
   .brand span { font-family: 'Share Tech Mono', monospace; font-size: 30px; letter-spacing: 0.18em; color: #075a82; text-transform: uppercase; }
   h1 { position: absolute; left: 72px; top: 232px; white-space: nowrap; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 116px; line-height: 0.92; letter-spacing: 0.01em; color: #16293a; }
   h1 em { font-style: normal; color: #075a82; display: block; }
-  .foot { position: absolute; left: 72px; bottom: 44px; font-family: 'Share Tech Mono', monospace; font-size: 24px; letter-spacing: 0.14em; color: #3a4f64; text-transform: uppercase; }
+  .foot { position: absolute; left: 72px; bottom: 44px; font-family: 'Share Tech Mono', monospace; font-size: 21px; letter-spacing: 0.12em; color: #3a4f64; text-transform: uppercase; }
 </style></head><body>
   <div class="thermo"><span class="bulb"></span><span class="line"></span></div>
   <div class="brand"><img src="${logo}" alt=""><span>April Gate</span></div>
   <h1>Settle cold chain disputes<em>with one click.</em></h1>
-  <div class="foot">Cold chain proof for food, seafood and pharma · aprilgatehq.com</div>
+  <div class="foot">Cold chain proof for food, seafood and cold storage · aprilgatehq.com</div>
 </body></html>`;
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
