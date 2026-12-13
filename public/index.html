@@ -519,56 +519,6 @@
       line-height: 1.7;
     }
 
-    /* ── WHY SOLANA ── */
-    .solana-strip {
-      display: flex;
-      align-items: center;
-      gap: 3rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 2rem 2.5rem;
-      margin-top: 3rem;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .solana-strip::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; bottom: 0;
-      width: 3px;
-      background: linear-gradient(180deg, var(--accent), var(--accent2));
-    }
-
-    .solana-label {
-      font-family: var(--mono);
-      font-size: 0.7rem;
-      color: var(--text-dim);
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-
-    .solana-stats {
-      display: flex;
-      gap: 3rem;
-      flex: 1;
-    }
-
-    .solana-stat .value {
-      font-family: var(--display);
-      font-size: 2rem;
-      color: var(--accent);
-      line-height: 1;
-    }
-
-    .solana-stat .label {
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      color: var(--text-dim);
-      letter-spacing: 0.15em;
-    }
-
     /* ── TEAM ── */
     .team-grid {
       display: grid;
@@ -803,9 +753,6 @@
 
       .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
 
-      .solana-strip { flex-direction: column; gap: 1.5rem; }
-
-      .solana-stats { gap: 1.5rem; }
     }
   
 
@@ -892,16 +839,16 @@
   <div class="container">
     <div class="stat-strip">
       <div class="stat-item">
-        <span class="stat-number">$35B</span>
-        <div class="stat-label">Annual pharma cold chain losses</div>
+        <span class="stat-number">$30K</span>
+        <div class="stat-label">Frozen seafood load a national distributor was still disputing five months later</div>
       </div>
       <div class="stat-item">
-        <span class="stat-number">20%</span>
-        <div class="stat-label">Temperature-sensitive drugs damaged in transit</div>
+        <span class="stat-number">2</span>
+        <div class="stat-label">Signed pilots: frozen desserts and lab cold storage</div>
       </div>
       <div class="stat-item">
-        <span class="stat-number">1</span>
-        <div class="stat-label">Cryptographic proof replaces thousands of mutable logs</div>
+        <span class="stat-number">July 2028</span>
+        <div class="stat-label">FSMA 204 traceability records apply to seafood</div>
       </div>
     </div>
   </div>
@@ -973,8 +920,8 @@
   <!-- HOW IT WORKS -->
   <section class="how-bg" id="how">
     <div class="container">
-      <div class="section-tag">The Solution</div>
-      <h2 class="section-title">HOW APRIL GATE WORKS</h2>
+      <div class="section-tag">How it works</div>
+      <h2 class="section-title">ONE PROOF EVERYONE CAN CHECK</h2>
 
       <div class="steps">
         <div class="step">
@@ -982,17 +929,17 @@
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="12" cy="10" r="3"/></svg>
           </div>
-          <div class="step-title">HARDWARE SIGNING</div>
-          <p class="step-desc">Each sensor is backed by a secure element chip. Every reading is signed with a private key that never leaves the hardware — making forgery physically impossible.</p>
+          <div class="step-title">SEALED DEVICE</div>
+          <p class="step-desc">A sealed device travels with the load, or sits in the cold room, and signs each reading the moment it's taken.</p>
         </div>
 
         <div class="step">
           <span class="step-number">// 02</span>
           <div class="step-icon">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v3M9.5 17l-2.5-3M14.5 17l2.5-3"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg>
           </div>
-          <div class="step-title">MESH CONSENSUS</div>
-          <p class="step-desc">Multiple sensors form a local network and reach cryptographic consensus on readings — even with no internet connection. A single rogue sensor cannot corrupt the record.</p>
+          <div class="step-title">WORKS THROUGH DEAD ZONES</div>
+          <p class="step-desc">No signal on the road? Readings keep their signatures and sync when the device reconnects.</p>
         </div>
 
         <div class="step">
@@ -1000,40 +947,17 @@
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
-          <div class="step-title">ON-CHAIN PROOF CHAIN</div>
-          <p class="step-desc">Each reading is committed to a hash chain anchored on Solana — every entry links to the one before it. Altering or removing any record breaks the chain and is immediately detectable. Only a compact commitment goes on-chain; raw operational data stays encrypted off-chain.</p>
+          <div class="step-title">PRIVATE DATA, PUBLIC PROOF</div>
+          <p class="step-desc">Your full readings go to the system you already use. Only a small proof goes to a public ledger.</p>
         </div>
 
         <div class="step">
           <span class="step-number">// 04</span>
           <div class="step-icon">
-            <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
           </div>
-          <div class="step-title">ON-CHAIN TRUTH</div>
-          <p class="step-desc">The proof is submitted to Solana on reconnection. Nobody — not us, not the shipper, not anyone — can alter it afterward. One immutable record. Verifiable by all parties instantly.</p>
-        </div>
-      </div>
-
-      <!-- Solana strip -->
-      <div class="solana-strip">
-        <div class="solana-label">WHY SOLANA</div>
-        <div class="solana-stats">
-          <div class="solana-stat">
-            <div class="value">65K</div>
-            <div class="label">Transactions/sec</div>
-          </div>
-          <div class="solana-stat">
-            <div class="value">$0.00025</div>
-            <div class="label">Cost per proof submission</div>
-          </div>
-          <div class="solana-stat">
-            <div class="value">&lt;1s</div>
-            <div class="label">Finality</div>
-          </div>
-          <div class="solana-stat">
-            <div class="value">400ms</div>
-            <div class="label">Block time</div>
-          </div>
+          <div class="step-title">ANYONE CAN VERIFY</div>
+          <p class="step-desc">Shipper, carrier, buyer or insurer can check the same proof with one click. A changed reading shows up right away.</p>
         </div>
       </div>
 
@@ -1054,7 +978,7 @@
           </p>
           <div class="colosseum-badge">
             <div class="colosseum-badge-dot"></div>
-            <span class="colosseum-badge-text">PRESENTING AT COLOSSEUM · SOLANA FRONTIER HACKATHON · MAY 2026</span>
+            <span class="colosseum-badge-text">PRESENTED AT COLOSSEUM · SOLANA FRONTIER HACKATHON · MAY 2026</span>
           </div>
         </div>
 
