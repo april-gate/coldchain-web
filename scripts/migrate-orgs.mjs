@@ -5,7 +5,10 @@
  * before and after. Run AFTER schema/auth_orgs.sql.
  *
  *   node scripts/migrate-orgs.mjs [--remote] \
- *     --demo org_… --arc org_… --spaceshack org_…
+ *     --demo org_… [--arc org_…] [--spaceshack org_…]
+ *
+ * --demo is required (existing shipments move there). ARC and Space Shack can
+ * be added later by re-running with their IDs.
  *
  * The org_… IDs come from the WorkOS dashboard (staging now, production after
  * the move to aprilgate.tech). Local D1 by default; --remote for production;
@@ -32,9 +35,11 @@ const ORGS = [
 const die = (m) => { console.error("✗ " + m); process.exit(1); };
 for (const o of ORGS) {
   o.id = opt(o.flag);
+  if (o.id == null && o.flag !== "--demo") continue;
   if (!o.id || !/^org_[A-Za-z0-9]{10,40}$/.test(o.id)) die(`${o.flag} needs a WorkOS organization ID (org_…).`);
 }
-if (new Set(ORGS.map((o) => o.id)).size !== ORGS.length) die("The three organization IDs must differ.");
+const GIVEN = ORGS.filter((o) => o.id);
+if (new Set(GIVEN.map((o) => o.id)).size !== GIVEN.length) die("The organization IDs must differ.");
 
 const d1 = (sql) => JSON.parse(execFileSync("npx",
   ["wrangler", "d1", "execute", "aprilgate-waitlist", remote ? "--remote" : "--local",
@@ -59,7 +64,7 @@ function counts(label) {
 }
 
 const before = counts("Before");
-for (const o of ORGS) {
+for (const o of GIVEN) {
   d1(`INSERT INTO organizations (workos_org_id, name, status) VALUES (${q(o.id)}, ${q(o.name)}, ${q(o.status)})
       ON CONFLICT(workos_org_id) DO UPDATE SET name = excluded.name, status = excluded.status`);
 }
