@@ -19,8 +19,6 @@
  *      unless `replace: true` is signed in. TESTING ONLY: replacement exists
  *      while hand-built boards get erase-flashed; it must be removed before
  *      production manufacturing.
- *
- *      The staff script scripts/register-device-identity.mjs stays as a fallback.
  */
 import { PublicKey } from "@solana/web3.js";
 import { CURRENT_PROGRAM_ID } from "../../../public/shared/solana-programs.js";

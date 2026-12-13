@@ -5,8 +5,9 @@
 --
 -- device_identity: each device's P-256 identity PUBLIC key, keyed by serial.
 -- The device-setup page checks a discovered device against it ("genuine?").
--- Public data. There is NO public write route: April Gate staff register
--- devices with scripts/register-device-identity.mjs. This makes April Gate the
+-- Public data. Written only by POST /api/devices/identity, which requires a
+-- signature from April Gate's provisioning authority (docs/DEVICE_REGISTRATION.md).
+-- This makes April Gate the
 -- authority on which devices are genuine (acceptable for V3: April Gate builds
 -- the devices; anchoring identity keys on-chain is a possible later step).
 

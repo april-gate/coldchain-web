@@ -105,6 +105,3 @@ Standalone:
   --device-key <attestation pubkey hex> \
   --keypair "$(solana config get | sed -n 's/^Keypair Path: *//p')" [--replace]
 ```
-
-The staff script `scripts/register-device-identity.mjs` (via `wrangler`) still
-works as a fallback.
