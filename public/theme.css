@@ -17,12 +17,12 @@
   --bg:#071019;  --bg-2:#0a1826;  --surface:#0f2231;  --surface-2:#13283a;
   --border:#173247;  --border-2:#1f465f;
   --accent:#4fd6ff;  --accent-2:#6ea8ff;  --accent-dim:rgba(79,214,255,0.08);
-  --ink:#eaf4ff;  --ink-2:#c4ddf2;  --ink-3:#88aecb;  --ink-dim:#5f7d96;
+  --ink:#eaf4ff;  --ink-2:#c4ddf2;  --ink-3:#88aecb;  --ink-dim:#7593ab;  /* ≥4.5:1 on every dark bg */
   --warn:#ff8a3d;  --warn-bg:#2a1c12;  --danger:#ff3b30;  --danger-bg:#2a1414;
   --gold:#c9a24a;
 
   /* nav bar: translucent dark glass in dark mode */
-  --nav-bg:rgba(7,16,25,0.85);  --nav-fg:#5f7d96;
+  --nav-bg:rgba(7,16,25,0.85);  --nav-fg:#7593ab;
 
   /* ---- legacy aliases: old per-page variable names -> canonical tokens ----
      (lets existing pages theme correctly without renaming every reference) */
@@ -42,8 +42,8 @@
 [data-theme="light"] {
   --bg:#dde6f0;  --bg-2:#d0dbe8;  --surface:#eaf1f8;  --surface-2:#dfe8f2;
   --border:#bccbdc;  --border-2:#a3b6cb;
-  --accent:#0a6f9e;  --accent-2:#155a8f;  --accent-dim:rgba(10,111,158,0.08);
-  --ink:#16293a;  --ink-2:#3a4f64;  --ink-3:#5e7186;  --ink-dim:#7c8ea0;
+  --accent:#075a82;  --accent-2:#0f4f7d;  --accent-dim:rgba(7,90,130,0.08);
+  --ink:#16293a;  --ink-2:#3a4f64;  --ink-3:#42556a;  --ink-dim:#4a5d72;  /* WCAG AA: ≥4.5:1 on bg, bg-2, surface */
   --warn:#b35a13;  --warn-bg:#f3e6d8;  --danger:#c0271c;  --danger-bg:#f3dedb;
   --gold:#9a7b2a;
   /* nav bar: frosted light glass + readable dark text in light mode */
@@ -84,3 +84,12 @@ body { transition: background-color .25s ease, color .25s ease; }
 .theme-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* when placed inside a <ul> nav, strip list bullet */
 li > .theme-toggle{vertical-align:middle}
+
+/* ============================================================================
+   FOOTER FEATURE LINK — "For insurers & legal teams" (how-it-works). It left
+   the top nav, so in the footer it stands out: larger, brightest ink, on a cool
+   light-grey pill. Beats site.css's `footer a { font-size … !important }`.
+   ========================================================================== */
+footer a.footer-feature{font-family:var(--mono,'Share Tech Mono',monospace);font-size:1rem !important;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;color:var(--ink);background:var(--surface-2);border:1px solid var(--border-2);border-radius:3px;padding:0.55rem 1rem;white-space:nowrap;transition:color .15s,border-color .15s}
+footer a.footer-feature:hover{color:var(--accent);border-color:var(--accent)}
+footer a.footer-feature:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

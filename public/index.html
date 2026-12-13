@@ -3,8 +3,95 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>April Gate — Tamper-Evident Cold Chain Verification</title>
-  <meta name="description" content="Cryptographically verified cold chain integrity for pharmaceutical cargo. Powered by Solana." />
+  <title>April Gate — Cold chain proof for food, seafood and pharmaceuticals</title>
+  <meta name="description" content="A sealed device signs every temperature reading as it&#x27;s taken and anchors a proof to a public ledger, so shippers, buyers, carriers and insurers settle cold chain disputes on one shared proof." />
+  <link rel="canonical" href="https://aprilgatehq.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="April Gate" />
+  <meta property="og:title" content="April Gate — Cold chain proof for food, seafood and pharmaceuticals" />
+  <meta property="og:description" content="A sealed device signs every temperature reading as it&#x27;s taken and anchors a proof to a public ledger, so shippers, buyers, carriers and insurers settle cold chain disputes on one shared proof." />
+  <meta property="og:url" content="https://aprilgatehq.com/" />
+  <meta property="og:image" content="https://aprilgatehq.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="April Gate — Cold chain proof for food, seafood and pharmaceuticals" />
+  <meta name="twitter:description" content="A sealed device signs every temperature reading as it&#x27;s taken and anchors a proof to a public ledger, so shippers, buyers, carriers and insurers settle cold chain disputes on one shared proof." />
+  <meta name="twitter:image" content="https://aprilgatehq.com/og-image.png" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://aprilgatehq.com/#org",
+      "name": "April Gate",
+      "url": "https://aprilgatehq.com/",
+      "logo": "https://aprilgatehq.com/logo.png",
+      "email": "irina@aprilgatehq.com",
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Chicagoland",
+        "addressRegion": "IL",
+        "addressCountry": "US"
+      }
+    },
+    {
+      "@type": "Product",
+      "name": "April Gate cold chain proof",
+      "description": "A sealed device signs every temperature reading as it's taken and anchors a proof to a public ledger, so shippers, buyers, carriers and insurers settle cold chain disputes on one shared proof.",
+      "brand": {
+        "@id": "https://aprilgatehq.com/#org"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What does April Gate do?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It gives every party in a cold shipment, or a cold room, the same temperature proof to check, so disputes are settled on facts rather than on whose records to believe."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I have to make my temperature data public?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Your readings stay private and go to your own systems. Only a small proof goes to a public ledger."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What if the truck loses signal?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The device keeps signing readings and syncs them when it reconnects."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is it only for shipments?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The same device and proof work for cold storage: warehouses, cold rooms and lab fridges."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "When can I get devices?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Now, for pilots. We ship hand-built pilot devices in small batches at hardware cost, enough for a couple of shipments or one cold room. Production units follow."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
@@ -204,10 +291,28 @@
 
     .hero-cta {
       display: flex;
+      flex-direction: column;
+      align-items: flex-start;
       gap: 1rem;
-      flex-wrap: wrap;
       animation: fadeUp 0.8s 0.4s ease both;
     }
+
+    .hero-cta-note {
+      font-family: var(--body);
+      color: var(--ink-2);
+      font-size: 1.125rem;
+      margin: 0;
+    }
+
+    .hero-cta-link {
+      font-family: var(--body);
+      font-size: 1.125rem;
+      font-weight: 500;
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+    .hero-cta-link:hover { text-decoration-thickness: 2px; }
 
     .btn-primary {
       display: inline-flex;
@@ -488,56 +593,6 @@
       line-height: 1.7;
     }
 
-    /* ── WHY SOLANA ── */
-    .solana-strip {
-      display: flex;
-      align-items: center;
-      gap: 3rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 2rem 2.5rem;
-      margin-top: 3rem;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .solana-strip::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; bottom: 0;
-      width: 3px;
-      background: linear-gradient(180deg, var(--accent), var(--accent2));
-    }
-
-    .solana-label {
-      font-family: var(--mono);
-      font-size: 0.7rem;
-      color: var(--text-dim);
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-
-    .solana-stats {
-      display: flex;
-      gap: 3rem;
-      flex: 1;
-    }
-
-    .solana-stat .value {
-      font-family: var(--display);
-      font-size: 2rem;
-      color: var(--accent);
-      line-height: 1;
-    }
-
-    .solana-stat .label {
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      color: var(--text-dim);
-      letter-spacing: 0.15em;
-    }
-
     /* ── TEAM ── */
     .team-grid {
       display: grid;
@@ -605,6 +660,13 @@
       padding: 0.25rem 0.6rem;
       letter-spacing: 0.1em;
     }
+
+    /* ── FAQ ── */
+    .faq-list { margin-top: 2.5rem; display: grid; gap: 0; max-width: 760px; }
+    .faq-item { padding: 1.5rem 0; border-bottom: 1px solid var(--border); }
+    .faq-item:first-child { border-top: 1px solid var(--border); }
+    .faq-q { font-family: var(--body); font-weight: 500; font-size: 1.25rem; color: var(--text-bright); margin-bottom: 0.5rem; line-height: 1.4; }
+    .faq-a { font-size: 1.125rem; color: var(--ink-2); line-height: 1.65; }
 
     /* ── CONTACT ── */
     .contact-section {
@@ -772,9 +834,6 @@
 
       .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
 
-      .solana-strip { flex-direction: column; gap: 1.5rem; }
-
-      .solana-stats { gap: 1.5rem; }
     }
   
 
@@ -782,25 +841,28 @@
 
   </style>
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
   <script src="theme.js"></script>
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
 
   <!-- NAV -->
-  <nav>
-    <div class="nav-logo"><img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" /></div>
-    <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
-      <a href="how-it-works.html" class="nav-tag">LEGAL &amp; COMPLIANCE</a>
-      <a href="verify.html" class="nav-tag">VERIFY</a>
-      <a href="team.html" class="nav-tag">TEAM</a>
-      <a href="waitlist.html" class="nav-cta">★ Join the Waitlist</a>
-      <a href="/operator/" class="nav-tag">OPERATOR PORTAL</a>
+  <nav class="site-nav">
+    <a href="index.html" class="nav-logo"><img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" /></a>
+    <div class="site-nav-right">
+      <div class="site-nav-links" id="site-nav-links">
+        <a href="#how" class="nav-tag">How it works</a>
+        <a href="verify.html" class="nav-tag">Verify a shipment</a>
+        <a href="team.html" class="nav-tag">Team</a>
+        <a href="/operator/" class="nav-tag">Operator sign-in</a>
+      </div>
       <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
-      <div class="nav-tag">IN DEVELOPMENT · 2026</div>
-      <button type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true" style="font-family:var(--mono);font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);background:transparent;border:1px solid var(--border);padding:0.3rem 0.9rem;border-radius:2px;opacity:0.5;cursor:not-allowed;">Sign In</button>
+      <button class="site-nav-menu" type="button" aria-expanded="false" aria-controls="site-nav-links">Menu</button>
+      <a href="waitlist.html" class="nav-cta">Get early access</a>
     </div>
-      <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
+    <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </nav>
 
   <!-- HERO -->
@@ -832,31 +894,23 @@
         </g>
       </svg>
 
-      <div class="hero-eyebrow">Tamper-Evident Cold Chain Verification</div>
+      <div class="hero-eyebrow">Cold chain proof for food, seafood, pharmaceuticals and cold storage</div>
 
       <h1 class="hero-title">
-        APRIL
-        <span class="accent-word">GATE</span>
+        Settle cold chain disputes
+        <span class="accent-word">with one click.</span>
       </h1>
 
-      <div class="hero-subtitle">// POWERED BY SOLANA · TAMPER-EVIDENT PROOF CHAIN · HARDWARE CRYPTOGRAPHY</div>
+      <div class="hero-subtitle">// SIGNED AT THE SENSOR · CHECKED BY ANYONE</div>
 
       <p class="hero-description">
-        Pharmaceutical cargo worth <strong>billions</strong> spoils or gets disputed every year —
-        because cold chain records can be altered, backdated, and challenged.
-        April Gate makes tampering <strong>cryptographically impossible</strong>.
-        Not just hard. Impossible.
+        A sealed device signs every temperature reading. Anyone you share the shipment with can check the proof, without asking you for data.
       </p>
 
-      <div class="hero-cta">
-        <a href="waitlist.html" class="btn-primary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg> GET EARLY ACCESS</a> <a href="/operator/" class="btn-secondary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg> OPERATOR PORTAL</a> <a href="mailto:irina@aprilgatehq.com" class="btn-secondary">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,12 2,6"/></svg>
-          GET IN TOUCH
-        </a>
-        <a href="verify.html" class="btn-secondary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg> VERIFY SHIPMENT</a> <a href="how-it-works.html" class="btn-secondary">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12,8 12,12 14,14"/></svg>
-          HOW IT WORKS
-        </a>
+      <div class="hero-cta" id="hero-cta">
+        <a href="waitlist.html" class="btn-primary">Get early access</a>
+        <p class="hero-cta-note">Join the pilot list. We reply within two business days. No cost to join.</p>
+        <a href="mailto:irina@aprilgatehq.com?subject=Pilot%20inquiry" class="hero-cta-link">Talk to us about a pilot →</a>
       </div>
 
     </div>
@@ -866,16 +920,16 @@
   <div class="container">
     <div class="stat-strip">
       <div class="stat-item">
-        <span class="stat-number">$35B</span>
-        <div class="stat-label">Annual pharma cold chain losses</div>
+        <span class="stat-number">$30K</span>
+        <div class="stat-label">Frozen seafood load a national distributor was still disputing five months later</div>
       </div>
       <div class="stat-item">
-        <span class="stat-number">20%</span>
-        <div class="stat-label">Temperature-sensitive drugs damaged in transit</div>
+        <span class="stat-number">2</span>
+        <div class="stat-label">Signed pilots: frozen desserts and lab cold storage</div>
       </div>
       <div class="stat-item">
-        <span class="stat-number">1</span>
-        <div class="stat-label">Cryptographic proof replaces thousands of mutable logs</div>
+        <span class="stat-number">July 2028</span>
+        <div class="stat-label">FSMA 204 traceability records apply to seafood</div>
       </div>
     </div>
   </div>
@@ -883,32 +937,18 @@
   <!-- PROBLEM -->
   <section>
     <div class="container">
-      <div class="section-tag">The Problem</div>
-      <h2 class="section-title">RECORDS THAT CAN BE CHANGED<br>ARE RECORDS THAT CAN'T BE TRUSTED</h2>
+      <div class="section-tag">The problem</div>
+      <h2 class="section-title">WHOSE TEMPERATURE LOG<br>DO YOU BELIEVE?</h2>
 
       <div class="problem-grid">
         <div class="problem-text">
-          <p>
-            When a pharmaceutical cold chain dispute arises today, there is
-            <strong>no immutable record</strong>. Centralized logs live on servers
-            controlled by one party. Sensor data can be backdated. Liability
-            arguments drag on for months — and someone always loses money they
-            shouldn't have.
-          </p>
-          <p>
-            Insurers pay disputed claims they can't disprove. Distributors absorb
-            losses for excursions they didn't cause. Pharma companies discard product
-            they can't prove was compromised. The entire system runs on <strong>trust
-            that has no mathematical foundation</strong>.
-          </p>
-          <p>
-            April Gate changes the trust model at the root. Not just better logging.
-            <strong>Cryptographically provable truth.</strong>
-          </p>
+          <p>When a load is rejected, the temperature record usually belongs to one party, and nobody else has to accept it. So the argument isn't about the temperature. It's about whose data to trust.</p>
+          <p>A national food distributor told us about $30K of frozen seafood a grocery customer threw out in June. Five months later, they were still arguing over who pays.</p>
+          <p>April Gate gives every party the same proof to check.</p>
         </div>
 
         <div class="problem-visual">
-          <div style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.15em;margin-bottom:1rem;">
+          <div style="font-family:var(--mono);font-size:0.85rem;color:var(--text-dim);letter-spacing:0.15em;margin-bottom:1rem;">
             // TRADITIONAL LOG — MUTABLE
           </div>
           <div class="log-entry">
@@ -936,7 +976,7 @@
             <span class="log-value">4.1°C</span>
             <span class="log-status status-ok">OK</span>
           </div>
-          <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);font-family:var(--mono);font-size:0.65rem;color:#ff3b30;">
+          <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);font-family:var(--mono);font-size:0.85rem;color:var(--danger);">
             ⚠ Who altered the 11:05 record? Nobody knows. Lawyers argue for months.
           </div>
         </div>
@@ -947,8 +987,8 @@
   <!-- HOW IT WORKS -->
   <section class="how-bg" id="how">
     <div class="container">
-      <div class="section-tag">The Solution</div>
-      <h2 class="section-title">HOW APRIL GATE WORKS</h2>
+      <div class="section-tag">How it works</div>
+      <h2 class="section-title">ONE PROOF EVERYONE CAN CHECK</h2>
 
       <div class="steps">
         <div class="step">
@@ -956,8 +996,8 @@
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="12" cy="10" r="3"/></svg>
           </div>
-          <div class="step-title">HARDWARE SIGNING</div>
-          <p class="step-desc">Each sensor is backed by a secure element chip. Every reading is signed with a private key that never leaves the hardware — making forgery physically impossible.</p>
+          <div class="step-title">SIGNED AT THE SENSOR</div>
+          <p class="step-desc">A sealed device rides with the load, or sits in the cold room, and signs each reading as it's taken. No signal? It syncs later.</p>
         </div>
 
         <div class="step">
@@ -965,8 +1005,8 @@
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v3M9.5 17l-2.5-3M14.5 17l2.5-3"/></svg>
           </div>
-          <div class="step-title">MESH CONSENSUS</div>
-          <p class="step-desc">Multiple sensors form a local network and reach cryptographic consensus on readings — even with no internet connection. A single rogue sensor cannot corrupt the record.</p>
+          <div class="step-title">EVERY SENSOR COUNTS</div>
+          <p class="step-desc">A pallet can carry several sensors, and each one has to keep reporting. If any stops or reads differently, the proof shows it.</p>
         </div>
 
         <div class="step">
@@ -974,43 +1014,73 @@
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
-          <div class="step-title">ON-CHAIN PROOF CHAIN</div>
-          <p class="step-desc">Each reading is committed to a hash chain anchored on Solana — every entry links to the one before it. Altering or removing any record breaks the chain and is immediately detectable. Only a compact commitment goes on-chain; raw operational data stays encrypted off-chain.</p>
+          <div class="step-title">PRIVATE DATA, PUBLIC PROOF</div>
+          <p class="step-desc">Your full readings go to the system you already use. Only a small proof goes to a public ledger.</p>
         </div>
 
         <div class="step">
           <span class="step-number">// 04</span>
           <div class="step-icon">
-            <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
           </div>
-          <div class="step-title">ON-CHAIN TRUTH</div>
-          <p class="step-desc">The proof is submitted to Solana on reconnection. Nobody — not us, not the shipper, not anyone — can alter it afterward. One immutable record. Verifiable by all parties instantly.</p>
+          <div class="step-title">ANYONE CAN VERIFY</div>
+          <p class="step-desc">Shipper, carrier, buyer or insurer can check the same proof with one click. A changed reading shows up right away.</p>
         </div>
       </div>
 
-      <!-- Solana strip -->
-      <div class="solana-strip">
-        <div class="solana-label">WHY SOLANA</div>
-        <div class="solana-stats">
-          <div class="solana-stat">
-            <div class="value">65K</div>
-            <div class="label">Transactions/sec</div>
-          </div>
-          <div class="solana-stat">
-            <div class="value">$0.00025</div>
-            <div class="label">Cost per proof submission</div>
-          </div>
-          <div class="solana-stat">
-            <div class="value">&lt;1s</div>
-            <div class="label">Finality</div>
-          </div>
-          <div class="solana-stat">
-            <div class="value">400ms</div>
-            <div class="label">Block time</div>
-          </div>
+    </div>
+  </section>
+
+  <!-- WHO IT'S FOR -->
+  <section id="who">
+    <div class="container">
+      <div class="section-tag">Who it's for</div>
+      <h2 class="section-title">BUILT FOR FOOD FIRST</h2>
+
+      <div class="team-grid">
+        <div class="team-card">
+          <div class="team-name">Food distributors and producers</div>
+          <p class="team-bio">Chilled and frozen loads, rejected-load claims and buyer disputes, settled on one shared proof.</p>
+        </div>
+        <div class="team-card">
+          <div class="team-name">Seafood processors and shippers</div>
+          <p class="team-bio">High-value loads with little margin for argument. Our shipment setup already includes traceability fields for FSMA 204, which applies to seafood from July 2028.</p>
+        </div>
+        <div class="team-card">
+          <div class="team-name">Pharma, labs and cold storage</div>
+          <p class="team-bio">Strict temperature limits, cold rooms and lab fridges, and claims that need evidence every party accepts.</p>
         </div>
       </div>
+    </div>
+  </section>
 
+  <!-- FAQ (the JSON-LD FAQPage in <head> must match this text exactly) -->
+  <section class="how-bg" id="faq">
+    <div class="container">
+      <div class="section-tag">FAQ</div>
+      <h2 class="section-title">QUESTIONS</h2>
+      <div class="faq-list">
+        <div class="faq-item">
+          <h3 class="faq-q">What does April Gate do?</h3>
+          <p class="faq-a">It gives every party in a cold shipment, or a cold room, the same temperature proof to check, so disputes are settled on facts rather than on whose records to believe.</p>
+        </div>
+        <div class="faq-item">
+          <h3 class="faq-q">Do I have to make my temperature data public?</h3>
+          <p class="faq-a">No. Your readings stay private and go to your own systems. Only a small proof goes to a public ledger.</p>
+        </div>
+        <div class="faq-item">
+          <h3 class="faq-q">What if the truck loses signal?</h3>
+          <p class="faq-a">The device keeps signing readings and syncs them when it reconnects.</p>
+        </div>
+        <div class="faq-item">
+          <h3 class="faq-q">Is it only for shipments?</h3>
+          <p class="faq-a">No. The same device and proof work for cold storage: warehouses, cold rooms and lab fridges.</p>
+        </div>
+        <div class="faq-item">
+          <h3 class="faq-q">When can I get devices?</h3>
+          <p class="faq-a">Now, for pilots. We ship hand-built pilot devices in small batches at hardware cost, enough for a couple of shipments or one cold room. Production units follow.</p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1020,15 +1090,11 @@
       <div class="contact-inner">
         <div class="contact-left">
           <div class="section-tag">Contact</div>
-          <h2 class="section-title">LET'S TALK ABOUT YOUR COLD CHAIN RISK</h2>
-          <p>
-            We're actively speaking with pharmaceutical cargo insurers and logistics operators
-            to validate our approach. If cold chain claims disputes are a real cost in your
-            business — we'd value 20 minutes of your time.
-          </p>
+          <h2 class="section-title">TALK TO US ABOUT A PILOT</h2>
+          <p>We're piloting with Space Shack (frozen desserts) and American Radiolabeled Chemicals (lab cold storage). If rejected loads or temperature claims cost you money, we'd like 20 minutes of your time.</p>
           <div class="colosseum-badge">
             <div class="colosseum-badge-dot"></div>
-            <span class="colosseum-badge-text">PRESENTING AT COLOSSEUM · SOLANA FRONTIER HACKATHON · MAY 2026</span>
+            <span class="colosseum-badge-text">PRESENTED AT COLOSSEUM · SOLANA FRONTIER HACKATHON · MAY 2026</span>
           </div>
         </div>
 
@@ -1045,15 +1111,11 @@
           </div>
           <div class="contact-item">
             <span class="contact-item-label">// LOCATION</span>
-            <span class="contact-item-value">Chicago, IL · Denver, CO</span>
+            <span class="contact-item-value">Chicagoland</span>
           </div>
           <div class="contact-item">
             <span class="contact-item-label">// STATUS</span>
-            <span class="contact-item-value">In Development · Seeking Pilot Partners</span>
-          </div>
-          <div class="contact-item">
-            <span class="contact-item-label">// BLOCKCHAIN</span>
-            <span class="contact-item-value">Solana Mainnet (Devnet Active)</span>
+            <span class="contact-item-value">Pilot devices shipping now</span>
           </div>
         </div>
       </div>
@@ -1066,8 +1128,8 @@
       <div class="footer-inner">
         <div style="display:flex;gap:1.5rem;align-items:center;">
           <a href="verify.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">VERIFY</a>
-          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR PORTAL</a>
-          <a href="how-it-works.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">LEGAL &amp; COMPLIANCE</a>
+          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR SIGN-IN</a>
+          <a href="how-it-works.html" class="footer-feature">For insurers &amp; legal teams →</a>
           <a href="sources.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">SOURCES &amp; REFERENCES</a>
           <a href="mailto:irina@aprilgatehq.com" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">CONTACT</a>
         </div>
@@ -1078,6 +1140,11 @@
       </div>
     </div>
   </footer>
+
+  <!-- STICKY MOBILE CTA (≤768px, after the hero CTA scrolls away; see site.js) -->
+  <div class="sticky-cta" id="sticky-cta">
+    <a href="waitlist.html" class="btn-primary">Get early access</a>
+  </div>
 
 </body>
 </html>

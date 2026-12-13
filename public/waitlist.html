@@ -3,8 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>April Gate — Early Access · Founding Rate</title>
-  <meta name="description" content="Claim early-bird access to April Gate. A sealed device signs your shipment's temperature into a tamper-proof record an auditor, hospital, or court can verify. Founding rate: 50% off per-shipment service for 3 years. First units ~6–8 months out. Non-binding." />
+  <title>April Gate — Get early access</title>
+  <meta name="description" content="Join the pilot list for April Gate: signed temperature proof for food, seafood and pharmaceutical shipments and cold storage." />
+  <link rel="canonical" href="https://aprilgatehq.com/waitlist" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="April Gate" />
+  <meta property="og:title" content="April Gate — Get early access" />
+  <meta property="og:description" content="Join the pilot list for April Gate: signed temperature proof for food, seafood and pharmaceutical shipments and cold storage." />
+  <meta property="og:url" content="https://aprilgatehq.com/waitlist" />
+  <meta property="og:image" content="https://aprilgatehq.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="April Gate — Get early access" />
+  <meta name="twitter:description" content="Join the pilot list for April Gate: signed temperature proof for food, seafood and pharmaceutical shipments and cold storage." />
+  <meta name="twitter:image" content="https://aprilgatehq.com/og-image.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
@@ -566,22 +579,26 @@
     }
   </style>
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
   <script src="theme.js"></script>
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
 
   <!-- NAV -->
-  <nav>
+  <nav class="site-nav">
     <a href="index.html" class="nav-logo"><img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" /></a>
-    <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
-      <a href="how-it-works.html" class="nav-tag nav-desktop-tag">LEGAL &amp; COMPLIANCE</a>
-      <a href="verify.html" class="nav-tag nav-desktop-tag">VERIFY</a>
-      <a href="team.html" class="nav-tag nav-desktop-tag">TEAM</a>
-      <a href="waitlist.html" class="nav-cta">★ Join the Waitlist</a>
-      <a href="/operator/" class="nav-tag nav-desktop-tag">OPERATOR PORTAL</a>
+    <div class="site-nav-right">
+      <div class="site-nav-links" id="site-nav-links">
+        <a href="index.html#how" class="nav-tag">How it works</a>
+        <a href="verify.html" class="nav-tag">Verify a shipment</a>
+        <a href="team.html" class="nav-tag">Team</a>
+        <a href="/operator/" class="nav-tag">Operator sign-in</a>
+      </div>
       <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
-      <button type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true" style="font-family:var(--mono);font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);background:transparent;border:1px solid var(--border);padding:0.3rem 0.9rem;border-radius:2px;opacity:0.5;cursor:not-allowed;">Sign In</button>
+      <button class="site-nav-menu" type="button" aria-expanded="false" aria-controls="site-nav-links">Menu</button>
+      <a href="waitlist.html" class="nav-cta">Get early access</a>
     </div>
     <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </nav>
@@ -593,10 +610,9 @@
       <!-- One value statement: headline + subhead -->
       <div class="hero-lead">
         <div class="hero-eyebrow">Early Access · Founding Rate</div>
-        <h1 class="hero-title">Accountability and transparency for every <span class="accent-word">cold-chain shipment.</span></h1>
+        <h1 class="hero-title">Prove every load <span class="accent-word">stayed cold.</span></h1>
         <p class="hero-subhead">
-          A sealed device signs your shipment's temperature and turns it into a tamper-proof record
-          your FDA inspector, an auditor, a hospital, or a court can verify — without taking your word for it.
+          A sealed device signs each temperature reading. Buyers, insurers, auditors and inspectors can check it themselves.
         </p>
       </div>
 
@@ -607,9 +623,9 @@
         <div class="incentive">
           <div class="incentive-head">Founding rate — first facilities on the list only</div>
           <ul>
-            <li><span><strong>50% off</strong> per-shipment service for 3 years</span></li>
-            <li><span><strong>Hardware at a flat base rate</strong> — no surprise device costs</span></li>
-            <li><span><strong>First to get it</strong> — first units ship in ~6–8 months</span></li>
+            <li><span><strong>Founding-partner pricing</strong>, set with you before you sign anything</span></li>
+            <li><span><strong>Hardware at cost</strong>, never marked up</span></li>
+            <li><span><strong>Pilot devices are shipping now.</strong> Hand-built, in small batches, at hardware cost: enough for a couple of shipments or one cold room.</span></li>
           </ul>
         </div>
 
@@ -658,10 +674,12 @@
               <label for="facilityType">Facility type <span class="opt">(optional)</span></label>
               <select id="facilityType" name="facilityType">
                 <option value="">Select one…</option>
-                <option value="503B outsourcing facility">503B outsourcing facility</option>
-                <option value="Specialty / compounding pharmacy">Specialty / compounding pharmacy</option>
+                <option value="Food distributor / producer">Food distributor / producer</option>
+                <option value="Seafood processor / shipper">Seafood processor / shipper</option>
+                <option value="Cold storage / warehouse">Cold storage / warehouse</option>
+                <option value="Logistics / 3PL / carrier">Logistics / 3PL / carrier</option>
                 <option value="Pharma / biologics distributor">Pharma / biologics distributor</option>
-                <option value="Logistics / 3PL">Logistics / 3PL</option>
+                <option value="Lab / life sciences">Lab / life sciences</option>
                 <option value="Other">Other</option>
               </select>
             </div>
@@ -701,16 +719,16 @@
     <div class="container">
       <div class="section-tag">What This Is</div>
       <p class="problem-line">
-        When someone challenges whether a shipment stayed in range, your logger's PDF is only as good as
-        their willingness to trust you. <strong>We make the record impossible to alter and independent to verify.</strong>
+        When a buyer questions a load, your logger's PDF only works if they trust you.
+        <strong>April Gate gives them a record they can check themselves.</strong>
       </p>
       <div class="benefits">
         <div class="benefit">
           <div class="benefit-icon">
             <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           </div>
-          <div class="benefit-title">Hardware-attested</div>
-          <p class="benefit-desc">Signed at the sensor, so the reading can't be faked after the fact.</p>
+          <div class="benefit-title">Signed at the sensor</div>
+          <p class="benefit-desc">Each reading is signed as it's taken. A changed reading shows up right away.</p>
         </div>
         <div class="benefit">
           <div class="benefit-icon">
@@ -737,8 +755,8 @@
       <div class="section-tag" style="justify-content:center;">Founding Rate</div>
       <h2 class="section-title">Claim your founding rate.</h2>
       <p>
-        First facilities on the list lock in <strong>50% off for 3 years</strong> and flat-rate hardware.
-        First units ship in ~6–8 months. Non-binding.
+        First facilities on the list get <strong>founding-partner pricing</strong> on service.
+        Pilot devices are shipping now. Non-binding.
       </p>
       <a href="#signup" class="btn-primary" onclick="document.getElementById('fullName').focus({preventScroll:true});">
         Claim early-bird access
@@ -754,7 +772,7 @@
         <div class="footer-links">
           <a href="index.html">HOME</a>
           <a href="verify.html">VERIFY</a>
-          <a href="how-it-works.html">LEGAL &amp; COMPLIANCE</a>
+          <a href="how-it-works.html" class="footer-feature">For insurers &amp; legal teams →</a>
           <a href="team.html">TEAM</a>
           <a href="waitlist.html" style="color:var(--accent);">WAITLIST</a>
           <a href="mailto:irina@aprilgatehq.com">CONTACT</a>

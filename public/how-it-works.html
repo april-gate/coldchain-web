@@ -3,8 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>April Gate — How It Works for Insurers & Legal Teams</title>
-  <meta name="description" content="How April Gate's tamper-evident cold chain verification works for insurance companies and legal proceedings. No technical background required." />
+  <title>April Gate — For insurers and legal teams</title>
+  <meta name="description" content="How an April Gate temperature proof holds up in claims and disputes. No technical background needed." />
+  <link rel="canonical" href="https://aprilgatehq.com/how-it-works" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="April Gate" />
+  <meta property="og:title" content="April Gate — For insurers and legal teams" />
+  <meta property="og:description" content="How an April Gate temperature proof holds up in claims and disputes. No technical background needed." />
+  <meta property="og:url" content="https://aprilgatehq.com/how-it-works" />
+  <meta property="og:image" content="https://aprilgatehq.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="April Gate — For insurers and legal teams" />
+  <meta name="twitter:description" content="How an April Gate temperature proof holds up in claims and disputes. No technical background needed." />
+  <meta name="twitter:image" content="https://aprilgatehq.com/og-image.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Share+Tech+Mono&family=Lato:wght@300;400;700&display=swap" rel="stylesheet" />
   <style>
@@ -647,35 +660,36 @@
 
   </style>
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
   <script src="theme.js"></script>
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
 
   <!-- NAV -->
-  <nav>
+  <nav class="site-nav">
     <a href="index.html" class="nav-logo"><img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" /></a>
-    <ul class="nav-links">
-      <li><a href="index.html">Home</a></li>
-      <li><a href="verify.html">Verify</a></li>
-       <li><a href="team.html">Team</a></li>
-      <li><a href="/operator/">Operator Portal</a></li>
-      <li><a href="mailto:irina@aprilgatehq.com">Contact</a></li>
-      <li><a href="waitlist.html" class="nav-cta">★ Join the Waitlist</a></li>
-      <li><button class="theme-toggle" type="button" onclick="toggleTheme()"></button></li>
-      <li><button type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true" style="font-family:var(--mono,monospace);font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);background:transparent;border:1px solid var(--border);padding:0.3rem 0.9rem;border-radius:2px;opacity:0.5;cursor:not-allowed;">Sign In</button></li>
-    </ul>
-      <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
+    <div class="site-nav-right">
+      <div class="site-nav-links" id="site-nav-links">
+        <a href="index.html#how" class="nav-tag">How it works</a>
+        <a href="verify.html" class="nav-tag">Verify a shipment</a>
+        <a href="team.html" class="nav-tag">Team</a>
+        <a href="/operator/" class="nav-tag">Operator sign-in</a>
+      </div>
+      <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
+      <button class="site-nav-menu" type="button" aria-expanded="false" aria-controls="site-nav-links">Menu</button>
+      <a href="waitlist.html" class="nav-cta">Get early access</a>
+    </div>
+    <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </nav>
 
   <!-- HERO -->
   <div class="hero">
-    <div class="hero-label">Plain Language Overview</div>
-    <h1>How April Gate works for <em>insurers, lawyers,</em> and the courtroom</h1>
+    <div class="hero-label">For insurers &amp; legal teams</div>
+    <h1>One record <em>both sides can check.</em></h1>
     <p class="hero-lead">
-      No blockchain expertise required. This page explains what April Gate does,
-      why it matters for claims disputes, and how courts are already treating
-      this kind of evidence — in plain English.
+      What April Gate does, why it shortens claims, and how courts treat this kind of evidence. No technical background needed.
     </p>
 
     <div class="audience-tabs">
@@ -692,77 +706,70 @@
     <div class="tab-content active" id="tab-insurer">
 
       <div class="simple-story">
-        <h2>The problem with cold chain disputes today</h2>
+        <h2>Today, every claim is an argument</h2>
         <p>
-          A pharmaceutical distributor files a claim: a $400,000 shipment of biologics
-          arrived spoiled. The insurer investigates. The logistics company produces
-          temperature logs showing everything was fine. The distributor's records
-          show a different story. <strong>Both records are on mutable servers.
-          Either could have been altered. Nobody can prove anything conclusively.</strong>
+          A food distributor files a claim: a $400K load of frozen seafood arrived spoiled.
+          The carrier's logs say it stayed cold. The distributor's say it didn't.
+          <strong>Each side controls its own records, so neither has to accept the other's.</strong>
         </p>
         <p>
-          Lawyers get involved. Discovery takes months. Expert witnesses are hired on
-          both sides. The dispute costs more in legal fees than the claim itself.
-          This happens hundreds of times a year across the pharmaceutical cold chain.
+          Lawyers get involved, discovery takes months, and the fight can cost more than the load.
         </p>
       </div>
 
       <div class="analogy">
         <div class="analogy-label">// The Analogy</div>
         <p>
-          Think of April Gate like <strong>Progressive's Snapshot device</strong> —
-          except instead of tracking driving behavior for auto insurance,
-          it tracks temperature conditions for pharmaceutical cargo.
-          Except unlike Snapshot, the data goes to a public mathematical ledger
-          that <em>nobody controls and nobody can alter.</em>
-          Not April Gate. Not the shipper. Not the insurer. Not a court order.
+          Think of <strong>Progressive's Snapshot</strong>, but for refrigerated cargo.
+          And the record goes to a public ledger that <em>no single party controls</em>:
+          not April Gate, not the shipper, not the insurer.
         </p>
       </div>
 
-      <h2 class="section-title" style="margin-top:2.5rem">How April Gate resolves disputes</h2>
+      <h2 class="section-title" style="margin-top:2.5rem">How a claim gets settled</h2>
 
       <div class="steps">
         <div class="step">
           <div class="step-num">1</div>
           <div class="step-body">
-            <h3>Sensors are deployed with hardware keys</h3>
-            <p>Each sensor contains a tamper-proof chip (the same technology used in credit card EMV chips). A private key is burned into the chip at manufacture and <strong>can never be extracted</strong> — not even by April Gate. Every temperature reading is signed by that key, proving it came from that specific physical device.</p>
+            <h3>Every reading is signed at the sensor</h3>
+            <p>A sealed device signs each temperature reading the moment it's taken, so every reading traces back to one physical device. No signal? It keeps signing and syncs later.</p>
           </div>
         </div>
         <div class="step">
           <div class="step-num">2</div>
           <div class="step-body">
-            <h3>Multiple sensors reach agreement</h3>
-            <p>Shipments carry multiple sensors. They communicate with each other and must agree on readings. A single compromised or malfunctioning sensor cannot corrupt the record — the others detect the disagreement automatically and flag it.</p>
+            <h3>Every sensor counts</h3>
+            <p>A pallet can carry several sensors, and each one has to keep reporting. <strong>If any sensor stops or reads differently from the others, the record shows it.</strong></p>
           </div>
         </div>
         <div class="step">
           <div class="step-num">3</div>
           <div class="step-body">
-            <h3>A mathematical certificate is generated</h3>
-            <p>Instead of uploading thousands of raw readings, the sensors produce a single <strong>mathematical certificate</strong> that proves the temperature stayed within range — without revealing the exact readings, timing, or routing (protecting your insured's competitive information).</p>
+            <h3>Your data stays private</h3>
+            <p>The full readings go to your own systems. Only a small proof that they stayed in range goes out, so routes and business details stay yours.</p>
           </div>
         </div>
         <div class="step">
           <div class="step-num">4</div>
           <div class="step-body">
-            <h3>The certificate is written to a public blockchain</h3>
-            <p>The certificate is submitted to the Solana blockchain — a public ledger that operates like a global notary. Once written, <strong>it cannot be altered, backdated, or deleted</strong> by any party. It costs less than a fraction of a cent to submit and is verifiable by anyone, anywhere, forever.</p>
+            <h3>The proof goes on a public ledger</h3>
+            <p>It's written to Solana, a public ledger no single party controls. Anyone with the shipment's details can check it, at any time.</p>
           </div>
         </div>
         <div class="step">
           <div class="step-num">5</div>
           <div class="step-body">
-            <h3>Disputes are resolved in hours, not months</h3>
-            <p>When a claim arises, your adjuster pulls up the shipment record. The certificate either shows valid conditions or it doesn't. <strong>There is no argument to have.</strong> The math has already decided.</p>
+            <h3>Claims start from the same facts</h3>
+            <p>When a claim comes in, the adjuster checks the shipment's proof: in range or not. <strong>Both sides look at the same record.</strong></p>
           </div>
         </div>
       </div>
 
       <hr class="divider" />
 
-      <h2 class="section-title">What this means for your Risk Rewards Program</h2>
-      <p class="section-intro">April Gate is designed to integrate directly with insurer partner programs — similar to how Parsyl, Progressive, and others use sensor data to price and reward verified risk reduction.</p>
+      <h2 class="section-title">What it means for your risk program</h2>
+      <p class="section-intro">April Gate is built to plug into insurer programs, the way Parsyl and Progressive use sensor data to reward lower risk.</p>
 
       <div class="comparison">
         <div class="comparison-header">
@@ -772,28 +779,28 @@
         </div>
         <div class="comparison-row">
           <div>Cold chain dispute</div>
-          <div>Months of legal discovery, dueling experts, uncertain outcome</div>
-          <div>Hours — one verifiable certificate, no argument possible</div>
+          <div>Months of discovery and dueling experts</div>
+          <div>Both sides check the same proof</div>
         </div>
         <div class="comparison-row">
           <div>Sensor tampering</div>
-          <div>Undetectable — logs altered after the fact</div>
-          <div>Immediately flagged — tamper events recorded on-chain with timestamp</div>
+          <div>Hard to spot: logs can be edited later</div>
+          <div>A changed reading shows up right away</div>
         </div>
         <div class="comparison-row">
           <div>Connectivity gap</div>
-          <div>Missing data — no way to know what happened</div>
-          <div>Proven validity — mathematical proof covers the gap period</div>
+          <div>Missing data, no way to know what happened</div>
+          <div>Readings keep their signatures and sync on reconnect</div>
         </div>
         <div class="comparison-row">
           <div>Fraud claim</div>
-          <div>He-said-she-said, expensive investigation</div>
-          <div>Blockchain record is the investigation — instant, definitive</div>
+          <div>He-said-she-said, costly investigation</div>
+          <div>Starts from a record neither side controls</div>
         </div>
         <div class="comparison-row">
           <div>Premium pricing</div>
-          <div>Based on historical averages and assumptions</div>
-          <div>Based on verified real-time compliance data per shipment</div>
+          <div>Historical averages and assumptions</div>
+          <div>Verified data for each shipment</div>
         </div>
       </div>
 
@@ -805,7 +812,7 @@
       <div class="simple-story">
         <h2>The evidentiary question courts will face</h2>
         <p>
-          When a pharmaceutical cold chain dispute reaches litigation, the central
+          When a cold chain dispute reaches litigation, the central
           question is: <strong>what actually happened to the shipment?</strong>
           Traditional evidence — centralized logs, witness testimony, vendor records —
           is inherently challengeable. Any competent attorney can argue that
@@ -829,9 +836,9 @@
           other than the defendant is one in four billion."</em>
           The science is trusted. The conclusion is acted upon.
           April Gate's mathematical certificates work the same way.
-          The expert says: <em>"This certificate proves the temperature
-          stayed within range. It is mathematically impossible to generate
-          this certificate without the conditions actually having occurred."</em>
+          The expert says: <em>"This proof shows the temperature
+          stayed within range, and any change to the readings behind it
+          would show."</em>
         </p>
       </div>
 
@@ -849,7 +856,7 @@
           <div class="step-num">2</div>
           <div class="step-body">
             <h3>Hearsay classification</h3>
-            <p>Blockchain records produced automatically without human intervention — such as sensor readings and consensus proofs — may qualify as non-hearsay or fall under existing hearsay exceptions (business records, machine-generated records). Legal scholarship and emerging case law increasingly support this categorization. See the Case Law tab for specific examples.</p>
+            <p>Blockchain records produced automatically without human intervention — such as signed sensor readings — may qualify as non-hearsay or fall under existing hearsay exceptions (business records, machine-generated records). Legal scholarship and emerging case law increasingly support this categorization. See the Case Law tab for specific examples.</p>
           </div>
         </div>
         <div class="step">
@@ -1063,12 +1070,12 @@
 
       <div class="faq-item">
         <div class="faq-q">Does April Gate's data qualify as a business record under the hearsay exception?</div>
-        <p class="faq-a">Machine-generated records produced automatically without human intervention — such as our sensor consensus proofs — are strong candidates for the business records exception or non-hearsay classification. Legal scholarship increasingly supports this view. The <a href="https://www.frontiersin.org/journals/blockchain/articles/10.3389/fbloc.2024.1306058/full" target="_blank">2024 Frontiers in Blockchain paper</a> provides the most comprehensive academic treatment of this question.</p>
+        <p class="faq-a">Machine-generated records produced automatically without human intervention — such as our signed sensor readings — are strong candidates for the business records exception or non-hearsay classification. Legal scholarship increasingly supports this view. The <a href="https://www.frontiersin.org/journals/blockchain/articles/10.3389/fbloc.2024.1306058/full" target="_blank">2024 Frontiers in Blockchain paper</a> provides the most comprehensive academic treatment of this question.</p>
       </div>
 
       <div class="faq-item">
         <div class="faq-q">Can opposing counsel argue the data was entered incorrectly in the first place?</div>
-        <p class="faq-a">This is the "garbage in, garbage out" challenge and it is the primary legitimate attack on blockchain evidence. April Gate specifically addresses it: hardware-signed readings from tamper-proof chips create a verifiable chain of custody from the physical sensor to the on-chain proof. Each reading is signed by a key that never leaves the chip hardware — it cannot be spoofed after the fact.</p>
+        <p class="faq-a">This is the "garbage in, garbage out" challenge and it is the primary legitimate attack on blockchain evidence. April Gate specifically addresses it: readings signed inside sealed, tamper-evident devices create a verifiable chain of custody from the physical sensor to the on-chain proof. Each reading is signed by a key that never leaves the chip hardware — it cannot be spoofed after the fact.</p>
       </div>
 
       <div class="faq-item">
@@ -1091,8 +1098,8 @@
     <!-- CTA -->
     <div class="cta-block">
       <div>
-        <h2>Ready to eliminate cold chain disputes?</h2>
-        <p>We're speaking with pharmaceutical cargo insurers and logistics companies about pilot partnerships. A 20-minute conversation is all it takes to see if April Gate fits your needs.</p>
+        <h2>Settle your next claim faster.</h2>
+        <p>We're talking with food and seafood distributors, pharma, cold storage operators and cargo insurers about pilots. 20 minutes is enough to see if it fits.</p>
       </div>
       <a href="mailto:irina@aprilgatehq.com" class="cta-btn">Get in touch →</a>
     </div>
@@ -1100,7 +1107,7 @@
   </div>
 
   <!-- PAGE-SPECIFIC LEGAL DISCLAIMER -->
-  <div style="padding:1.5rem 2rem;border-top:1px solid var(--border);font-family:var(--mono);font-size:0.6rem;line-height:1.6;color:var(--text-dim);letter-spacing:0.05em;text-align:center;">
+  <div style="padding:1.5rem 2rem;border-top:1px solid var(--border);font-family:var(--mono);font-size:0.85rem;line-height:1.6;color:var(--text-dim);letter-spacing:0.05em;text-align:center;">
     This page is for informational purposes only and does not constitute legal advice.
     Consult qualified legal counsel for advice specific to your jurisdiction.
   </div>
@@ -1111,7 +1118,7 @@
       <div class="footer-inner">
         <div style="display:flex;gap:1.5rem;align-items:center;">
           <a href="verify.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">VERIFY</a>
-          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR PORTAL</a>
+          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR SIGN-IN</a>
           <a href="sources.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">SOURCES &amp; REFERENCES</a>
           <a href="mailto:irina@aprilgatehq.com" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">CONTACT</a>
         </div>

@@ -8,7 +8,7 @@ import { generateProvisioningKey, fingerprintShort } from "/shared/provisioning.
 const TIER_MIN = { Essential:1, Assured:4, Fortified:4 };
 const TIER_TIP = {
   Essential:"Single-device attestation. Cheapest tier. Suitable for low-value shipments.",
-  Assured:"4-device deployment. Standard tier for pharma / high-value cargo.",
+  Assured:"4-device deployment. Standard tier for seafood and other high-value cargo.",
   Fortified:"4-device ruggedized deployment. Cellular/satellite backup. For critical shipments."
 };
 const PRESETS = { frozen:{min:-25,max:-15}, refrigerated:{min:2,max:8}, cool:{min:8,max:15}, ambient:{min:15,max:25} };
@@ -39,7 +39,7 @@ function applyType(){
   document.querySelectorAll("[data-for]").forEach(n => { n.hidden = n.dataset.for !== type; });
   const mon = type === "long_term_monitoring";
   el("nameLabel").textContent = mon ? "Monitor name" : "Shipment name";
-  el("name").placeholder = mon ? "e.g., NE corner cold room" : "e.g., Insulin batch #4471 — BOS→DEN";
+  el("name").placeholder = mon ? "e.g., NE corner cold room" : "e.g., Osetra caviar lot #4471 — BOS→DEN";
   el("cadenceLabel").textContent = mon ? "Blockchain proof cadence" : "Chain anchor cadence";
   const opts = cadenceOptions();
   fillSelect(el("cadence"), opts, (opts.find(o => o.isDefault) || opts[0]).value);

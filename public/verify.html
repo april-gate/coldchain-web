@@ -3,8 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>April Gate — Shipment Verification</title>
-  <meta name="description" content="Verify pharmaceutical cold chain integrity. Cryptographically immutable proof — no technical knowledge required." />
+  <title>April Gate — Verify a shipment</title>
+  <meta name="description" content="Check a cold chain shipment&#x27;s temperature proof yourself. No account and no technical knowledge needed." />
+  <link rel="canonical" href="https://aprilgatehq.com/verify" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="April Gate" />
+  <meta property="og:title" content="April Gate — Verify a shipment" />
+  <meta property="og:description" content="Check a cold chain shipment&#x27;s temperature proof yourself. No account and no technical knowledge needed." />
+  <meta property="og:url" content="https://aprilgatehq.com/verify" />
+  <meta property="og:image" content="https://aprilgatehq.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="April Gate — Verify a shipment" />
+  <meta name="twitter:description" content="Check a cold chain shipment&#x27;s temperature proof yourself. No account and no technical knowledge needed." />
+  <meta name="twitter:image" content="https://aprilgatehq.com/og-image.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Share+Tech+Mono&family=Literata:wght@300;400;500&display=swap" rel="stylesheet" />
   <style>
@@ -706,7 +719,7 @@
        ══════════════════════════════════════════════════════════════════════ */
     [data-page="verify"] {
       --paper:#f5f4f1; --ink-max:#0b0b0b; --rule:#0b0b0b;
-      --paper-2:#ffffff; --ink-soft:#4a4a4a; --ink-faint:#7d7d7d;
+      --paper-2:#ffffff; --ink-soft:#4a4a4a; --ink-faint:#6b6b6b;
       /* Remap the shared theme tokens too, so every pre-existing class on this
          page turns monochrome rather than leaving the nav and the sections
          below the sheet in slate-blue. Danger keeps its red on purpose. */
@@ -887,15 +900,12 @@
       <img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" />
     </a>
     <nav class="header-nav">
-      <a href="/" class="nav-link">Home</a>
-      <a href="/verify" class="nav-link active">Verify</a>
-      <a href="/how-it-works.html" class="nav-link">Legal &amp; Compliance</a>
+      <a href="/#how" class="nav-link">How it works</a>
+      <a href="/verify" class="nav-link active" aria-current="page">Verify a shipment</a>
       <a href="/team.html" class="nav-link">Team</a>
-      <a href="/operator/" class="nav-link">Operator Portal</a>
-      <a href="mailto:irina@aprilgatehq.com" class="nav-link">Contact</a>
-      <a href="/waitlist.html" class="nav-link nav-cta">★ Join the Waitlist</a>
+      <a href="/operator/" class="nav-link">Operator sign-in</a>
       <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
-      <button type="button" disabled title="Auth coming soon — demo runs unauthenticated" aria-disabled="true" style="font-family:var(--mono);font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-dim);background:transparent;border:1px solid var(--border);padding:0.3rem 0.9rem;border-radius:2px;opacity:0.5;cursor:not-allowed;">Sign In</button>
+      <a href="/waitlist.html" class="nav-link nav-cta">Get early access</a>
     </nav>
       <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </header>
@@ -915,8 +925,7 @@
   <div class="hero">
     <div class="hero-kicker">Shipment Verification</div>
     <p class="hero-statement">
-      Enter a shipment ID below. April Gate returns a simple, legally defensible
-      answer — <em>verified by mathematics, recorded permanently on blockchain.</em>
+      Check a shipment's temperature proof yourself. <em>You need its ID and the configuration the shipper gave you.</em>
     </p>
     <div class="hero-question">Was this shipment kept safe?</div>
   </div>
@@ -961,15 +970,13 @@
         <div class="result-icon" id="resultIcon">✓</div>
         <div>
           <div class="result-headline" id="resultHeadline">Shipment Conditions Verified</div>
-          <div class="result-subline" id="resultSubline">All sensors in agreement · No tampering detected</div>
+          <div class="result-subline" id="resultSubline"></div>
         </div>
       </div>
 
       <div class="plain-english-box" id="plainEnglishBox">
         <strong>In plain English:</strong>
-        The sensors aboard this shipment independently measured and agreed on temperature conditions throughout transit.
-        A mathematical certificate of that agreement was recorded permanently on the Solana blockchain.
-        This certificate cannot be altered, backdated, or disputed — it is as permanent as any record can be.
+        The result of the check appears here.
       </div>
 
       <!-- Compliance windows: runs of compliant readings anchored on Solana.
@@ -1053,64 +1060,64 @@
   <hr class="section-divider" />
   <div class="section">
     <div class="section-eyebrow">// How it works</div>
-    <h2 class="section-title">A simple answer backed by<br>mathematical certainty</h2>
+    <h2 class="section-title">A simple answer<br><em>anyone can check</em></h2>
     <p class="section-intro">
-      April Gate is designed so that insurers, lawyers, compliance officers, and judges can trust the result — without understanding the underlying technology. Here is what happens, in plain terms.
+      Built so insurers, lawyers, auditors and judges can rely on the result without learning the technology. In plain terms:
     </p>
 
     <div class="steps">
       <div class="step">
         <div class="step-number"><div class="step-num-inner">1</div></div>
         <div class="step-content">
-          <div class="step-title">Each sensor carries a unique, unforgeable identity</div>
+          <div class="step-title">Every reading is signed at the sensor</div>
           <p class="step-desc">
-            Every April Gate sensor contains a tamper-resistant chip — similar to the chip inside a credit card or a passport — that holds a private cryptographic key. That key is burned into the hardware at manufacture and cannot be extracted, copied, or transferred. Every temperature reading the sensor produces is signed by that key.
+            A sealed device signs each temperature reading the moment it's taken, so every reading traces back to one physical device.
           </p>
-          <div class="step-plain">In court terms: the sensor cannot lie about its identity, the same way a passport chip cannot be cloned.</div>
+          <div class="step-plain">In court terms: each reading has a known source that can be checked.</div>
         </div>
       </div>
 
       <div class="step">
         <div class="step-number"><div class="step-num-inner">2</div></div>
         <div class="step-content">
-          <div class="step-title">Multiple independent sensors must agree</div>
+          <div class="step-title">Every sensor counts</div>
           <p class="step-desc">
-            A shipment carries several sensors placed independently throughout the container. They continuously cross-check each other's readings. If one sensor is tampered with, removed, or replaced — the others detect the disagreement. A single compromised sensor cannot corrupt the record.
+            A load can carry several sensors, and each one has to keep reporting. If any sensor stops, is removed, or reads differently from the others, the record shows it.
           </p>
-          <div class="step-plain">In court terms: independent witnesses who cannot coordinate a false story.</div>
+          <div class="step-plain">In court terms: several witnesses, and a missing or contradicting one is on the record.</div>
         </div>
       </div>
 
       <div class="step">
         <div class="step-number"><div class="step-num-inner">3</div></div>
         <div class="step-content">
-          <div class="step-title">A tamper-evident proof chain is written on-chain — not a log</div>
+          <div class="step-title">A proof, not an editable log</div>
           <p class="step-desc">
-            April Gate does not store thousands of individual temperature readings in a database that someone could alter. Instead, each proof is linked to the one before it in a hash chain anchored on Solana. Altering, removing, or reordering any entry breaks the chain — and the break is detectable by anyone. Raw operational data stays encrypted off-chain, under the customer's own key.
+            Each proof links to the one before it and is anchored on a public ledger. A changed, missing or reordered reading shows up for anyone who checks. The full readings stay off the public ledger.
           </p>
-          <div class="step-plain">In court terms: a tamper-evident record whose integrity anyone can re-check, independently.</div>
+          <div class="step-plain">In court terms: a tamper-evident record anyone can re-check independently.</div>
         </div>
       </div>
 
       <div class="step">
         <div class="step-number"><div class="step-num-inner">4</div></div>
         <div class="step-content">
-          <div class="step-title">The certificate is recorded permanently on blockchain</div>
+          <div class="step-title">Recorded on a public ledger</div>
           <p class="step-desc">
-            The mathematical certificate is written to the Solana blockchain — a global, distributed ledger that no single person, company, or government controls. Once written, it cannot be altered, deleted, or backdated. April Gate itself cannot change it. The shipment company cannot change it. It is as permanent as any record can be.
+            The proof is written to Solana, a public ledger no single person, company or government controls. Not April Gate, and not the shipper.
           </p>
-          <div class="step-plain">In court terms: a notarized document held simultaneously by thousands of independent parties worldwide.</div>
+          <div class="step-plain">In court terms: a notarized record held by thousands of independent parties.</div>
         </div>
       </div>
 
       <div class="step">
         <div class="step-number"><div class="step-num-inner">5</div></div>
         <div class="step-content">
-          <div class="step-title">Anyone can verify the result — instantly, for free</div>
+          <div class="step-title">Anyone with the shipment can check it</div>
           <p class="step-desc">
-            Enter the shipment ID above. April Gate checks the blockchain record and returns a simple answer: valid or not valid. No account required. No fee. No interpretation needed. The same result is returned to the insurer, the pharma company, the regulator, and the judge — because it comes from the same immutable source.
+            Enter the shipment ID and its configuration above to get a plain answer: valid or not valid. No account, no fee. The insurer, shipper, buyer and regulator all get the same answer from the same record.
           </p>
-          <div class="step-plain">In court terms: public record that all parties can independently confirm.</div>
+          <div class="step-plain">In court terms: a public record every party can confirm independently.</div>
         </div>
       </div>
     </div>
@@ -1127,7 +1134,7 @@
         <div class="analogy-label">// For insurers</div>
         <div class="analogy-title">Like Progressive Snapshot — but for cargo</div>
         <p class="analogy-desc">
-          Progressive gives drivers a device that records driving behavior and rewards safe drivers with lower premiums. April Gate does the same for pharmaceutical shipments — sensors record conditions throughout transit, and that verified record is the basis for your coverage decision. No dispute. No ambiguity.
+          Progressive gives drivers a device that records driving behavior and rewards safe drivers with lower premiums. April Gate does the same for refrigerated cargo: sensors record conditions throughout transit, and that verified record becomes the basis for your coverage decision.
         </p>
       </div>
       <div class="analogy-card">
@@ -1180,8 +1187,8 @@
 
   <!-- CONTACT -->
   <div class="contact-strip">
-    <div class="contact-strip-title">Ready to eliminate cold chain disputes?</div>
-    <p class="contact-strip-sub">We are seeking pilot partners in pharmaceutical cargo insurance and distribution. 20 minutes is all it takes.</p>
+    <div class="contact-strip-title">Settle your next claim faster.</div>
+    <p class="contact-strip-sub">We're looking for pilot partners in food and seafood distribution, pharmaceuticals, cold storage and cargo insurance. 20 minutes is enough to see if it fits.</p>
     <a href="mailto:irina@aprilgatehq.com" class="contact-strip-btn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,12 2,6"/></svg>
       GET IN TOUCH
@@ -1194,8 +1201,8 @@
     <div class="container">
       <div class="footer-inner">
         <div style="display:flex;gap:1.5rem;align-items:center;">
-          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR PORTAL</a>
-          <a href="/how-it-works.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">LEGAL &amp; COMPLIANCE</a>
+          <a href="/operator/" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR SIGN-IN</a>
+          <a href="/how-it-works.html" class="footer-feature">For insurers &amp; legal teams →</a>
           <a href="/sources.html" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">SOURCES &amp; REFERENCES</a>
           <a href="mailto:irina@aprilgatehq.com" style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">CONTACT</a>
         </div>
