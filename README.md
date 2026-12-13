@@ -100,8 +100,8 @@ node scripts/migrate-orgs.mjs --demo org_… --arc org_… --spaceshack org_… 
 | `viewer` | read |
 | `operator` | viewer + create deployments, device setup |
 | `admin` | operator + alert contacts, invitations |
-| `staff` | read; device setup in pilot organizations; every page view and action audited |
-Nothing is ever written in the demo organization, whatever the role. All checks run on the server.
+| `staff` | read; device setup in pilot organizations; in April Gate Demo, create demo deployments and set up demo devices; every page view and action audited |
+In April Gate Demo only staff write; the shared demo login (and any other role there) is read-only. All checks run on the server.
 
 ### Tests
 `npm test` (unit) and `npm run test:auth-e2e` (the whole flow against a mock WorkOS and a throwaway local database; `E2E_SCREENSHOTS=<dir>` also saves the portal as each role sees it).

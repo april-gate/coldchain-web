@@ -51,8 +51,10 @@ export function rolesFrom(claims) {
  *   viewer   read
  *   operator viewer + create/edit deployments, device setup
  *   admin    operator + alert contacts, invitations
- *   staff    read; device setup only in pilot organizations; audited
- *   demo organization: nothing is ever written, whatever the role
+ *   staff    read; device setup in pilot organizations; audited
+ *   demo organization: only April Gate staff write (create demo deployments,
+ *     set up demo devices). Everyone else, including the shared demo login,
+ *     is read-only whatever the role. Decided 2026-12-13 (founder).
  */
 export function permissions(roles, orgStatus) {
   const has = (r) => roles.includes(r);
@@ -60,8 +62,8 @@ export function permissions(roles, orgStatus) {
   const member = has("admin") || has("operator") || has("viewer") || has("staff");
   return {
     read: member,
-    writeDeployments: !demo && (has("admin") || has("operator")),
-    deviceSetup: !demo && (has("admin") || has("operator") || (has("staff") && orgStatus === "pilot")),
+    writeDeployments: demo ? has("staff") : (has("admin") || has("operator")),
+    deviceSetup: demo ? has("staff") : (has("admin") || has("operator") || (has("staff") && orgStatus === "pilot")),
     admin: !demo && has("admin"),
   };
 }

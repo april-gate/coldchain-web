@@ -191,6 +191,11 @@ try {
     ok(want ? list.join() === want : list.length === 2, "  …and sees only that organization's data", list.join());
     await staff.req("/operator/");
   }
+  j = await staff.json("/api/me");
+  ok(j.body.demo && j.body.can.writeDeployments && j.body.can.deviceSetup, "staff in Demo can create demo deployments and set up demo devices", JSON.stringify(j.body.can));
+  ok((await staff.req("/operator/new-shipment")).status === 200, "staff opens the new-deployment page in Demo");
+  j = await staff.json(`/api/shipments/${PDA.legacy1}/events`, post({ event: "wifi_updated", device_id: "dev-1" }));
+  ok(j.status === 400 && /monitor/i.test(j.body.error), "staff's device-setup write in Demo passes the permission check (refused only because it's not a monitor)", JSON.stringify(j.body));
   await staff.json("/auth/switch", post({ organization_id: ORG.arc }));
   j = await staff.json("/api/me");
   ok(j.body.staff_view === true && j.body.can.deviceSetup === true && j.body.can.writeDeployments === false, "staff in a pilot: staff bar, device setup yes, create no", JSON.stringify(j.body.can));
