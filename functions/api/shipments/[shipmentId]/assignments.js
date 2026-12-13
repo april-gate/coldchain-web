@@ -27,6 +27,7 @@
  */
 
 import { PublicKey } from "@solana/web3.js";
+import { ownedShipment } from "../../../../server/org-data.js";
 
 const PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";
 const DEFAULT_RPC_URL = "https://api.devnet.solana.com";
@@ -55,9 +56,11 @@ function pk(b, o) {
   return new PublicKey(b.slice(o, o + 32)).toBase58();
 }
 
-export async function onRequestGet({ params, env }) {
+export async function onRequestGet({ params, env, data }) {
   const shipmentId = params && params.shipmentId;
   if (!shipmentId) return json({ error: "shipment id is required." }, 400);
+  // Only this organization's shipments (another organization's look missing).
+  if (!(await ownedShipment(env.WAITLIST_DB, data.auth, shipmentId))) return json({ error: "Deployment not found." }, 404);
 
   // Reject anything that is not a real address before spending an RPC call.
   try {

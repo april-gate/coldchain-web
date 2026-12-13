@@ -13,21 +13,16 @@ const JSON_HEADERS = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-export async function onRequestGet({ env }) {
+import { readingSummary } from "../../server/org-data.js";
+
+/** Reading counts for this organization's shipments only. */
+export async function onRequestGet({ env, data }) {
   if (!env.WAITLIST_DB) {
     console.error("WAITLIST_DB binding is not configured.");
     return json({ ok: false, error: "Storage not configured." }, 500);
   }
   try {
-    const { results } = await env.WAITLIST_DB.prepare(
-      `SELECT shipment_id,
-              COUNT(*)       AS reading_count,
-              MAX(received_at) AS last_seen
-         FROM readings
-        GROUP BY shipment_id
-        ORDER BY last_seen DESC
-        LIMIT 100`
-    ).all();
+    const results = await readingSummary(env.WAITLIST_DB, data.auth, 100);
     return json({ ok: true, count: results.length, shipments: results });
   } catch (err) {
     console.error("D1 select (shipments) failed:", err && err.message);
