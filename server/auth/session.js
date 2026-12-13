@@ -31,11 +31,17 @@ export async function readSession(env, request) {
   return v && typeof v.at === "string" && typeof v.rt === "string" ? v : null;
 }
 
-/** Role slugs from the access token claims (`role`, and `roles` when present). */
+/**
+ * Role slugs from the access token claims (`role`, and `roles` when present).
+ * WorkOS gives roles defined inside one organization an "org-" prefix
+ * (org-viewer); environment roles have none (viewer). Both mean the same here.
+ * Anything else (e.g. WorkOS's default `member`) grants nothing.
+ */
 export function rolesFrom(claims) {
   const set = new Set();
-  if (typeof claims.role === "string") set.add(claims.role);
-  if (Array.isArray(claims.roles)) for (const r of claims.roles) if (typeof r === "string") set.add(r);
+  const add = (r) => { if (typeof r === "string") set.add(r.startsWith("org-") ? r.slice(4) : r); };
+  add(claims.role);
+  if (Array.isArray(claims.roles)) claims.roles.forEach(add);
   return [...set].filter((r) => ROLES.includes(r));
 }
 

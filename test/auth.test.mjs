@@ -65,6 +65,9 @@ test("role rules: viewer reads; operator/admin write; staff only device setup in
   }
   assert.equal(P([], "pilot").read, false);
   assert.deepEqual(rolesFrom({ role: "admin", roles: ["admin", "bogus"] }), ["admin"]);
+  assert.deepEqual(rolesFrom({ role: "org-viewer" }), ["viewer"]);
+  assert.deepEqual(rolesFrom({ role: "member" }), []);
+  assert.deepEqual(rolesFrom({ role: "org-member" }), []);
 });
 
 test("return_to only accepts same-site paths", () => {
