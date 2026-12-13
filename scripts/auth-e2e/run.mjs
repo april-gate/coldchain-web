@@ -204,6 +204,13 @@ try {
   const staffAudit = sql(`SELECT action, COUNT(*) n FROM audit_log WHERE user_id = '${USERS.staff.id}' GROUP BY action`);
   const by = Object.fromEntries(staffAudit.map((x) => [x.action, x.n]));
   ok(by.switch_org >= 4 && by.view >= 3 && by.sign_in === 1, "staff switches and page views are in audit_log", JSON.stringify(by));
+  const viewsBefore = sql(`SELECT COUNT(*) n FROM audit_log WHERE user_id = '${USERS.staff.id}' AND action = 'view'`)[0].n;
+  const hops = [];
+  let hop = await staff.req("/operator/dashboard.html");
+  hops.push(hop.status + " " + (hop.headers.get("location") || ""));
+  while (hop.status >= 300 && hop.status < 400) { hop = await staff.req(hop.headers.get("location")); hops.push(hop.status + " " + (hop.headers.get("location") || "")); }
+  const added = sql(`SELECT COUNT(*) n FROM audit_log WHERE user_id = '${USERS.staff.id}' AND action = 'view'`)[0].n - viewsBefore;
+  ok(added === 1 && hops.length === 2, "one page shown → one audit entry (the .html redirect hop isn't logged)", `${added} | ${hops.join(" → ")}`);
   ok(sql(`SELECT COUNT(*) n FROM audit_log WHERE details LIKE '%rt_%' OR details LIKE '%eyJ%'`)[0].n === 0, "audit_log holds no tokens");
 
   section("Session lifecycle");

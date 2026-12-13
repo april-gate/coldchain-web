@@ -41,10 +41,10 @@ export async function onRequest(context) {
   for (const [re, perm, msg] of PAGE_NEEDS) {
     if (re.test(path) && !auth.can[perm]) return page("Not available", msg, 403, cookies);
   }
-  if (auth.roles.includes("staff") && isDocument(path)) await audit(context.env, auth, "view", path);
-
   context.data.auth = auth;
   const res = await context.next();
+  // Log pages actually shown (200), not the .html → clean-URL redirect hop.
+  if (auth.roles.includes("staff") && isDocument(path) && res.status === 200) await audit(context.env, auth, "view", path);
   const out = new Response(res.body, res);
   out.headers.set("Cache-Control", "no-store");
   for (const c of cookies) out.headers.append("Set-Cookie", c);
