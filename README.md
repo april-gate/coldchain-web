@@ -1,6 +1,6 @@
 # coldchain-web
 
-Public website and operator interfaces for [April Gate](https://aprilgatehq.com) — tamper-evident cold chain verification on Solana.
+Public website and operator interfaces for [April Gate](https://aprilgate.tech) — tamper-evident cold chain verification on Solana.
 
 This repository contains the user-facing surface: marketing site, operator dashboard, and shipment verification portal. The on-chain programs live in [coldchain-programs](https://github.com/april-gate/coldchain-programs); the ZK consensus engine lives in [coldchain-core](https://github.com/april-gate/coldchain-core).
 

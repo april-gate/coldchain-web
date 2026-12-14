@@ -20,7 +20,7 @@
 
 set -uo pipefail
 
-BASE="${1:-https://aprilgatehq.com}"
+BASE="${1:-https://aprilgate.tech}"
 FAILED=0
 
 pass() { printf '  \033[32m✓\033[0m %s\n' "$1"; }

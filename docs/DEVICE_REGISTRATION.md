@@ -23,6 +23,9 @@ POST https://aprilgatehq.com/api/devices/identity
 Content-Type: application/json
 ```
 
+The same endpoint also answers on `https://aprilgate.tech` (the primary domain since December 2026). `aprilgatehq.com/api/*` keeps working and is never redirected, because devices don't follow redirects on POST. New firmware can use either domain.
+
+
 ```json
 {
   "serial": "288485385fc8",

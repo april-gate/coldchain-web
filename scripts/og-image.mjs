@@ -47,7 +47,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8">
   <div class="thermo"><span class="bulb"></span><span class="line"></span></div>
   <div class="brand"><img src="${logo}" alt=""><span>April Gate</span></div>
   <h1>Settle cold chain disputes<em>with one click.</em></h1>
-  <div class="foot">Cold chain proof for food, seafood, pharma and cold storage · aprilgatehq.com</div>
+  <div class="foot">Cold chain proof for food, seafood, pharma and cold storage · aprilgate.tech</div>
 </body></html>`;
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });

@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>April Gate — Verify a shipment</title>
   <meta name="description" content="Check a cold chain shipment&#x27;s temperature proof yourself. No account and no technical knowledge needed." />
-  <link rel="canonical" href="https://aprilgatehq.com/verify" />
+  <link rel="canonical" href="https://aprilgate.tech/verify" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="April Gate" />
   <meta property="og:title" content="April Gate — Verify a shipment" />
   <meta property="og:description" content="Check a cold chain shipment&#x27;s temperature proof yourself. No account and no technical knowledge needed." />
-  <meta property="og:url" content="https://aprilgatehq.com/verify" />
-  <meta property="og:image" content="https://aprilgatehq.com/og-image.png" />
+  <meta property="og:url" content="https://aprilgate.tech/verify" />
+  <meta property="og:image" content="https://aprilgate.tech/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="April Gate — Verify a shipment" />
   <meta name="twitter:description" content="Check a cold chain shipment&#x27;s temperature proof yourself. No account and no technical knowledge needed." />
-  <meta name="twitter:image" content="https://aprilgatehq.com/og-image.png" />
+  <meta name="twitter:image" content="https://aprilgate.tech/og-image.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Share+Tech+Mono&family=Literata:wght@300;400;500&display=swap" rel="stylesheet" />
   <style>
@@ -1232,7 +1232,7 @@
     const EXPLORER = (addr) => `https://explorer.solana.com/address/${addr}?cluster=devnet`;
     const short = (h) => (h && h.length > 20 ? `${h.slice(0, 16)}…${h.slice(-4)}` : (h || '—'));
 
-    // Pre-fill from URL: aprilgatehq.com/verify?shipment=<PDA>  OR  /verify/<PDA>
+    // Pre-fill from URL: aprilgate.tech/verify?shipment=<PDA>  OR  /verify/<PDA>
     window.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
       let shipment = params.get('shipment') || params.get('tx');

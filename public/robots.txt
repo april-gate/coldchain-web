@@ -1,4 +1,4 @@
-# April Gate — https://aprilgatehq.com/robots.txt
+# April Gate — https://aprilgate.tech/robots.txt
 # Everyone may crawl the public site. The operator portal and the API are not
 # for indexing. AI assistants fetching a page for a user are explicitly welcome.
 
@@ -15,4 +15,4 @@ Allow: /
 Disallow: /operator/
 Disallow: /api/
 
-Sitemap: https://aprilgatehq.com/sitemap.xml
+Sitemap: https://aprilgate.tech/sitemap.xml
