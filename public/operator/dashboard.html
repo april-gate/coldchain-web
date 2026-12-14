@@ -163,7 +163,8 @@
  *   • current program (Option A): serial → registered identity key
  *     (/api/devices/identity) → the identity key stored on the shipment account;
  *   • legacy program: serial = the device's DeviceRegistry.device_id.
- * Readings that match no device are shown separately as unattributed.
+ * Only readings from the devices on the shipment are shown. Rows that match no
+ * device on it are left out (troubleshoot those in the database).
  */
 (function () {
   "use strict";
@@ -335,7 +336,8 @@
   var meta = null;        // D1 row from /api/shipments/get
   var chain = null;       // { shipment, devices[] } from devnet
   var chainError = null;
-  var readings = [];      // newest-first, this shipment only
+  var allRows = [];       // every telemetry row posted with this shipment ID, newest first
+  var readings = [];      // the subset from devices on the shipment; everything renders from this
   var maxReadingId = 0;
   var telemetryError = null;
   var verdict = null;     // from /assets/aprilgate.js verifyShipment: per-interval device verdicts
@@ -385,6 +387,7 @@
       chainError = "Could not reach devnet RPC: " + (e && e.message ? e.message : e);
     }
     chainLoaded = true;
+    keepShipmentDevices();
   }
   async function legacyDevices() {
     var accounts = await rpc("getProgramAccounts", [LEGACY_PROGRAM_ID, {
@@ -410,7 +413,7 @@
   async function resolveSerials() {
     if (!chain || chain.shipment.program !== "current") return;
     var serials = {};
-    readings.forEach(function (r) { var s = normSerial(r.device_serial); if (s) serials[s] = 1; });
+    allRows.forEach(function (r) { var s = normSerial(r.device_serial); if (s) serials[s] = 1; });
     await Promise.all(Object.keys(serials).filter(function (s) { return !(s in identityBySerial); }).map(async function (s) {
       try {
         var r = await fetch("/api/devices/identity?serial=" + encodeURIComponent(s), { cache: "no-store" });
@@ -423,6 +426,12 @@
     });
   }
 
+  /** Keep only rows whose hardware serial belongs to a device on this shipment. */
+  function keepShipmentDevices() {
+    var known = devices().map(function (d) { return d.serial; }).filter(Boolean);
+    readings = allRows.filter(function (r) { return known.indexOf(normSerial(r.device_serial)) !== -1; });
+  }
+
   async function loadReadings() {
     try {
       var first = !readingsLoaded;
@@ -433,10 +442,11 @@
       if (!j.ok) { telemetryError = j.error || "Telemetry unavailable."; }
       else {
         var rows = j.readings || [];
-        readings = first ? rows : rows.concat(readings);
+        allRows = first ? rows : rows.concat(allRows);
         rows.forEach(function (x) { if (x.id > maxReadingId) maxReadingId = x.id; });
         telemetryError = null;
         if (rows.length && chain) await resolveSerials();
+        keepShipmentDevices();
       }
     } catch (e) {
       telemetryError = "Telemetry endpoint unreachable.";
@@ -481,13 +491,6 @@
       d._rsLen = readings.length;
     }
     return d._rs;
-  }
-  function unattributed() {
-    var known = devices().map(function (d) { return d.serial; }).filter(Boolean);
-    return readings.filter(function (r) {
-      var s = normSerial(r.device_serial);
-      return !s || known.indexOf(s) === -1;
-    });
   }
   function proofs() {
     return verdict && verdict.proofs ? verdict.proofs.filter(function (p) { return p.time != null; }) : [];
@@ -640,13 +643,6 @@
           '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
         "</div>";
       }).join("") + "</div>";
-
-      var orphans = unattributed();
-      if (orphans.length) {
-        html += '<p class="muted" style="margin-top:1rem">' + orphans.length +
-          " reading(s) could not be tied to a device on this shipment (no <code>device_serial</code>, or one that " +
-          "doesn't match a device's identity). They are in the All tab below, not on the device charts.</p>";
-      }
     }
     el("deviceCard").innerHTML = '<h2>Devices ' + note + "</h2>" + html;
   }
@@ -750,11 +746,6 @@
         (outN ? ' · <span class="warn">' + outN + " out of range</span>" : "") + "</span></h3>" +
         miniChart(d, dom, rs) + "</div>";
     });
-    var orphans = unattributed().filter(function (r) { return degC(r) != null; });
-    if (orphans.length) {
-      charts.push('<div class="dev-chart"><h3><span><b>Unattributed</b> · not tied to a device on this shipment</span><span>' +
-        orphans.length + " readings</span></h3>" + miniChart({ n: 0 }, dom, orphans) + "</div>");
-    }
 
     var ps = proofs(), iv = intervalSec();
     var strip = ps.length
@@ -865,18 +856,16 @@
     if (telemetryError) body = '<p class="muted">' + esc(telemetryError) + "</p>";
     else if (!readingsLoaded) body = '<p class="muted">Loading telemetry…</p>';
     else if (!readings.length) {
-      body = '<p class="muted">No telemetry has been received for this shipment. Readings appear here as soon as ' +
-             "a device posts to <code>/api/ingest</code> with this shipment's ID.</p>";
+      body = '<p class="muted">No readings from this shipment\'s devices yet. They appear here as soon as ' +
+             "a device on the shipment posts to <code>/api/ingest</code>.</p>";
     } else {
       var ds = devices();
-      var opts = [{ id: "all", label: "All devices", rows: readings }].concat(ds.map(function (d) {
-        return { id: "d" + d.n, label: devName(d), rows: readingsFor(d) };
-      }));
-      var orph = unattributed();
-      if (orph.length && ds.length) opts.push({ id: "un", label: "Unattributed", rows: orph });
-      if (!opts.some(function (o) { return o.id === selectedTab; })) selectedTab = "all";
+      // One device: no tabs. Several: a combined view first, then one tab per device.
+      var opts = ds.map(function (d) { return { id: "d" + d.n, label: devName(d), rows: readingsFor(d) }; });
+      if (ds.length > 1) opts.unshift({ id: "all", label: "All " + ds.length + " devices", rows: readings });
+      if (!opts.some(function (o) { return o.id === selectedTab; })) selectedTab = opts[0].id;
       var cur = opts.filter(function (o) { return o.id === selectedTab; })[0];
-      tabs = '<div class="tabs" role="tablist">' + opts.map(function (o) {
+      tabs = opts.length < 2 ? "" : '<div class="tabs" role="tablist">' + opts.map(function (o) {
         return '<button type="button" role="tab" data-tab="' + o.id + '" aria-selected="' + (o.id === selectedTab) + '">' +
                esc(o.label) + " (" + o.rows.length + ")</button>";
       }).join("") + "</div>";
@@ -900,7 +889,7 @@
         }).join("") + "</tbody></table></div>" +
         (cur.rows.length > 300 ? '<p class="muted" style="margin-top:0.6rem">Newest 300 of ' + cur.rows.length + " shown.</p>" : "");
     }
-    el("tableCard").innerHTML = '<h2>Temperature records <span class="note">newest first · this shipment only</span></h2>' + tabs + body;
+    el("tableCard").innerHTML = '<h2>Temperature records</h2>' + tabs + body;
   }
 
   function renderLive() {
