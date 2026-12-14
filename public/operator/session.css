@@ -43,7 +43,6 @@ nav .ag-banners { position: absolute; left: 0; right: 0; top: 100%; display: fle
   font-size: 1.22rem; letter-spacing: 0.05em; text-align: center;
   padding: 0.45rem 1rem; border-bottom: 1px solid var(--border);
 }
-.ag-banner--demo  { background: var(--surface-2); color: var(--ink); }
 .ag-banner--staff { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
 .ag-banner--error { background: var(--danger-bg); color: var(--danger); }
 .ag-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

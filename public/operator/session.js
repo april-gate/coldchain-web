@@ -1,9 +1,8 @@
 /* April Gate — operator session bar (every /operator/ page).
  *
  * Fills #agSession in the nav from /api/me: organization (a switcher when the
- * user belongs to more than one), email, role and Sign out. Adds the demo
- * banner ("Demo account: read-only sample data.") and the staff bar ("Viewing
- * <Organization> as April Gate staff."). Elements marked
+ * user belongs to more than one), email, role and Sign out. Adds the staff
+ * bar ("Viewing <Organization> as April Gate staff."). Elements marked
  * data-requires="writeDeployments|deviceSetup|admin" are hidden when the role
  * can't do that; the server refuses those actions anyway.
  *
@@ -50,7 +49,6 @@
       if (!me || !me.ok) return;
       window.agSession = me;
       applyPermissions(me.can || {});
-      if (me.demo) banner('ag-banner--demo', 'Demo account: read-only sample data.');
       if (me.staff_view) banner('ag-banner--staff', 'Viewing ' + me.organization.name + ' as April Gate staff.');
       if (!slot) return;
 
