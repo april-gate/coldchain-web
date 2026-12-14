@@ -59,7 +59,7 @@
         var sel = el('select', 'ag-org-switch');
         sel.id = 'agOrgSwitch';
         me.organizations.forEach(function (o) {
-          var opt = el('option', null, o.name + (o.status === 'demo' ? ' (demo)' : ''));
+          var opt = el('option', null, o.name);
           opt.value = o.id;
           if (o.id === me.organization.id) opt.selected = true;
           sel.appendChild(opt);
