@@ -887,6 +887,7 @@
     .windows .win { font-family:var(--display); font-weight:700; font-size:1.27rem; color:var(--ink-max); }
     .windows .n { display:inline-block; min-width:1.6rem; }
     .windows .exc { font-family:var(--mono); font-size:1.2rem; color:var(--ink-max); background:var(--accent-dim); }
+    .cov-note { font-family:var(--mono); font-size:1rem; line-height:1.5; color:var(--ink-soft); margin:0.4rem 0 0; max-width:none; }
     .windows .empty { font-family:var(--mono); font-size:1.2rem; color:var(--ink-soft); }
 
     @media (max-width:640px) {
@@ -991,6 +992,7 @@
            records. -->
       <div class="coverage" id="coverage" style="display:none;">
         <h3>Windows of temperature compliance:</h3>
+        <p class="cov-note" id="covNote" hidden></p>
         <ol class="windows" id="covWindows"></ol>
       </div>
 
@@ -1500,6 +1502,14 @@
     async function renderCoverage(pda, verdict) {
       const box = document.getElementById('coverage');
       const list = document.getElementById('covWindows');
+      const note = document.getElementById('covNote');
+
+      // CURRENT program: every interval carries the devices' own verdict
+      // (devices reporting / in agreement), submitted to Solana by the devices.
+      const counted = verdict && verdict.proofs && verdict.proofs.length &&
+                      verdict.proofs.every(p => p.reporting != null && p.time != null);
+      if (counted) { renderVerdictCoverage(verdict, list, note); box.style.display = 'block'; return; }
+      note.hidden = true;
 
       let proofs = verdict && verdict.proofTimes && verdict.proofTimes.length
         ? verdict.proofTimes.slice().sort((a, b) => a - b) : [];
@@ -1518,6 +1528,13 @@
         }
         sigs.sort((a, b) => a - b);
         if (proofCount < sigs.length) proofs = sigs.slice(-proofCount);
+      }
+      // Counts unavailable (legacy program, or a current shipment whose events
+      // couldn't be read): legacy firmware anchored compliant readings only.
+      if (verdict && verdict.program === 'current' && proofs.length) {
+        note.textContent = 'The devices\' verdicts could not be read from the transaction history, ' +
+          'so these windows show when proofs were submitted, not whether each one was compliant.';
+        note.hidden = false;
       }
 
       // Proofs every REPORTING_INTERVAL_S make one continuous window; a longer
@@ -1544,6 +1561,67 @@
         : '<li class="empty">No compliant readings have been anchored for this shipment yet.</li>';
       box.style.display = 'block';
     }
+
+    /**
+     * One proof per recording interval, the verdict decided by the devices and
+     * read here straight from Solana. Compliant ONLY when every device on the
+     * shipment reported and all of them agreed (N/N):
+     *   N reporting, fewer agreeing  → excursion
+     *   fewer than N reporting       → device missing
+     *   no proof for a while         → nothing was submitted (all devices silent)
+     * Consecutive intervals of the same kind are shown as one window.
+     */
+    function renderVerdictCoverage(verdict, list, note) {
+      const N = verdict.expectedDevices || 0;
+      const ps = verdict.proofs.slice().sort((a, b) => a.time - b.time);
+      const gaps = [];
+      for (let i = 1; i < ps.length; i++) if (ps[i].time > ps[i - 1].time) gaps.push(ps[i].time - ps[i - 1].time);
+      gaps.sort((a, b) => a - b);
+      const interval = gaps.length ? gaps[Math.floor(gaps.length / 2)] : REPORTING_INTERVAL_S;
+      const brk = Math.max(4 * interval, 60);
+
+      const segs = [];
+      for (const p of ps) {
+        const s = segs[segs.length - 1];
+        if (s && s.kind === p.verdict && p.time - s.to <= brk) {
+          s.to = p.time; s.n++;
+          s.minRep = Math.min(s.minRep, p.reporting); s.minAgree = Math.min(s.minAgree, p.agreeing);
+        } else {
+          if (s && p.time - s.to > brk) segs.push({ kind: 'silent', from: s.to, to: p.time });
+          segs.push({ kind: p.verdict, from: p.time, to: p.time, n: 1, minRep: p.reporting, minAgree: p.agreeing });
+        }
+      }
+
+      const every = fmtEvery(interval);
+      const span = (s) => 'From: ' + fmtMin(s.from) + ' To: ' + fmtMin(s.to) + ', ' +
+                          s.n + ' interval' + (s.n === 1 ? '' : 's');
+      let k = 0;
+      list.innerHTML = segs.length ? segs.map((s) => {
+        if (s.kind === 'compliant')
+          return '<li><span class="win"><span class="n">' + (++k) + '.</span>' + span(s) +
+                 (N === 1 ? '' : ', ' + N + ' of ' + N + ' devices in agreement') + '</span></li>';
+        if (s.kind === 'excursion')
+          return '<li class="exc">Excursion. ' + span(s) + '. ' + (N === 1
+                 ? 'The device reported a temperature outside the agreed range.'
+                 : 'All ' + N + ' devices reported; ' +
+                   (s.minAgree === 0 ? 'none' : 'as few as ' + s.minAgree + ' of ' + N) + ' in agreement.') + '</li>';
+        if (s.kind === 'device_missing')
+          return '<li class="exc">Device not reporting. ' + span(s) + '. As few as ' + s.minRep +
+                 ' of ' + N + ' devices reported.</li>';
+        return '<li class="exc">No proof submitted from ' + fmtMin(s.from) + ' To: ' + fmtMin(s.to) +
+               ' for ' + fmtHM(s.to - s.from, s.from) + '.</li>';
+      }).join('') : '<li class="empty">No proofs have been anchored for this shipment yet.</li>';
+
+      const ok = ps.filter(p => p.verdict === 'compliant').length;
+      note.textContent = ok + ' of ' + ps.length + ' intervals compliant. One proof ' + every +
+        ', submitted to Solana by the devices themselves. ' + (N === 1
+          ? 'An interval counts as compliant only when the device reported a temperature within range.'
+          : 'An interval counts as compliant only when all ' + N + ' devices on this shipment reported and agreed.');
+      note.hidden = false;
+    }
+    const fmtEvery = (sec) => sec % 60 === 0 || sec >= 120
+      ? 'every ' + (Math.round(sec / 60) === 1 ? 'minute' : Math.round(sec / 60) + ' minutes')
+      : 'every ' + sec + ' seconds';
 
     /**
      * Device monitoring window from April Gate telemetry (D1, off-chain) —

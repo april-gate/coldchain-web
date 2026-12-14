@@ -43,6 +43,12 @@ export interface ProofAccount {
   commitment: number[]; // [u8; 32]
   sequence: bigint; // u64
   blockTime: number | null; // unix seconds of the submit_proof tx, if the RPC has it
+  // CURRENT program (Option A) only — the devices' own consensus verdict,
+  // exactly as the submitting device sent it to Solana. Absent on legacy proofs.
+  deviceKey?: PublicKey; // the device that submitted this proof
+  timestamp?: bigint; // device reading time (unix seconds) from the ProofEntry
+  devicesReporting?: number;
+  devicesInAgreement?: number;
 }
 
 export function makeReadOnlyProgram(rpcUrl: string, programId: string = LEGACY_PROGRAM_ID): Program {
@@ -176,11 +182,24 @@ export function decodeProofs(
         continue;
       }
       if (!ev || String(ev.name).toLowerCase() !== "proofsubmitted") continue;
+      const d = ev.data;
+      // Anchor versions differ on snake_case vs camelCase event field names.
+      const pick = (snake: string, camel: string) => (d[snake] !== undefined ? d[snake] : d[camel]);
+      const deviceKey = pick("device_key", "deviceKey");
+      const timestamp = pick("timestamp", "timestamp");
+      const reporting = pick("devices_reporting", "devicesReporting");
+      const agreeing = pick("devices_in_agreement", "devicesInAgreement");
       proofs.push({
         shipment,
-        commitment: Array.from(ev.data.commitment as ArrayLike<number>),
-        sequence: BigInt(ev.data.sequence.toString()),
+        commitment: Array.from(d.commitment as ArrayLike<number>),
+        sequence: BigInt(d.sequence.toString()),
         blockTime: tx.blockTime,
+        ...(deviceKey != null && {
+          deviceKey: new PublicKey(deviceKey.toString()),
+          timestamp: BigInt(timestamp.toString()),
+          devicesReporting: Number(reporting),
+          devicesInAgreement: Number(agreeing),
+        }),
       });
     }
   }

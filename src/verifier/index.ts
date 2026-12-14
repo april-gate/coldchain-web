@@ -3,7 +3,7 @@ import { Connection } from "@solana/web3.js";
 import {
   makeReadOnlyProgram, fetchShipment, fetchHistory, decodeProofs, owningProgram, CURRENT_PROGRAM_ID,
 } from "./solana";
-import { recomputeChain, bytesEqual, toHex } from "./chainHash";
+import { recomputeChain, recomputeChainOptionA, bytesEqual, toHex } from "./chainHash";
 import { shipmentPda } from "./pdas";
 
 /**
@@ -14,6 +14,36 @@ import { shipmentPda } from "./pdas";
  */
 
 export type VerdictStatus = "VALID" | "TAMPERED" | "NOT_FOUND" | "ERROR";
+
+/**
+ * One interval's verdict, as the DEVICES decided it. The devices reach
+ * consensus and submit the proof to Solana themselves; nothing here (or on
+ * April Gate's backend) makes or changes a verdict — we only read it.
+ *
+ *   compliant       every device on the shipment reported, and all agreed (5/5)
+ *   excursion       every device reported, fewer agreed     (5 reporting, 4 agreeing)
+ *   device_missing  fewer devices reported than are on the shipment (4 of 5)
+ *   anchored        legacy program: no counts on-chain. That firmware anchored
+ *                   compliant readings only, so these stand as compliant.
+ */
+export type ProofVerdict = "compliant" | "excursion" | "device_missing" | "anchored";
+
+export interface ProofRecord {
+  sequence: number;
+  time: number | null; // device reading time (Option A) or block time (legacy), unix seconds
+  blockTime: number | null;
+  device?: string; // base58 key of the submitting device (Option A)
+  reporting?: number;
+  agreeing?: number;
+  verdict: ProofVerdict;
+}
+
+/** The rule: compliant only when reporting = agreeing = devices on the shipment. */
+export function classifyProof(reporting: number | undefined, agreeing: number | undefined, expected: number | undefined): ProofVerdict {
+  if (reporting == null || agreeing == null || !expected) return "anchored";
+  if (reporting < expected) return "device_missing";
+  return agreeing >= expected ? "compliant" : "excursion";
+}
 
 export interface Verdict {
   status: VerdictStatus;
@@ -27,6 +57,12 @@ export interface Verdict {
   // Unix seconds of every successful tx on the shipment (create, assign, proofs),
   // ascending — lets the page draw coverage without re-reading the chain.
   activityTimes?: number[];
+  // Every decoded proof with its device verdict, ascending by sequence.
+  proofs?: ProofRecord[];
+  // Option A: devices on the shipment per the Shipment account (N in "N/N").
+  expectedDevices?: number;
+  devices?: string[];
+  program?: "legacy" | "current";
   historySource?: "proxy" | "rpc";
   detail: string; // human-readable, safe to show insurers/lawyers
 }
@@ -97,6 +133,14 @@ export async function verifyShipment(
 
     // Anchor decodes i64/u32 as BN; coerce to bigint for the hash math.
     const createdAt = BigInt(shipment.createdAt.toString());
+    const acct: any = shipment;
+    const expectedDevices: number | undefined = isOptionA
+      ? Number(acct.expectedDeviceCount ?? acct.expected_device_count)
+      : undefined;
+    const devices: string[] | undefined = isOptionA
+      ? ((acct.devices ?? []) as any[]).map((d) => new PublicKey((d.deviceKey ?? d.device_key).toString()).toBase58())
+      : undefined;
+    const shape = { expectedDevices, devices, program: (isOptionA ? "current" : "legacy") as "current" | "legacy" };
 
     // Best-effort integrity replay: reconstruct the chain from decoded events.
     // May be unavailable if the (public) RPC pruned tx history or events don't
@@ -111,23 +155,35 @@ export async function verifyShipment(
         .map((t) => t.blockTime)
         .filter((t): t is number => t != null)
         .sort((a, b) => a - b);
-      // Option A folds the device key and proof timestamp into the chain and
-      // batches proofs; its replay isn't implemented yet, so it never feeds
-      // the legacy fold (which would wrongly report TAMPERED).
-      proofs = isOptionA ? [] : decodeProofs(program, pda, history.txs);
+      proofs = decodeProofs(program, pda, history.txs);
     } catch {
       proofs = [];
     }
 
+    // Option A folds the submitting device and its timestamp into the chain;
+    // an event missing them can't be replayed with that fold.
+    if (isOptionA && proofs.some((p) => !p.deviceKey)) proofs = [];
+
     if (proofs.length > 0) {
-      const recomputed = recomputeChain(
-        pda.toBytes(),
-        createdAt,
-        proofs.map((p) => ({
-          commitment: Uint8Array.from(p.commitment),
-          sequence: p.sequence,
-        }))
-      );
+      const recomputed = isOptionA
+        ? recomputeChainOptionA(
+            pda.toBytes(),
+            createdAt,
+            proofs.map((p) => ({
+              commitment: Uint8Array.from(p.commitment),
+              sequence: p.sequence,
+              deviceKey: p.deviceKey!.toBytes(),
+              timestamp: p.timestamp!,
+            }))
+          )
+        : recomputeChain(
+            pda.toBytes(),
+            createdAt,
+            proofs.map((p) => ({
+              commitment: Uint8Array.from(p.commitment),
+              sequence: p.sequence,
+            }))
+          );
       const ok = bytesEqual(recomputed, onChain);
       return {
         status: ok ? "VALID" : "TAMPERED",
@@ -139,6 +195,16 @@ export async function verifyShipment(
           .map((p) => p.blockTime)
           .filter((t): t is number => t != null)
           .sort((a, b) => a - b),
+        proofs: proofs.map((p) => ({
+          sequence: Number(p.sequence),
+          time: p.timestamp != null ? Number(p.timestamp) : p.blockTime,
+          blockTime: p.blockTime,
+          device: p.deviceKey?.toBase58(),
+          reporting: p.devicesReporting,
+          agreeing: p.devicesInAgreement,
+          verdict: classifyProof(p.devicesReporting, p.devicesInAgreement, expectedDevices),
+        })),
+        ...shape,
         activityTimes,
         historySource,
         detail: ok
@@ -155,12 +221,13 @@ export async function verifyShipment(
         shipment: pda.toBase58(),
         proofCount: onChainCount,
         onChainChainHash: toHex(onChain),
+        ...shape,
         activityTimes,
         historySource,
         detail: isOptionA
           ? `${onChainCount} proof(s) recorded on-chain — count verified from the ` +
-            `program-owned shipment account. Hash-chain replay for this program ` +
-            `version isn't available in the verifier yet.`
+            `program-owned shipment account. The proof events could not be read ` +
+            `from transaction history, so the chain could not be replayed.`
           : `${onChainCount} proof(s) recorded on-chain — count verified from the ` +
             `program-owned shipment account. Full integrity replay was unavailable ` +
             `(the proof events could not be read from transaction history; an ` +
@@ -174,6 +241,7 @@ export async function verifyShipment(
       shipment: pda.toBase58(),
       proofCount: 0,
       onChainChainHash: toHex(onChain),
+      ...shape,
       activityTimes,
       historySource,
       detail: "Shipment found on-chain. No proofs have been anchored to it yet.",
