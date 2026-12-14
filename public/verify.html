@@ -752,7 +752,8 @@
     /* The nav CTA is a filled block here, so it needs the inverse ink. */
     /* Header shares the paper tone; a whiter strip reads as a different, cooler
        material against the warm off-white body. */
-    [data-page="verify"] header { background:var(--paper); border-bottom:2px solid var(--rule); }
+    /* No rule under the header: the thermometer is the divider. */
+    [data-page="verify"] header { background:var(--paper); border-bottom:none; }
     [data-page="verify"] .nav-cta { background:var(--ink-max); color:var(--paper); border-color:var(--ink-max); }
     [data-page="verify"] .nav-link.active { border-bottom:2px solid var(--ink-max); }
     /* The result grid painted its 1px gaps by showing the container background
