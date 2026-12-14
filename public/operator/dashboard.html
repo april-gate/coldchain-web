@@ -79,6 +79,35 @@
     td.t.warn { color:var(--warn); }
     .tablewrap { max-height:340px; overflow:auto; }
 
+    /* Per-device small multiples share one time axis and one °C scale. */
+    .dev-charts { display:grid; gap:1.1rem; }
+    .dev-chart h3 { font-family:var(--mono); font-size:1.02rem; letter-spacing:0.08em; color:var(--label); font-weight:400; margin-bottom:0.25rem; display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    .dev-chart h3 b { color:var(--text-bright); font-weight:400; }
+    .dev-chart h3 .warn { color:var(--warn); }
+    .mini-wrap { position:relative; }
+    .mini-wrap .yl { position:absolute; left:0; transform:translateY(-50%); font-family:var(--mono); font-size:0.85rem; color:var(--text-dim); line-height:1; }
+    svg.mini { width:100%; height:140px; display:block; overflow:visible; }
+    @media (max-width:640px){ .card h2 { flex-wrap:wrap; } .card h2 .note { flex-basis:100%; } }
+    svg.strip { width:100%; height:44px; display:block; overflow:visible; }
+    .axis-row { display:flex; justify-content:space-between; font-family:var(--mono); font-size:0.9rem; color:var(--text-dim); margin:0.2rem 0 0 4.4%; }
+    .strip-head { font-family:var(--mono); font-size:1.02rem; letter-spacing:0.08em; color:var(--label); margin:1.2rem 0 0.3rem; }
+    .vkey { display:flex; gap:0.5rem 1.1rem; flex-wrap:wrap; margin-top:0.6rem; font-family:var(--mono); font-size:0.95rem; color:var(--text); }
+    .vkey i { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:0.35rem; vertical-align:-1px; background:var(--vc); }
+    .v-ok { --vc:#0ca30c; } .v-exc { --vc:#d03b3b; } .v-miss { --vc:#fab219; } .v-anch { --vc:var(--accent); }
+    .hover-tip { position:fixed; pointer-events:none; z-index:200; background:var(--surface); border:1px solid var(--border); box-shadow:0 6px 18px rgba(0,0,0,0.18); padding:0.5rem 0.7rem; font-family:var(--mono); font-size:0.95rem; color:var(--text-bright); line-height:1.45; max-width:340px; display:none; }
+    .hover-tip .k { color:var(--label); }
+    .intervals { list-style:none; margin:0; padding:0; max-height:380px; overflow:auto; }
+    .intervals li { display:grid; grid-template-columns:auto 1fr; gap:0.25rem 0.9rem; padding:0.65rem 0; border-bottom:1px solid var(--border); font-family:var(--mono); font-size:1.02rem; }
+    .intervals li:last-child { border-bottom:none; }
+    .intervals .badge { font-size:0.9rem; letter-spacing:0.08em; text-transform:uppercase; padding:0.1rem 0.5rem; border:1px solid var(--vc); color:var(--text-bright); border-radius:2px; align-self:start; white-space:nowrap; }
+    .intervals .badge::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--vc); margin-right:0.4rem; }
+    .intervals .when { color:var(--text-bright); }
+    .intervals .why { grid-column:2; color:var(--text); }
+    .intervals .src { grid-column:2; color:var(--text-dim); font-size:0.9rem; }
+    @media (max-width:640px){ .intervals li { grid-template-columns:1fr; } .intervals .why, .intervals .src { grid-column:1; } }
+    .tabs { display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.8rem; }
+    .tabs button { font-family:var(--mono); font-size:1rem; letter-spacing:0.06em; background:transparent; color:var(--text); border:1px solid var(--border); padding:0.35rem 0.75rem; border-radius:2px; cursor:pointer; }
+    .tabs button[aria-selected="true"] { color:var(--accent); border-color:var(--accent); }
     .actions { display:flex; gap:1rem; flex-wrap:wrap; }
     .btn-primary { display:inline-flex; align-items:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:1.17rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
     .btn-secondary { display:inline-flex; align-items:center; gap:0.5rem; background:transparent; color:var(--text); font-family:var(--mono); font-size:1.17rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; border:1px solid var(--border); }
@@ -117,31 +146,45 @@
  * April Gate — per-shipment operator dashboard.
  *
  * Every number on this page comes from one of exactly two real sources:
- *   • Solana devnet, read straight from the browser (the shipment account, its
- *     DeviceAssignment accounts, and each assigned device's DeviceRegistry).
- *   • D1 telemetry via /api/readings, scoped to this shipment PDA only.
+ *   • Solana devnet, read straight from the browser: the shipment account, its
+ *     devices, and every proof the DEVICES submitted. The devices reach
+ *     consensus and send each interval's proof to Solana themselves, with
+ *     their verdict (devices reporting / devices in agreement). This page only
+ *     reads that verdict; nothing here or on the backend makes or changes it.
+ *   • D1 telemetry via /api/readings, scoped to this shipment only. It never
+ *     decides compliance; it explains a failed interval (which device went
+ *     quiet, which one read out of range).
  *
  * There is deliberately NO sample data and NO fallback path. If a source is
  * unreachable the page says so; it never substitutes invented values.
  *
- * Device identity is hardware-rooted: a telemetry row is attributed to an
- * on-chain device only when its `device_serial` matches that device's
- * DeviceRegistry.device_id. Readings that carry no serial are shown separately
- * as unattributed — they are NOT folded into a device card.
+ * Device identity is hardware-rooted. A telemetry row belongs to a device only
+ * when its `device_serial` resolves to that device:
+ *   • current program (Option A): serial → registered identity key
+ *     (/api/devices/identity) → the identity key stored on the shipment account;
+ *   • legacy program: serial = the device's DeviceRegistry.device_id.
+ * Readings that match no device are shown separately as unattributed.
  */
 (function () {
   "use strict";
 
   var RPC = "https://api.devnet.solana.com";
-  var PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";
+  var LEGACY_PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";
+  var CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP";
   var DISC = {
-    shipment:   [3, 65, 195, 72, 154, 63, 211, 213],
     registry:   [103, 245, 70, 187, 154, 60, 208, 216],
     assignment: [15, 80, 106, 22, 229, 11, 63, 194]
   };
   var POLL_TELEMETRY_MS = 7000;
   var POLL_CHAIN_MS = 30000;
-  var STALE_MS = 120000; // no reading in 2 min → device considered not reporting
+  var POLL_PROOFS_MS = 60000;   // full proof history (Helius proxy); heavier, so slower
+  var STALE_MS = 120000;        // floor; widened to 3 intervals once the interval is known
+  var VERDICT = {
+    compliant:      { cls: "v-ok",   icon: "✓", label: "Compliant" },
+    excursion:      { cls: "v-exc",  icon: "✕", label: "Excursion" },
+    device_missing: { cls: "v-miss", icon: "!", label: "Device not reporting" },
+    anchored:       { cls: "v-anch", icon: "✓", label: "Anchored" }
+  };
 
   // ── base58 ──────────────────────────────────────────────────────────────
   var ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -170,11 +213,13 @@
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
+  function b64urlToBytes(s) { return b64ToBytes(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)); }
   function hex(bytes) {
     return Array.prototype.map.call(bytes, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
   /** Strip the zero padding the program leaves after a short hardware serial. */
   function trimSerial(h) { return h.replace(/(00)+$/, ""); }
+  function normSerial(s) { return s ? trimSerial(String(s).toLowerCase()) : null; }
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
   function i64(b, o) {
     var v = 0n;
@@ -184,19 +229,30 @@
   }
   function shortHex(h) { return h ? h.slice(0, 12) + "…" + h.slice(-6) : "—"; }
   function shortId(s) { return s ? s.slice(0, 8) + "…" + s.slice(-6) : "—"; }
+  function fmtClock(ms) {
+    var d = new Date(ms);
+    return isNaN(d) ? "—" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
   function fmtTime(s) {
     if (!s) return "—";
     var d = new Date(/\d{4}-\d{2}-\d{2} /.test(s) ? s.replace(" ", "T") + "Z" : s);
-    return isNaN(d) ? String(s) : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    return isNaN(d) ? String(s) : fmtClock(d.getTime());
   }
   function fmtDateTime(ms) {
     if (!ms) return "—";
     var d = new Date(ms);
-    return isNaN(d) ? "—" : d.toLocaleString();
+    return isNaN(d) ? "—" : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+  function fmtDur(sec) {
+    var m = Math.round(sec / 60);
+    if (m < 1) return Math.round(sec) + " s";
+    if (m < 60) return m + " min";
+    return Math.floor(m / 60) + " h " + (m % 60) + " min";
   }
   function msOf(r) {
+    if (r._ms != null) return r._ms;
     var d = new Date(r.timestamp || (r.received_at ? r.received_at.replace(" ", "T") + "Z" : null));
-    return isNaN(d) ? 0 : d.getTime();
+    return (r._ms = isNaN(d) ? 0 : d.getTime());
   }
 
   /**
@@ -224,9 +280,11 @@
     return j.result;
   }
 
-  // ── account decoders (fixed offsets; layouts in src/idl/device_registry.json) ──
-  function decodeShipment(b) {
-    return {
+  // ── account decoders (fixed offsets; layouts in src/idl/*.json) ─────────
+  // Both programs share the Shipment prefix up to `closed` (byte 180).
+  function decodeShipment(b, owner) {
+    var s = {
+      program: owner === CURRENT_PROGRAM_ID ? "current" : "legacy",
       authority: b58encode(b.slice(8, 40)),
       manifestCommitment: hex(b.slice(72, 104)),
       proofCount: u32(b, 104),
@@ -234,11 +292,28 @@
       chainHash: hex(b.slice(148, 180)),
       closed: b[180] === 1
     };
+    if (s.program === "current") {
+      // bump 181 · expected_device_count 182 · sealed 183 · last_proof_timestamp 184..191
+      // devices: Vec<DeviceEntry> at 192 — u32 len, then 69-byte entries
+      // (device_key 32 ‖ identity_pubkey 33 ‖ proof_count u32).
+      s.expectedDevices = b[182];
+      s.sealed = b[183] === 1;
+      s.lastProofAt = i64(b, 184) * 1000;
+      var n = u32(b, 192), o = 196;
+      s.devices = [];
+      for (var i = 0; i < n && o + 69 <= b.length; i++, o += 69) {
+        s.devices.push({
+          key: b58encode(b.slice(o, o + 32)),
+          identity: hex(b.slice(o + 32, o + 65)),
+          proofCount: u32(b, o + 65)
+        });
+      }
+    }
+    return s;
   }
   function decodeAssignment(b) {
     return {
       device: b58encode(b.slice(8, 40)),
-      shipment: b58encode(b.slice(40, 72)),
       sequence: u32(b, 72),
       assignedAt: i64(b, 108) * 1000,
       endedAt: i64(b, 116) * 1000,
@@ -246,11 +321,13 @@
     };
   }
   function decodeRegistry(b) {
-    return {
-      authority: b58encode(b.slice(8, 40)),
-      deviceIdHex: trimSerial(hex(b.slice(40, 72))),
-      assignmentCount: u32(b, 105)
-    };
+    return { deviceIdHex: trimSerial(hex(b.slice(40, 72))) };
+  }
+  /** 65-byte uncompressed P-256 point (b64url) → 33-byte compressed, hex. */
+  function compressIdentity(b64url) {
+    var p = b64urlToBytes(b64url);
+    if (p.length !== 65 || p[0] !== 4) return null;
+    return ((p[64] & 1) ? "03" : "02") + hex(p.slice(1, 33));
   }
 
   // ── state ───────────────────────────────────────────────────────────────
@@ -259,12 +336,13 @@
   var chain = null;       // { shipment, devices[] } from devnet
   var chainError = null;
   var readings = [];      // newest-first, this shipment only
+  var maxReadingId = 0;
   var telemetryError = null;
-  // Each source paints as soon as IT resolves — devnet's getProgramAccounts can
-  // take seconds, and blocking the first paint on it leaves the page looking
-  // empty until something forces a re-render.
-  var chainLoaded = false;
-  var readingsLoaded = false;
+  var verdict = null;     // from /assets/aprilgate.js verifyShipment: per-interval device verdicts
+  var proofsError = null;
+  var identityBySerial = {};  // serial → compressed identity hex (or "" when unknown)
+  var chainLoaded = false, readingsLoaded = false, proofsLoaded = false;
+  var selectedTab = "all";
 
   // ── loaders ─────────────────────────────────────────────────────────────
   async function loadMeta() {
@@ -276,10 +354,10 @@
   }
 
   /**
-   * The device roster, straight off the chain. `assign_device` writes a
-   * DeviceAssignment PDA whose `shipment` field sits at byte 40, so a single
-   * getProgramAccounts with a memcmp on that offset returns exactly the devices
-   * bound to this shipment — nothing app-side is trusted.
+   * The device roster, straight off the chain.
+   *   current: the devices vector inside the Shipment account (add_devices).
+   *   legacy:  DeviceAssignment PDAs whose `shipment` field (byte 40) is this
+   *            shipment, each resolved to its DeviceRegistry hardware serial.
    */
   async function loadChain() {
     try {
@@ -287,140 +365,240 @@
       if (!info || !info.value) {
         chain = null;
         chainError = "No shipment account exists at this address on devnet.";
+        chainLoaded = true;
         return;
       }
-      var ship = decodeShipment(b64ToBytes(info.value.data[0]));
-
-      var accounts = await rpc("getProgramAccounts", [PROGRAM_ID, {
-        encoding: "base64",
-        filters: [
-          { memcmp: { offset: 0, bytes: b58encode(DISC.assignment) } },
-          { memcmp: { offset: 40, bytes: shipmentId } }
-        ]
-      }]);
-      var assignments = (accounts || []).map(function (a) {
-        var d = decodeAssignment(b64ToBytes(a.account.data[0]));
-        d.assignmentPda = a.pubkey;
-        return d;
-      });
-
-      // Resolve each assigned device to its hardware serial.
-      var devices = [];
-      if (assignments.length) {
-        var infos = await rpc("getMultipleAccounts", [
-          assignments.map(function (a) { return a.device; }),
-          { encoding: "base64" }
-        ]);
-        devices = assignments.map(function (a, i) {
-          var v = infos && infos.value && infos.value[i];
-          var reg = v ? decodeRegistry(b64ToBytes(v.data[0])) : null;
-          return {
-            devicePda: a.device,
-            assignmentPda: a.assignmentPda,
-            serial: reg ? reg.deviceIdHex : null,
-            sequence: a.sequence,
-            assignedAt: a.assignedAt,
-            endedAt: a.endedAt,
-            proofCount: a.proofCount
-          };
+      var ship = decodeShipment(b64ToBytes(info.value.data[0]), info.value.owner);
+      var devices;
+      if (ship.program === "current") {
+        devices = ship.devices.map(function (d, i) {
+          return { n: i + 1, key: d.key, identity: d.identity, proofCount: d.proofCount, serial: null };
         });
-        devices.sort(function (x, y) { return x.assignedAt - y.assignedAt; });
+      } else {
+        devices = await legacyDevices();
       }
-
       chain = { shipment: ship, devices: devices };
       chainError = null;
+      await resolveSerials();
     } catch (e) {
       chain = null;
       chainError = "Could not reach devnet RPC: " + (e && e.message ? e.message : e);
     }
     chainLoaded = true;
   }
+  async function legacyDevices() {
+    var accounts = await rpc("getProgramAccounts", [LEGACY_PROGRAM_ID, {
+      encoding: "base64",
+      filters: [
+        { memcmp: { offset: 0, bytes: b58encode(DISC.assignment) } },
+        { memcmp: { offset: 40, bytes: shipmentId } }
+      ]
+    }]);
+    var assignments = (accounts || []).map(function (a) { return decodeAssignment(b64ToBytes(a.account.data[0])); });
+    if (!assignments.length) return [];
+    assignments.sort(function (x, y) { return x.assignedAt - y.assignedAt; });
+    var infos = await rpc("getMultipleAccounts", [assignments.map(function (a) { return a.device; }), { encoding: "base64" }]);
+    return assignments.map(function (a, i) {
+      var v = infos && infos.value && infos.value[i];
+      var reg = v ? decodeRegistry(b64ToBytes(v.data[0])) : null;
+      return { n: i + 1, key: a.device, serial: reg ? reg.deviceIdHex : null, proofCount: a.proofCount,
+               assignedAt: a.assignedAt, endedAt: a.endedAt };
+    });
+  }
+
+  /** current program: tie each telemetry serial to an on-chain device by identity key. */
+  async function resolveSerials() {
+    if (!chain || chain.shipment.program !== "current") return;
+    var serials = {};
+    readings.forEach(function (r) { var s = normSerial(r.device_serial); if (s) serials[s] = 1; });
+    await Promise.all(Object.keys(serials).filter(function (s) { return !(s in identityBySerial); }).map(async function (s) {
+      try {
+        var r = await fetch("/api/devices/identity?serial=" + encodeURIComponent(s), { cache: "no-store" });
+        var j = r.ok ? await r.json() : null;
+        identityBySerial[s] = j && j.identity_pub ? (compressIdentity(j.identity_pub) || "") : "";
+      } catch (e) { /* retried on the next chain poll */ }
+    }));
+    chain.devices.forEach(function (d) {
+      for (var s in identityBySerial) if (identityBySerial[s] && identityBySerial[s] === d.identity) d.serial = s;
+    });
+  }
 
   async function loadReadings() {
     try {
-      var r = await fetch("/api/readings?shipment_id=" + encodeURIComponent(shipmentId) + "&limit=2000", { cache: "no-store" });
+      var first = !readingsLoaded;
+      var url = "/api/readings?shipment_id=" + encodeURIComponent(shipmentId) +
+                (first ? "&limit=10000" : "&limit=2000&after_id=" + maxReadingId);
+      var r = await fetch(url, { cache: "no-store" });
       var j = await r.json();
       if (!j.ok) { telemetryError = j.error || "Telemetry unavailable."; }
-      else { readings = j.readings || []; telemetryError = null; }
+      else {
+        var rows = j.readings || [];
+        readings = first ? rows : rows.concat(readings);
+        rows.forEach(function (x) { if (x.id > maxReadingId) maxReadingId = x.id; });
+        telemetryError = null;
+        if (rows.length && chain) await resolveSerials();
+      }
     } catch (e) {
       telemetryError = "Telemetry endpoint unreachable.";
     }
     readingsLoaded = true;
   }
 
+  /** Every proof with the devices' verdict, decoded and chain-replayed by the shared verifier. */
+  async function loadProofs() {
+    try {
+      var mod = await import("/assets/aprilgate.js");
+      var v = await mod.verifyShipment(shipmentId, { historyUrl: "/api/chain/history" });
+      if (v.status === "ERROR") throw new Error(v.detail);
+      verdict = v;
+      proofsError = null;
+    } catch (e) {
+      proofsError = "Could not read the proof history: " + (e && e.message ? e.message : e);
+    }
+    proofsLoaded = true;
+  }
+
   // ── derived ─────────────────────────────────────────────────────────────
+  function hasRange() { return meta && meta.temp_c_min != null && meta.temp_c_max != null; }
   function inRange(t) {
     if (t == null || !meta) return true;
     if (meta.temp_c_min != null && t < meta.temp_c_min) return false;
     if (meta.temp_c_max != null && t > meta.temp_c_max) return false;
     return true;
   }
+  function rangeText() { return hasRange() ? meta.temp_c_min + "–" + meta.temp_c_max + " °C" : "not set"; }
+  function devices() { return (chain && chain.devices) || []; }
+  function expectedN() {
+    if (chain && chain.shipment.program === "current") return chain.shipment.expectedDevices;
+    return devices().length;
+  }
+  function devName(d) { return "Device " + d.n; }
   /** Readings for one on-chain device, matched on hardware serial only. */
-  function readingsFor(serial) {
-    if (!serial) return [];
-    return readings.filter(function (r) {
-      return r.device_serial && trimSerial(String(r.device_serial).toLowerCase()) === serial;
-    });
+  function readingsFor(d) {
+    if (!d || !d.serial) return [];
+    if (!d._rs || d._rsLen !== readings.length) {
+      d._rs = readings.filter(function (r) { return normSerial(r.device_serial) === d.serial; });
+      d._rsLen = readings.length;
+    }
+    return d._rs;
   }
   function unattributed() {
-    var known = (chain && chain.devices || []).map(function (d) { return d.serial; }).filter(Boolean);
+    var known = devices().map(function (d) { return d.serial; }).filter(Boolean);
     return readings.filter(function (r) {
-      var s = r.device_serial ? trimSerial(String(r.device_serial).toLowerCase()) : null;
+      var s = normSerial(r.device_serial);
       return !s || known.indexOf(s) === -1;
     });
   }
+  function proofs() {
+    return verdict && verdict.proofs ? verdict.proofs.filter(function (p) { return p.time != null; }) : [];
+  }
+  /** Recording interval, from the spacing of the proofs (median). */
+  function intervalSec() {
+    var ps = proofs(), gaps = [];
+    for (var i = 1; i < ps.length; i++) { var g = ps[i].time - ps[i - 1].time; if (g > 0) gaps.push(g); }
+    if (!gaps.length) return null;
+    gaps.sort(function (a, b) { return a - b; });
+    return gaps[Math.floor(gaps.length / 2)];
+  }
+  function staleMs() { var iv = intervalSec(); return Math.max(STALE_MS, iv ? 3 * iv * 1000 : 0); }
+
+  /**
+   * Why an interval failed, from telemetry. The verdict itself is the devices'
+   * and is on-chain; this only looks at what each device sent around that time.
+   */
+  function diagnose(p) {
+    var iv = intervalSec() || 60;
+    var tol = Math.max(45, iv * 0.6) * 1000, t = p.time * 1000;
+    return devices().map(function (d) {
+      var best = null, bd = Infinity;
+      readingsFor(d).forEach(function (r) { var dd = Math.abs(msOf(r) - t); if (dd < bd) { bd = dd; best = r; } });
+      if (!d.serial) return { d: d, state: "unlinked" };
+      if (!best || bd > tol) return { d: d, state: "silent" };
+      if (isFault(best)) return { d: d, state: "fault" };
+      var c = degC(best);
+      return { d: d, state: c != null && !inRange(c) ? "out" : "ok", t: c };
+    });
+  }
+  function diagnosisText(p) {
+    var ds = diagnose(p);
+    var out = ds.filter(function (x) { return x.state === "out"; });
+    var fault = ds.filter(function (x) { return x.state === "fault"; });
+    var silent = ds.filter(function (x) { return x.state === "silent"; });
+    var parts = [];
+    if (out.length) parts.push(out.map(function (x) { return devName(x.d) + " read " + x.t.toFixed(2) + " °C"; }).join(", ") +
+                               " (range " + rangeText() + ")");
+    if (fault.length) parts.push(fault.map(function (x) { return devName(x.d); }).join(", ") + ": sensor fault");
+    if (silent.length) parts.push(silent.map(function (x) { return devName(x.d); }).join(", ") + ": no reading received");
+    if (!parts.length) {
+      if (ds.some(function (x) { return x.state === "unlinked"; })) return "Telemetry not linked to every device yet, so the cause can't be read.";
+      return "All devices' readings around this time were within range; the devices' own comparison disagreed.";
+    }
+    return parts.join(" · ");
+  }
 
   // ── render ──────────────────────────────────────────────────────────────
-  function renderStats() {
-    var devices = (chain && chain.devices || []);
-    var reporting = devices.filter(function (d) {
-      var rs = readingsFor(d.serial);
-      return rs.length && (Date.now() - msOf(rs[0])) < STALE_MS;
-    }).length;
-
-    // Sensor faults carry no temperature and must never enter the maths.
-    var temps = readings.map(degC).filter(function (t) { return t != null; });
-    var latest = temps.length ? temps[0] : null;
-    var excursions = temps.filter(function (t) { return !inRange(t); }).length;
-    var faults = readings.filter(isFault).length;
-    var range = meta && meta.temp_c_min != null
-      ? meta.temp_c_min + " to " + meta.temp_c_max + " °C" : "not set";
-
-    el("stats").innerHTML =
-      stat("Devices reporting", chainLoaded ? reporting : "…",
-           chainLoaded ? devices.length + " assigned on-chain" : "reading devnet", reporting ? "accent" : "") +
-      stat("Proofs on-chain", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"),
-           "program-owned count", "accent") +
-      stat("Latest temp", latest == null ? (readingsLoaded ? "—" : "…") : latest.toFixed(2) + "°C",
-           "target: " + range, latest != null && !inRange(latest) ? "warn" : "") +
-      stat("Readings", readingsLoaded ? readings.length : "…", "this shipment only", "") +
-      (faults
-        ? stat("Sensor faults", faults, "no temperature recorded", "warn")
-        : stat("Excursions", excursions, "outside target range", excursions ? "warn" : ""));
-  }
   function stat(label, value, sub, cls) {
     return '<div class="stat"><div class="l">' + esc(label) + '</div>' +
            '<div class="v ' + cls + '">' + esc(value) + '</div>' +
            '<div class="s">' + esc(sub) + '</div></div>';
   }
+  function renderStats() {
+    var ds = devices(), N = expectedN(), stale = staleMs();
+    var reporting = ds.filter(function (d) {
+      var rs = readingsFor(d);
+      return rs.length && (Date.now() - msOf(rs[0])) < stale;
+    }).length;
 
+    var latest = ds.map(function (d) { var rs = readingsFor(d); return rs.length ? degC(rs[0]) : null; })
+                   .filter(function (t) { return t != null; });
+    if (!latest.length) latest = readings.slice(0, 1).map(degC).filter(function (t) { return t != null; });
+    var lo = Math.min.apply(null, latest), hi = Math.max.apply(null, latest);
+    var latestTxt = !latest.length ? (readingsLoaded ? "—" : "…")
+      : (latest.length > 1 && hi - lo >= 0.005 ? lo.toFixed(1) + "–" + hi.toFixed(1) + "°C" : latest[0].toFixed(2) + "°C");
+
+    var ps = proofs();
+    var counted = ps.length && ps[0].verdict !== "anchored";
+    var ok = ps.filter(function (p) { return p.verdict === "compliant"; }).length;
+    var faults = readings.filter(isFault).length;
+    var outN = readings.filter(function (r) { var t = degC(r); return t != null && !inRange(t); }).length;
+
+    el("stats").innerHTML =
+      stat("Devices reporting", chainLoaded ? reporting + (N ? " / " + N : "") : "…",
+           chainLoaded ? (N ? N + " on the shipment on-chain" : "none on-chain yet") : "reading devnet",
+           chainLoaded && N && reporting === N ? "accent" : (chainLoaded && N ? "warn" : "")) +
+      (counted
+        ? stat("Intervals compliant", ok + " / " + ps.length, "devices' verdicts on Solana", ok === ps.length ? "accent" : "warn")
+        : stat("Proofs on-chain", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"), "program-owned count", "accent")) +
+      stat("Latest temp", latestTxt, "target: " + rangeText(),
+           latest.length && (!inRange(lo) || !inRange(hi)) ? "warn" : "") +
+      stat("Readings", readingsLoaded ? readings.length : "…", "telemetry, this shipment", "") +
+      (faults
+        ? stat("Sensor faults", faults, "no temperature recorded", "warn")
+        : stat("Out of range", outN, "readings outside target", outN ? "warn" : ""));
+  }
+
+  function row(k, v) { return '<div class="row"><span class="k">' + esc(k) + '</span><span class="v">' + v + "</span></div>"; }
   function renderChainCard() {
     var body;
-    if (chainError) {
-      body = '<p class="muted">' + esc(chainError) + '</p>';
-    } else if (!chainLoaded) {
-      body = '<p class="muted">Reading devnet…</p>';
-    } else if (!chain) {
-      body = '<p class="muted">No shipment account found at this address on devnet.</p>';
-    } else {
+    if (chainError) body = '<p class="muted">' + esc(chainError) + '</p>';
+    else if (!chainLoaded) body = '<p class="muted">Reading devnet…</p>';
+    else if (!chain) body = '<p class="muted">No shipment account found at this address on devnet.</p>';
+    else {
       var s = chain.shipment;
+      var integrity = !proofsLoaded ? "checking…"
+        : proofsError ? esc(proofsError)
+        : verdict.recomputedChainHash
+          ? (verdict.status === "VALID" ? "Replayed — matches the on-chain hash" : "DOES NOT MATCH — record altered or incomplete")
+          : "Replay unavailable (proof history not readable)";
       body =
-        row("Status", s.closed ? "Closed" : "Open — accepting proofs") +
+        row("Status", s.closed ? "Closed" : (s.program === "current" && !s.sealed ? "Open — waiting for all devices" : "Open — accepting proofs")) +
+        (s.program === "current" ? row("Devices on shipment", esc(s.devices.length + " of " + s.expectedDevices)) : "") +
         row("Proof count", String(s.proofCount)) +
+        row("Chain integrity", integrity) +
         row("Chain hash", '<span title="' + esc(s.chainHash) + '">' + esc(shortHex(s.chainHash)) + "</span>") +
         row("Manifest commitment", '<span title="' + esc(s.manifestCommitment) + '">' + esc(shortHex(s.manifestCommitment)) + "</span>") +
         row("Created on-chain", esc(fmtDateTime(s.createdAt))) +
-        row("Authority", esc(shortId(s.authority))) +
+        row("Program", s.program === "current" ? "Current (devices submit verdicts)" : "Legacy (compliant readings only)") +
         row("Create transaction", meta && meta.create_sig
           ? '<a href="https://explorer.solana.com/tx/' + esc(meta.create_sig) + '?cluster=devnet" target="_blank" rel="noopener">' + esc(meta.create_sig.slice(0, 10)) + "… ↗</a>"
           : "—") +
@@ -428,157 +606,301 @@
     }
     el("chainCard").innerHTML = '<h2>On-chain <span class="note">devnet · read live in your browser</span></h2>' + body;
   }
-  function row(k, v) { return '<div class="row"><span class="k">' + esc(k) + '</span><span class="v">' + v + "</span></div>"; }
 
   function renderDevices() {
     var html, note = "";
-    if (chainError) {
-      html = '<p class="muted">' + esc(chainError) + "</p>";
-    } else if (!chainLoaded) {
-      html = '<p class="muted">Reading devnet…</p>';
-    } else if (!chain) {
-      html = '<p class="muted">No shipment account found on devnet.</p>';
-    } else if (!chain.devices.length) {
-      html = '<p class="muted">No device is assigned to this shipment on-chain. ' +
-             "A device appears here once it calls <code>assign_device</code> against this shipment PDA.</p>";
+    if (chainError) html = '<p class="muted">' + esc(chainError) + "</p>";
+    else if (!chainLoaded) html = '<p class="muted">Reading devnet…</p>';
+    else if (!chain) html = '<p class="muted">No shipment account found on devnet.</p>';
+    else if (!devices().length) {
+      html = '<p class="muted">No device is on this shipment on-chain yet. Devices appear here once they are ' +
+             (chain.shipment.program === "current" ? "added to the shipment (<code>add_devices</code>)." : "assigned (<code>assign_device</code>).") + "</p>";
     } else {
-      note = '<span class="note">' + chain.devices.length + " assigned via DeviceAssignment</span>";
-      html = '<div class="devices">' + chain.devices.map(function (d) {
-        var rs = readingsFor(d.serial);
-        var last = rs[0];
+      var stale = staleMs();
+      note = '<span class="note">' + devices().length + " on-chain</span>";
+      html = '<div class="devices">' + devices().map(function (d) {
+        var rs = readingsFor(d), last = rs[0];
         var t = last ? degC(last) : null;
         var age = last ? Date.now() - msOf(last) : null;
-        var stale = age == null || age > STALE_MS;
+        var isStale = age == null || age > stale;
         var faulted = last ? isFault(last) : false;
         var bad = t != null && !inRange(t);
-        var cls = (bad || faulted) ? "excursion" : (stale ? "stale" : "");
+        var cls = (bad || faulted) ? "excursion" : (isStale ? "stale" : "");
         var tempHtml = faulted
           ? '<div class="t none" style="color:var(--warn)">SENSOR FAULT</div>'
           : (t == null
-            ? '<div class="t none">' + (d.serial ? "no telemetry linked" : "serial unreadable") + "</div>"
+            ? '<div class="t none">' + (d.serial ? "no readings yet" : "telemetry not linked") + "</div>"
             : '<div class="t ' + (bad ? "warn" : "") + '">' + t.toFixed(2) + "°C</div>");
+        var name = last && last.device_id ? " · " + last.device_id : "";
         return '<div class="dev ' + cls + '">' +
-          '<div class="id">' + esc(d.serial ? d.serial : shortId(d.devicePda)) + "</div>" +
+          '<div class="id"><b style="color:var(--text-bright);font-weight:400">' + esc(devName(d)) + "</b>" + esc(name) + "</div>" +
+          '<div class="id">' + esc(d.serial ? "serial " + d.serial : "key " + shortId(d.key)) + "</div>" +
           tempHtml +
-          '<div class="m">' + (last ? Math.round(age / 1000) + "s ago · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
-          '<div class="m">' + d.proofCount + " proof(s) · assigned " + esc(fmtDateTime(d.assignedAt)) +
-            (d.endedAt ? " · ENDED" : "") + "</div>" +
+          '<div class="m">' + (last ? (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago") + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
+          '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
         "</div>";
       }).join("") + "</div>";
 
       var orphans = unattributed();
       if (orphans.length) {
         html += '<p class="muted" style="margin-top:1rem">' + orphans.length +
-          " reading(s) could not be attributed to an assigned device — they carry no " +
-          "<code>device_serial</code> matching a DeviceRegistry entry. Shown in the table below, " +
-          "excluded from the cards above.</p>";
+          " reading(s) could not be tied to a device on this shipment (no <code>device_serial</code>, or one that " +
+          "doesn't match a device's identity). They are in the All tab below, not on the device charts.</p>";
       }
     }
     el("deviceCard").innerHTML = '<h2>Devices ' + note + "</h2>" + html;
   }
 
-  var COLORS = ["var(--accent)", "#f0a202", "#7bc950", "#c05299", "#4fd6ff"];
+  // Shared geometry for the per-device charts and the interval strip.
+  var W = 1000, PADL = 44, PADR = 12;
+  function domain() {
+    var times = [];
+    readings.forEach(function (r) { if (degC(r) != null || isFault(r)) times.push(msOf(r)); });
+    proofs().forEach(function (p) { times.push(p.time * 1000); });
+    if (!times.length) return null;
+    var t0 = Math.min.apply(null, times), t1 = Math.max.apply(null, times);
+    if (t1 === t0) t1 = t0 + 60000;
+    var temps = readings.map(degC).filter(function (t) { return t != null; });
+    var lo = temps.length ? Math.min.apply(null, temps) : 0, hi = temps.length ? Math.max.apply(null, temps) : 1;
+    if (hasRange()) { lo = Math.min(lo, meta.temp_c_min); hi = Math.max(hi, meta.temp_c_max); }
+    if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
+    var pad = (hi - lo) * 0.06;
+    return { t0: t0, t1: t1, lo: lo - pad, hi: hi + pad,
+             x: function (ms) { return PADL + ((ms - t0) / (t1 - t0)) * (W - PADL - PADR); } };
+  }
+
+  function miniChart(d, dom, rs) {
+    var H = 140, padY = 10;
+    var y = function (t) { return H - padY - ((t - dom.lo) / (dom.hi - dom.lo)) * (H - 2 * padY); };
+    var labels = "";
+    var svg = '<svg class="mini" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" data-dev="' + d.n + '">';
+    if (hasRange()) {
+      svg += '<rect x="' + PADL + '" y="' + y(meta.temp_c_max) + '" width="' + (W - PADL - PADR) +
+             '" height="' + Math.max(1, y(meta.temp_c_min) - y(meta.temp_c_max)) + '" fill="var(--accent)" opacity="0.08"/>';
+    }
+    [dom.lo, (dom.lo + dom.hi) / 2, dom.hi].forEach(function (t) {
+      svg += '<line x1="' + PADL + '" y1="' + y(t) + '" x2="' + (W - PADR) + '" y2="' + y(t) +
+             '" stroke="var(--border)" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+      // Axis numbers live in HTML: SVG text would stretch with the non-uniform viewBox.
+      labels += '<span class="yl" style="top:' + (y(t) / H * 100).toFixed(2) + '%">' + t.toFixed(1) + "</span>";
+    });
+    // One line per device; break it where the device went silent so a gap reads as a gap.
+    var iv = intervalSec(), brk = Math.max(3 * (iv || 60), 120) * 1000;
+    var pts = rs.slice().sort(function (a, b) { return msOf(a) - msOf(b); });
+    var seg = [], segs = [], prev = null;
+    pts.forEach(function (r) {
+      var t = degC(r);
+      if (t == null) { if (seg.length) segs.push(seg); seg = []; prev = null; return; }
+      if (prev != null && msOf(r) - prev > brk) { segs.push(seg); seg = []; }
+      seg.push(dom.x(msOf(r)).toFixed(1) + "," + y(t).toFixed(1));
+      prev = msOf(r);
+    });
+    if (seg.length) segs.push(seg);
+    segs.forEach(function (sg) {
+      if (sg.length === 1) {
+        var xy = sg[0].split(",");
+        svg += '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="2.5" fill="var(--accent)"/>';
+      } else {
+        svg += '<polyline fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" points="' + sg.join(" ") + '"/>';
+      }
+    });
+    // Out-of-range readings and sensor faults marked in the critical status colour.
+    pts.forEach(function (r) {
+      var t = degC(r);
+      if (isFault(r)) svg += '<rect x="' + (dom.x(msOf(r)) - 1.5) + '" y="' + (H - padY - 8) + '" width="3" height="8" fill="#d03b3b"/>';
+      else if (t != null && !inRange(t)) svg += '<circle cx="' + dom.x(msOf(r)) + '" cy="' + y(t) + '" r="4" fill="#d03b3b" stroke="var(--surface)" stroke-width="2"/>';
+    });
+    return '<div class="mini-wrap">' + svg + "</svg>" + labels + "</div>";
+  }
+
+  function stripSvg(dom) {
+    var H = 44, ps = proofs(), iv = intervalSec() || 60;
+    var w = Math.max(2, (iv * 1000 / (dom.t1 - dom.t0)) * (W - PADL - PADR) - 1);
+    var svg = '<svg class="strip" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
+      '<rect x="' + PADL + '" y="6" width="' + (W - PADL - PADR) + '" height="' + (H - 12) + '" fill="var(--bg)" stroke="var(--border)" vector-effect="non-scaling-stroke"/>';
+    var col = { compliant: "#0ca30c", excursion: "#d03b3b", device_missing: "#fab219", anchored: "var(--accent)" };
+    ps.forEach(function (p) {
+      var x = dom.x(p.time * 1000) - w / 2;
+      svg += '<rect x="' + Math.max(PADL, x).toFixed(1) + '" y="8" width="' + w.toFixed(1) + '" height="' + (H - 16) + '" fill="' + col[p.verdict] + '"/>';
+    });
+    return svg + "</svg>";
+  }
 
   function renderChart() {
     var wrap = el("chartCard");
-    var withTemp = readings.filter(function (r) { return degC(r) != null; });
-    if (withTemp.length < 2) {
-      var nFaults = readings.filter(isFault).length;
-      var msg;
+    var dom = domain();
+    var ds = devices();
+    if (!dom || (!readings.some(function (r) { return degC(r) != null; }) && !proofs().length)) {
+      var nFaults = readings.filter(isFault).length, msg;
       if (telemetryError) msg = esc(telemetryError);
       else if (!readingsLoaded) msg = "Loading telemetry…";
-      else if (nFaults && !withTemp.length) {
-        msg = "No temperature has been measured. " + nFaults + " reading(s) arrived, but the " +
-              "device reported a sensor fault on each — nothing was recorded to plot.";
-      } else {
-        msg = "Not enough readings to plot yet — a line appears once this shipment has two or " +
-              "more measured temperatures.";
-      }
-      wrap.innerHTML = '<h2>Temperature</h2><p class="muted">' + msg + "</p>";
+      else if (nFaults) msg = "No temperature has been measured. " + nFaults + " reading(s) arrived, each with a sensor fault.";
+      else msg = "No readings yet. Each device gets its own chart here as soon as it reports.";
+      wrap.innerHTML = '<h2>Temperature by device</h2><p class="muted">' + msg + "</p>";
       return;
     }
-    // Group by device serial (falling back to the display label) so each device
-    // is its own line rather than one interleaved zig-zag.
-    var groups = {};
-    withTemp.forEach(function (r) {
-      var key = r.device_serial ? trimSerial(String(r.device_serial).toLowerCase())
-                                : (r.device_id || "unattributed");
-      (groups[key] = groups[key] || []).push(r);
+    var charts = ds.map(function (d) {
+      var rs = readingsFor(d);
+      var temps = rs.map(degC).filter(function (t) { return t != null; });
+      var outN = temps.filter(function (t) { return !inRange(t); }).length;
+      var lastT = rs.length ? degC(rs[0]) : null;
+      return '<div class="dev-chart"><h3><span><b>' + esc(devName(d)) + "</b> · " +
+        esc(d.serial ? d.serial : "telemetry not linked") + "</span><span>" +
+        (lastT != null ? "now <b>" + lastT.toFixed(2) + " °C</b> · " : "") + temps.length + " readings" +
+        (outN ? ' · <span class="warn">' + outN + " out of range</span>" : "") + "</span></h3>" +
+        miniChart(d, dom, rs) + "</div>";
     });
-    var keys = Object.keys(groups);
-    var all = withTemp.map(degC);
-    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
-    if (meta && meta.temp_c_min != null) { lo = Math.min(lo, meta.temp_c_min); hi = Math.max(hi, meta.temp_c_max); }
-    if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
-    var times = withTemp.map(msOf);
-    var t0 = Math.min.apply(null, times), t1 = Math.max.apply(null, times);
-    if (t1 === t0) t1 = t0 + 1;
-
-    var W = 1000, H = 230, padX = 44, padY = 14;
-    var x = function (ms) { return padX + ((ms - t0) / (t1 - t0)) * (W - padX - 12); };
-    var y = function (t) { return H - padY - ((t - lo) / (hi - lo)) * (H - 2 * padY); };
-
-    var svg = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">';
-    // Target band from THIS shipment's own limits (not a hardcoded 2–8 °C).
-    if (meta && meta.temp_c_min != null && meta.temp_c_max != null) {
-      svg += '<rect x="' + padX + '" y="' + y(meta.temp_c_max) + '" width="' + (W - padX - 12) +
-             '" height="' + Math.max(1, y(meta.temp_c_min) - y(meta.temp_c_max)) +
-             '" fill="var(--accent)" opacity="0.07"/>';
+    var orphans = unattributed().filter(function (r) { return degC(r) != null; });
+    if (orphans.length) {
+      charts.push('<div class="dev-chart"><h3><span><b>Unattributed</b> · not tied to a device on this shipment</span><span>' +
+        orphans.length + " readings</span></h3>" + miniChart({ n: 0 }, dom, orphans) + "</div>");
     }
-    [lo, (lo + hi) / 2, hi].forEach(function (t) {
-      svg += '<line x1="' + padX + '" y1="' + y(t) + '" x2="' + (W - 12) + '" y2="' + y(t) +
-             '" stroke="var(--border)" stroke-width="1" vector-effect="non-scaling-stroke"/>' +
-             '<text x="4" y="' + (y(t) + 3) + '" fill="var(--text-dim)" font-size="10" font-family="monospace">' +
-             t.toFixed(1) + "</text>";
-    });
-    keys.forEach(function (k, i) {
-      var pts = groups[k].slice().sort(function (a, b) { return msOf(a) - msOf(b); })
-        .map(function (r) { return x(msOf(r)) + "," + y(degC(r)); }).join(" ");
-      svg += '<polyline fill="none" stroke="' + COLORS[i % COLORS.length] +
-             '" stroke-width="2" vector-effect="non-scaling-stroke" points="' + pts + '"/>';
-    });
-    svg += "</svg>";
 
-    var legend = '<div class="legend">' + keys.map(function (k, i) {
-      return '<span><i style="background:' + COLORS[i % COLORS.length] + '"></i>' + esc(k.length > 20 ? shortHex(k) : k) + "</span>";
-    }).join("") + (meta && meta.temp_c_min != null
-      ? '<span><i style="background:var(--accent);opacity:0.3"></i>target ' + esc(meta.temp_c_min + "–" + meta.temp_c_max + "°C") + "</span>"
-      : "") + "</div>";
+    var ps = proofs(), iv = intervalSec();
+    var strip = ps.length
+      ? '<div class="strip-head">Proofs on Solana · one per interval' + (iv ? " (every " + fmtDur(iv) + ")" : "") +
+        " · verdict from the devices</div>" + stripSvg(dom)
+      : (proofsLoaded ? '<div class="strip-head">' + esc(proofsError || "No proofs on Solana yet.") + "</div>"
+                      : '<div class="strip-head">Reading proofs from Solana…</div>');
+    var counted = ps.length && ps[0].verdict !== "anchored";
+    var key = '<div class="vkey">' +
+      (counted
+        ? '<span class="v-ok"><i></i>✓ Compliant (all devices reported and agreed)</span>' +
+          '<span class="v-exc"><i></i>✕ Excursion (all reported, not all agreed)</span>' +
+          '<span class="v-miss"><i></i>! Device not reporting</span><span><i style="background:var(--bg);border:1px solid var(--border)"></i>No proof</span>'
+        : '<span class="v-anch"><i></i>Compliant reading anchored (legacy program)</span>') +
+      (hasRange() ? '<span><i style="background:var(--accent);opacity:0.25"></i>Target ' + esc(rangeText()) + "</span>" : "") +
+      '<span><i style="background:#d03b3b;border-radius:50%"></i>Out of range / sensor fault</span></div>';
 
-    wrap.innerHTML = '<h2>Temperature <span class="note">' + withTemp.length + " reading(s) · " +
-      esc(fmtDateTime(t0)) + " → " + esc(fmtDateTime(t1)) + '</span></h2><div class="chartwrap">' + svg + legend + "</div>";
+    wrap.innerHTML = '<h2>Temperature by device <span class="note">' + esc(fmtDateTime(dom.t0)) + " → " + esc(fmtDateTime(dom.t1)) +
+      "</span></h2>" + '<div class="dev-charts" id="devCharts">' + charts.join("") + "</div>" + strip +
+      '<div class="axis-row"><span>' + esc(fmtDateTime(dom.t0)) + "</span><span>" + esc(fmtDateTime(dom.t1)) + "</span></div>" + key;
+    wrap._dom = dom;
+  }
+
+  /** Hover: one crosshair time across every chart → each device's reading + that interval's verdict. */
+  function attachHover() {
+    var tip = document.createElement("div");
+    tip.className = "hover-tip";
+    document.body.appendChild(tip);
+    el("chartCard").addEventListener("mousemove", function (ev) {
+      var svg = ev.target.closest && ev.target.closest("svg.mini, svg.strip");
+      var dom = el("chartCard")._dom;
+      if (!svg || !dom) { tip.style.display = "none"; return; }
+      var box = svg.getBoundingClientRect();
+      var vx = (ev.clientX - box.left) / box.width * W;
+      if (vx < PADL) { tip.style.display = "none"; return; }
+      var t = dom.t0 + (vx - PADL) / (W - PADL - PADR) * (dom.t1 - dom.t0);
+      var iv = (intervalSec() || 60) * 1000, html = '<div class="k">' + esc(fmtDateTime(t)) + " · " + esc(fmtClock(t)) + "</div>";
+      var p = null, bd = Infinity;
+      proofs().forEach(function (q) { var d = Math.abs(q.time * 1000 - t); if (d < bd) { bd = d; p = q; } });
+      if (p && bd <= iv * 0.6) {
+        var V = VERDICT[p.verdict];
+        html += "<div>" + V.icon + " " + esc(V.label) + (p.reporting != null ? " · " + p.reporting + " reporting, " + p.agreeing + " agreeing" : "") + "</div>";
+        if (p.verdict === "excursion" || p.verdict === "device_missing") html += '<div class="k">' + esc(diagnosisText(p)) + "</div>";
+      } else if (proofs().length) html += "<div>No proof for this time</div>";
+      devices().forEach(function (d) {
+        var best = null, bd2 = Infinity;
+        readingsFor(d).forEach(function (r) { var dd = Math.abs(msOf(r) - t); if (dd < bd2) { bd2 = dd; best = r; } });
+        var v = !best || bd2 > Math.max(iv * 0.6, 45000) ? "—" : (isFault(best) ? "sensor fault" : degC(best).toFixed(2) + " °C");
+        html += "<div><span class=\"k\">" + esc(devName(d)) + "</span> " + esc(v) + "</div>";
+      });
+      tip.innerHTML = html;
+      tip.style.display = "block";
+      var x = ev.clientX + 16, y = ev.clientY + 16;
+      if (x + tip.offsetWidth > window.innerWidth - 8) x = ev.clientX - tip.offsetWidth - 16;
+      if (y + tip.offsetHeight > window.innerHeight - 8) y = ev.clientY - tip.offsetHeight - 16;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    });
+    el("chartCard").addEventListener("mouseleave", function () { tip.style.display = "none"; });
+  }
+
+  /** The intervals that were NOT compliant, newest first, each with telemetry's explanation. */
+  function renderIntervals() {
+    var card = el("intervalCard");
+    var ps = proofs();
+    var counted = ps.length && ps[0].verdict !== "anchored";
+    if (!counted) {
+      card.innerHTML = '<h2>Intervals</h2><p class="muted">' + (
+        !proofsLoaded ? "Reading proofs from Solana…"
+        : proofsError ? esc(proofsError)
+        : ps.length ? "This shipment is on the legacy program: its devices anchored compliant readings only, so every proof above is a compliant reading."
+        : "No proofs on Solana yet. Once the devices start submitting, each interval's verdict appears here.") + "</p>";
+      return;
+    }
+    var iv = intervalSec() || 60, N = expectedN();
+    var items = [];
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      if (i > 0 && p.time - ps[i - 1].time > Math.max(3 * iv, 120)) {
+        items.push({ kind: "gap", from: ps[i - 1].time, to: p.time });
+      }
+      if (p.verdict !== "compliant") items.push({ kind: p.verdict, p: p });
+    }
+    var counts = { excursion: 0, device_missing: 0, gap: 0 };
+    items.forEach(function (it) { counts[it.kind]++; });
+    var ok = ps.filter(function (p) { return p.verdict === "compliant"; }).length;
+    var summary = ok + " of " + ps.length + " intervals compliant · " + counts.excursion + " excursion · " +
+      counts.device_missing + " device not reporting · " + counts.gap + " gap" + (counts.gap === 1 ? "" : "s") + " with no proof";
+    var list = items.slice().reverse().slice(0, 100).map(function (it) {
+      if (it.kind === "gap") {
+        return '<li><span class="badge" style="--vc:var(--text-dim)">No proof</span><span class="when">' +
+          esc(fmtDateTime(it.from * 1000)) + " → " + esc(fmtDateTime(it.to * 1000)) + " · " + esc(fmtDur(it.to - it.from)) + "</span>" +
+          '<span class="why">No device submitted a proof: every device was off, or none could reach Solana.</span></li>';
+      }
+      var V = VERDICT[it.kind], p = it.p;
+      return '<li class="' + V.cls + '"><span class="badge">' + esc(V.label) + '</span><span class="when">' +
+        esc(fmtDateTime(p.time * 1000)) + " · " + esc(fmtClock(p.time * 1000)) + " · " + p.reporting + " of " + N +
+        " reporting, " + p.agreeing + " in agreement</span>" +
+        '<span class="why">' + esc(diagnosisText(p)) + "</span>" +
+        '<span class="src">Verdict: the devices, on Solana (proof #' + p.sequence + "). Cause: April Gate telemetry.</span></li>";
+    }).join("");
+    card.innerHTML = '<h2>Intervals <span class="note">' + esc(summary) + "</span></h2>" +
+      (items.length ? '<ul class="intervals">' + list + "</ul>"
+                    : '<p class="muted">Every interval so far is compliant: all ' + N + " device" + (N === 1 ? "" : "s") + " reported and agreed.</p>");
   }
 
   function renderTable() {
-    var body;
-    if (telemetryError) {
-      body = '<p class="muted">' + esc(telemetryError) + "</p>";
-    } else if (!readingsLoaded) {
-      body = '<p class="muted">Loading telemetry…</p>';
-    } else if (!readings.length) {
+    var body, tabs = "";
+    if (telemetryError) body = '<p class="muted">' + esc(telemetryError) + "</p>";
+    else if (!readingsLoaded) body = '<p class="muted">Loading telemetry…</p>';
+    else if (!readings.length) {
       body = '<p class="muted">No telemetry has been received for this shipment. Readings appear here as soon as ' +
-             "a device posts to <code>/api/ingest</code> with this shipment's PDA as <code>shipment_id</code>.</p>";
+             "a device posts to <code>/api/ingest</code> with this shipment's ID.</p>";
     } else {
-      // Only rows that actually carry a temperature can be on the legacy scale.
-      var legacy = readings.filter(function (r) {
-        return !(r.ingest_v >= 2) && !isFault(r) && r.temp_c != null;
-      }).length;
+      var ds = devices();
+      var opts = [{ id: "all", label: "All devices", rows: readings }].concat(ds.map(function (d) {
+        return { id: "d" + d.n, label: devName(d), rows: readingsFor(d) };
+      }));
+      var orph = unattributed();
+      if (orph.length && ds.length) opts.push({ id: "un", label: "Unattributed", rows: orph });
+      if (!opts.some(function (o) { return o.id === selectedTab; })) selectedTab = "all";
+      var cur = opts.filter(function (o) { return o.id === selectedTab; })[0];
+      tabs = '<div class="tabs" role="tablist">' + opts.map(function (o) {
+        return '<button type="button" role="tab" data-tab="' + o.id + '" aria-selected="' + (o.id === selectedTab) + '">' +
+               esc(o.label) + " (" + o.rows.length + ")</button>";
+      }).join("") + "</div>";
+      var nameOf = function (r) {
+        var s = normSerial(r.device_serial);
+        var d = ds.filter(function (x) { return x.serial && x.serial === s; })[0];
+        return d ? devName(d) : (s ? shortHex(s) : (r.device_id || "—"));
+      };
+      var legacy = cur.rows.filter(function (r) { return !(r.ingest_v >= 2) && !isFault(r) && r.temp_c != null; }).length;
       body = (legacy ? '<p class="muted" style="margin-bottom:0.7rem">' + legacy +
                 " row(s) predate the units fix and are read as centi-Celsius (ingest_v=1).</p>" : "") +
         '<div class="tablewrap"><table><thead><tr><th>Device time</th><th>Device</th><th>Temp</th>' +
-        "<th>Proof</th><th>Received</th></tr></thead><tbody>" +
-        readings.slice(0, 200).map(function (r) {
-          var t = degC(r);
-          var bad = t != null && !inRange(t);
+        "<th>Received</th></tr></thead><tbody>" +
+        cur.rows.slice(0, 300).map(function (r) {
+          var t = degC(r), bad = t != null && !inRange(t);
           var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : t.toFixed(2) + "°C");
-          return "<tr><td>" + esc(fmtTime(r.timestamp)) + "</td>" +
-            "<td>" + esc(r.device_serial ? shortHex(trimSerial(String(r.device_serial))) : (r.device_id || "—")) + "</td>" +
+          return "<tr><td>" + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
+            "<td>" + esc(nameOf(r)) + "</td>" +
             '<td class="t ' + (bad || isFault(r) ? "warn" : "") + '">' + cell + "</td>" +
-            "<td>" + (r.proof_count != null ? esc(r.proof_count) : "—") + "</td>" +
             "<td>" + esc(fmtTime(r.received_at)) + "</td></tr>";
-        }).join("") + "</tbody></table></div>";
+        }).join("") + "</tbody></table></div>" +
+        (cur.rows.length > 300 ? '<p class="muted" style="margin-top:0.6rem">Newest 300 of ' + cur.rows.length + " shown.</p>" : "");
     }
-    el("tableCard").innerHTML = '<h2>Telemetry <span class="note">newest first · this shipment only</span></h2>' + body;
+    el("tableCard").innerHTML = '<h2>Temperature records <span class="note">newest first · this shipment only</span></h2>' + tabs + body;
   }
 
   function renderLive() {
@@ -586,8 +908,7 @@
     if (!e) return;
     var ok = !telemetryError && !chainError;
     e.className = "live " + (ok ? "ok" : "bad");
-    e.innerHTML = '<span class="dot"></span>' +
-      (ok ? "LIVE · " + fmtTime(new Date().toISOString()) : "SOURCE UNAVAILABLE");
+    e.innerHTML = '<span class="dot"></span>' + (ok ? "LIVE · " + fmtClock(Date.now()) : "SOURCE UNAVAILABLE");
   }
 
   function renderAll() {
@@ -595,6 +916,7 @@
     renderChainCard();
     renderDevices();
     renderChart();
+    renderIntervals();
     renderTable();
     renderLive();
   }
@@ -614,15 +936,23 @@
       (meta ? "" : '<div class="warnbox">No off-chain metadata found for this shipment id. ' +
                    "On-chain data below is still authoritative.</div>") +
       '<div class="stats" id="stats"></div>' +
-      '<div class="card" id="chainCard"></div>' +
-      '<div class="card" id="deviceCard"></div>' +
       '<div class="card" id="chartCard"></div>' +
+      '<div class="card" id="intervalCard"></div>' +
+      '<div class="card" id="deviceCard"></div>' +
       '<div class="card" id="tableCard"></div>' +
+      '<div class="card" id="chainCard"></div>' +
       '<div class="actions">' +
         '<a class="btn-primary" href="/verify/' + encodeURIComponent(shipmentId) + '" target="_blank" rel="noopener">Verify Page ↗</a>' +
         '<a class="btn-secondary" href="/operator/shipment/' + encodeURIComponent(shipmentId) + '">Shipment record</a>' +
         '<a class="btn-secondary" href="/operator/">Back to list</a>' +
       "</div>";
+    el("tableCard").addEventListener("click", function (ev) {
+      var b = ev.target.closest && ev.target.closest("button[data-tab]");
+      if (!b) return;
+      selectedTab = b.getAttribute("data-tab");
+      renderTable();
+    });
+    attachHover();
   }
 
   // ── boot ────────────────────────────────────────────────────────────────
@@ -639,11 +969,14 @@
   (async function start() {
     await loadMeta();
     shell();
-    renderAll();                                  // paint the frame + loading states now
-    loadReadings().then(renderAll);               // D1 is fast — usually first on screen
-    loadChain().then(renderAll);                  // devnet may take seconds; fills in after
+    renderAll();                                   // paint the frame + loading states now
+    var readingsReady = loadReadings();
+    readingsReady.then(renderAll);                 // D1 is fast — usually first on screen
+    readingsReady.then(loadChain).then(renderAll); // needs serials from telemetry to link devices
+    loadProofs().then(renderAll);                  // full proof history; may take a few seconds
     setInterval(function () { loadReadings().then(renderAll); }, POLL_TELEMETRY_MS);
     setInterval(function () { loadChain().then(renderAll); }, POLL_CHAIN_MS);
+    setInterval(function () { loadProofs().then(renderAll); }, POLL_PROOFS_MS);
   })();
 })();
 </script>

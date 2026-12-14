@@ -45,16 +45,17 @@ export async function ownedShipment(db, auth, shipmentId) {
     .bind(String(shipmentId), org).first();
 }
 
-export async function listReadings(db, auth, shipmentId, { order = "DESC", limit = 100 } = {}) {
+export async function listReadings(db, auth, shipmentId, { order = "DESC", limit = 100, afterId = 0 } = {}) {
   const org = orgOf(auth);
   const dir = order === "ASC" ? "ASC" : "DESC";
+  // afterId: only rows newer than one the caller already has (dashboard polling).
   const { results } = await db.prepare(
     `SELECT r.id, r.shipment_id, r.device_id, r.device_serial, r.proof_count, r.timestamp,
             r.temp_c, r.ingest_v, r.sensor_ok, r.received_at
        FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
-      WHERE r.shipment_id = ?
+      WHERE r.shipment_id = ? AND r.id > ?
       ORDER BY r.id ${dir} LIMIT ?`
-  ).bind(org, String(shipmentId), limit).all();
+  ).bind(org, String(shipmentId), afterId, limit).all();
   return results;
 }
 

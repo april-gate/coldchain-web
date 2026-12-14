@@ -1,6 +1,6 @@
 /**
  * April Gate — telemetry read endpoint (dashboard polls this).
- * Cloudflare Pages Function.  Route: GET /api/readings?shipment_id=<id>&limit=<n>[&order=asc]
+ * Cloudflare Pages Function.  Route: GET /api/readings?shipment_id=<id>&limit=<n>[&order=asc][&after_id=<n>]
  *
  * Newest first by default. `order=asc` returns the oldest rows first — the
  * verify page uses it to find a shipment's first reading, compliant or not.
@@ -38,9 +38,13 @@ export async function onRequestGet({ request, env, data }) {
   if (!shipmentId) {
     return json({ ok: false, error: "shipment_id is required." }, 400);
   }
-  // Per-shipment dashboards want the whole run, not a 200-row tail.
+  // Per-shipment dashboards want the whole run, not a 200-row tail: five
+  // devices at a 5-minute interval make ~1,440 rows a day.
   const requested = parseInt(params.get("limit"), 10);
-  const limit = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 2000) : 200;
+  const limit = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 10000) : 200;
+  // after_id: incremental polling — only rows newer than the caller's newest.
+  const after = parseInt(params.get("after_id"), 10);
+  const afterId = Number.isInteger(after) && after > 0 ? after : 0;
   const order = params.get("order") === "asc" ? "ASC" : "DESC";
   if (!env.WAITLIST_DB) {
     console.error("WAITLIST_DB binding is not configured.");
@@ -51,7 +55,7 @@ export async function onRequestGet({ request, env, data }) {
     // Never add gps_json here until GPS display is designed (it reveals where a
     // monitor is). This route is behind sign-in now, but still no GPS.
     if (!(await ownedShipment(env.WAITLIST_DB, data.auth, shipmentId))) return json({ ok: false, error: "Shipment not found." }, 404);
-    const results = await listReadings(env.WAITLIST_DB, data.auth, shipmentId, { order, limit });
+    const results = await listReadings(env.WAITLIST_DB, data.auth, shipmentId, { order, limit, afterId });
 
     return json({ ok: true, shipment_id: shipmentId, count: results.length, readings: results });
   } catch (err) {

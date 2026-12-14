@@ -38,6 +38,13 @@ export interface ProofRecord {
   verdict: ProofVerdict;
 }
 
+/** A device listed on an Option A shipment account (add_devices). */
+export interface ShipmentDevice {
+  key: string; // base58 device key — the key that signs submit_proofs
+  identity: string; // hex, 33-byte compressed P-256 identity key (ATECC608)
+  proofCount: number; // proofs this device submitted
+}
+
 /** The rule: compliant only when reporting = agreeing = devices on the shipment. */
 export function classifyProof(reporting: number | undefined, agreeing: number | undefined, expected: number | undefined): ProofVerdict {
   if (reporting == null || agreeing == null || !expected) return "anchored";
@@ -61,7 +68,7 @@ export interface Verdict {
   proofs?: ProofRecord[];
   // Option A: devices on the shipment per the Shipment account (N in "N/N").
   expectedDevices?: number;
-  devices?: string[];
+  devices?: ShipmentDevice[];
   program?: "legacy" | "current";
   historySource?: "proxy" | "rpc";
   detail: string; // human-readable, safe to show insurers/lawyers
@@ -137,8 +144,12 @@ export async function verifyShipment(
     const expectedDevices: number | undefined = isOptionA
       ? Number(acct.expectedDeviceCount ?? acct.expected_device_count)
       : undefined;
-    const devices: string[] | undefined = isOptionA
-      ? ((acct.devices ?? []) as any[]).map((d) => new PublicKey((d.deviceKey ?? d.device_key).toString()).toBase58())
+    const devices: ShipmentDevice[] | undefined = isOptionA
+      ? ((acct.devices ?? []) as any[]).map((d) => ({
+          key: new PublicKey((d.deviceKey ?? d.device_key).toString()).toBase58(),
+          identity: toHex(Uint8Array.from(d.identityPubkey ?? d.identity_pubkey)),
+          proofCount: Number(d.proofCount ?? d.proof_count),
+        }))
       : undefined;
     const shape = { expectedDevices, devices, program: (isOptionA ? "current" : "legacy") as "current" | "legacy" };
 
