@@ -10,48 +10,48 @@
   <style>
     :root { --mono:'Share Tech Mono',monospace; --display:'Bebas Neue',sans-serif; --body:'DM Sans',sans-serif; }
     *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
-    body { background:var(--bg); color:var(--text); font-family:var(--body); font-weight:300; line-height:1.7; }
+    body { background:var(--bg); color:var(--text); font-family:var(--body); font-weight:400; line-height:1.7; }
     .container { max-width:860px; margin:0 auto; padding:0 2rem; position:relative; z-index:1; }
 
     nav { position:fixed; top:0; left:0; right:0; z-index:100; padding:1.2rem 2rem; display:flex; align-items:center; justify-content:space-between; background:var(--nav-bg); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); }
-    .nav-logo { font-family:var(--mono); font-size:0.85rem; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase; text-decoration:none; }
+    .nav-logo { font-family:var(--mono); font-size:1.22rem; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase; text-decoration:none; }
     .nav-logo span { color:var(--text-dim); margin:0 0.5rem; }
     .nav-mid { display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; }
-    .nav-tag { font-family:var(--mono); font-size:0.7rem; color:var(--nav-fg); letter-spacing:0.1em; border:1px solid var(--border); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; }
+    .nav-tag { font-family:var(--mono); font-size:1.05rem; color:var(--nav-fg); letter-spacing:0.1em; border:1px solid var(--border); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; }
     .nav-tag:hover,.nav-tag.active { color:var(--accent); border-color:var(--accent); }
-    .nav-cta { font-family:var(--mono); font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase; background:var(--accent); color:var(--bg); border:1px solid var(--accent); padding:0.42rem 1.05rem; border-radius:2px; text-decoration:none; font-weight:500; }
+    .nav-cta { font-family:var(--mono); font-size:1.08rem; letter-spacing:0.12em; text-transform:uppercase; background:var(--accent); color:var(--bg); border:1px solid var(--accent); padding:0.42rem 1.05rem; border-radius:2px; text-decoration:none; font-weight:500; }
 
     main { padding:8rem 0 4rem; }
-    .crumb { font-family:var(--mono); font-size:0.7rem; color:var(--text-dim); letter-spacing:0.1em; margin-bottom:1rem; }
+    .crumb { font-family:var(--mono); font-size:1.05rem; color:var(--text-dim); letter-spacing:0.1em; margin-bottom:1rem; }
     .crumb a { color:var(--accent); text-decoration:none; }
-    .banner { display:none; background:var(--accent-dim); border:1px solid var(--accent); color:var(--text-bright); font-family:var(--mono); font-size:0.75rem; letter-spacing:0.05em; padding:0.85rem 1.1rem; border-radius:2px; margin-bottom:1.5rem; }
+    .banner { display:none; background:var(--accent-dim); border:1px solid var(--accent); color:var(--text-bright); font-family:var(--mono); font-size:1.13rem; letter-spacing:0.05em; padding:0.85rem 1.1rem; border-radius:2px; margin-bottom:1.5rem; }
     .banner.show { display:block; }
     h1 { font-family:var(--display); font-size:clamp(2.2rem,4vw,3rem); color:var(--text-bright); letter-spacing:0.02em; line-height:1; margin-bottom:0.5rem; }
-    .tier-badge { display:inline-block; font-family:var(--mono); font-size:0.62rem; letter-spacing:0.1em; text-transform:uppercase; padding:0.2rem 0.6rem; border-radius:2px; border:1px solid; margin-bottom:2rem; }
+    .tier-badge { display:inline-block; font-family:var(--mono); font-size:0.93rem; letter-spacing:0.1em; text-transform:uppercase; padding:0.2rem 0.6rem; border-radius:2px; border:1px solid; margin-bottom:2rem; }
     .tier-Essential { color:var(--ink-3); border-color:var(--border-2); }
     .tier-Assured { color:var(--accent); border-color:var(--accent); }
     .tier-Fortified { color:var(--gold); border-color:var(--gold); }
 
     .card { background:var(--surface); border:1px solid var(--border); padding:1.5rem 1.75rem; margin-bottom:1.5rem; }
-    .card h2 { font-family:var(--mono); font-size:0.72rem; color:var(--accent); letter-spacing:0.18em; text-transform:uppercase; margin-bottom:1.25rem; }
+    .card h2 { font-family:var(--mono); font-size:1.08rem; color:var(--accent); letter-spacing:0.18em; text-transform:uppercase; margin-bottom:1.25rem; }
     .row { display:flex; justify-content:space-between; gap:1rem; padding:0.6rem 0; border-bottom:1px solid var(--border); }
     .row:last-child { border-bottom:none; }
-    .row .k { font-family:var(--mono); font-size:0.66rem; color:var(--text-dim); letter-spacing:0.1em; text-transform:uppercase; }
-    .row .v { font-family:var(--mono); font-size:0.85rem; color:var(--text-bright); text-align:right; word-break:break-word; }
+    .row .k { font-family:var(--mono); font-size:0.99rem; color:var(--label); letter-spacing:0.1em; text-transform:uppercase; }
+    .row .v { font-family:var(--mono); font-size:1.22rem; color:var(--text-bright); text-align:right; word-break:break-word; }
     .v a { color:var(--accent); text-decoration:none; }
-    .copy-btn { font-family:var(--mono); font-size:0.6rem; background:transparent; border:1px solid var(--border); color:var(--text-dim); padding:0.1rem 0.45rem; cursor:pointer; border-radius:2px; margin-left:0.5rem; }
+    .copy-btn { font-family:var(--mono); font-size:0.9rem; background:transparent; border:1px solid var(--border); color:var(--text-dim); padding:0.1rem 0.45rem; cursor:pointer; border-radius:2px; margin-left:0.5rem; }
     .copy-btn:hover { color:var(--accent); border-color:var(--accent); }
-    .muted { color:var(--text-dim); font-family:var(--mono); font-size:0.78rem; }
+    .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.17rem; overflow-wrap:anywhere; }
     .actions { display:flex; gap:1rem; flex-wrap:wrap; margin-top:0.5rem; }
-    .btn-primary { display:inline-flex; align-items:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:0.78rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
-    .btn-secondary { display:inline-flex; align-items:center; gap:0.5rem; background:transparent; color:var(--text); font-family:var(--mono); font-size:0.78rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; border:1px solid var(--border); }
+    .btn-primary { display:inline-flex; align-items:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:1.17rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
+    .btn-secondary { display:inline-flex; align-items:center; gap:0.5rem; background:transparent; color:var(--text); font-family:var(--mono); font-size:1.17rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; border:1px solid var(--border); }
     .btn-secondary:hover { border-color:var(--accent); color:var(--accent); }
     .onchain-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:0.5rem; background:var(--text-dim); }
     .onchain-dot.ok { background:var(--accent); }
     .onchain-dot.bad { background:var(--warn); }
     .dev-tablewrap { overflow-x:auto; }
-    .dev-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:0.72rem; }
-    .dev-table th { text-align:left; color:var(--text-dim); font-weight:400; letter-spacing:0.1em; text-transform:uppercase; font-size:0.58rem; padding:0.4rem 0.6rem 0.4rem 0; border-bottom:1px solid var(--border); white-space:nowrap; }
+    .dev-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:1.08rem; }
+    .dev-table th { text-align:left; color:var(--label); font-weight:400; letter-spacing:0.1em; text-transform:uppercase; font-size:0.87rem; padding:0.4rem 0.6rem 0.4rem 0; border-bottom:1px solid var(--border); white-space:nowrap; }
     .dev-table td { padding:0.5rem 0.6rem 0.5rem 0; border-bottom:1px solid var(--border); color:var(--text-bright); white-space:nowrap; }
     .dev-table tr:last-child td { border-bottom:none; }
     .dev-table td.ok { color:var(--accent); }
@@ -320,10 +320,10 @@
                   ? '<p class="muted" style="margin-bottom:0.9rem">Share with verifiers to enable independent ' +
                     'verification. This whole document is hashed into the on-chain commitment; only that ' +
                     'hash is on-chain, never the document itself.</p>' +
-                    '<pre id="manifestJson" style="font-family:var(--mono);font-size:0.7rem;color:var(--text-bright);' +
+                    '<pre id="manifestJson" style="font-family:var(--mono);font-size:1.05rem;color:var(--text-bright);' +
                     'background:var(--bg);border:1px solid var(--border);padding:0.85rem;overflow-x:auto;' +
                     'white-space:pre-wrap;word-break:break-word;margin-bottom:0.8rem;">'+esc(manifestJson(s))+'</pre>' +
-                    '<button class="copy-btn" style="font-size:0.7rem;padding:0.35rem 0.8rem;" ' +
+                    '<button class="copy-btn" style="font-size:1.05rem;padding:0.35rem 0.8rem;" ' +
                     'onclick="copyManifest(this)">Copy JSON</button>'
                   : '<p class="muted">This shipment predates ShipmentConfigV1, so it has no canonical ' +
                     'configuration document. Its on-chain commitment cannot be independently recomputed.</p>') +

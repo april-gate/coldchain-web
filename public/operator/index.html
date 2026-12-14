@@ -11,28 +11,28 @@
   <style>
     :root { --mono:'Share Tech Mono',monospace; --display:'Bebas Neue',sans-serif; --body:'DM Sans',sans-serif; }
     *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
-    body { background:var(--bg); color:var(--text); font-family:var(--body); font-weight:300; line-height:1.7; }
+    body { background:var(--bg); color:var(--text); font-family:var(--body); font-weight:400; line-height:1.7; }
     .container { max-width:1100px; margin:0 auto; padding:0 2rem; position:relative; z-index:1; }
 
     /* NAV (shared structure — matches the site) */
     nav { position:fixed; top:0; left:0; right:0; z-index:100; padding:1.2rem 2rem; display:flex; align-items:center; justify-content:space-between; background:var(--nav-bg); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); }
-    .nav-logo { font-family:var(--mono); font-size:0.85rem; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase; text-decoration:none; }
+    .nav-logo { font-family:var(--mono); font-size:1.22rem; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase; text-decoration:none; }
     .nav-logo span { color:var(--text-dim); margin:0 0.5rem; }
     .nav-mid { display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; }
-    .nav-tag { font-family:var(--mono); font-size:0.7rem; color:var(--nav-fg); letter-spacing:0.1em; border:1px solid var(--border); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; transition:color 0.2s,border-color 0.2s; }
+    .nav-tag { font-family:var(--mono); font-size:1.05rem; color:var(--nav-fg); letter-spacing:0.1em; border:1px solid var(--border); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; transition:color 0.2s,border-color 0.2s; }
     .nav-tag:hover { color:var(--accent); border-color:var(--accent); }
     .nav-tag.active { color:var(--accent); border-color:var(--accent); }
-    .nav-cta { font-family:var(--mono); font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase; background:var(--accent); color:var(--bg); border:1px solid var(--accent); padding:0.42rem 1.05rem; border-radius:2px; text-decoration:none; font-weight:500; }
+    .nav-cta { font-family:var(--mono); font-size:1.08rem; letter-spacing:0.12em; text-transform:uppercase; background:var(--accent); color:var(--bg); border:1px solid var(--accent); padding:0.42rem 1.05rem; border-radius:2px; text-decoration:none; font-weight:500; }
 
     /* PAGE */
     main { padding:8rem 0 4rem; position:relative; z-index:1; }
     .page-head { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:1.5rem; margin-bottom:2.5rem; }
     h1 { font-family:var(--display); font-size:clamp(2.5rem,5vw,3.5rem); color:var(--text-bright); letter-spacing:0.02em; line-height:1; }
-    .subtitle { font-family:var(--mono); font-size:0.8rem; color:var(--text-dim); letter-spacing:0.1em; margin-top:0.6rem; }
-    .btn-primary { display:inline-flex; align-items:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:0.8rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.85rem 1.75rem; text-decoration:none; border:none; cursor:pointer; transition:filter 0.2s,transform 0.2s; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
+    .subtitle { font-family:var(--mono); font-size:1.2rem; color:var(--text-dim); letter-spacing:0.1em; margin-top:0.6rem; }
+    .btn-primary { display:inline-flex; align-items:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:1.2rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.85rem 1.75rem; text-decoration:none; border:none; cursor:pointer; transition:filter 0.2s,transform 0.2s; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
     .btn-primary:hover { filter:brightness(1.06); transform:translateY(-1px); }
     .head-actions { display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; }
-    .btn-secondary { display:inline-flex; align-items:center; gap:0.5rem; background:transparent; color:var(--text); font-family:var(--mono); font-size:0.8rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.85rem 1.5rem; text-decoration:none; border:1px solid var(--border); cursor:pointer; transition:border-color 0.2s,color 0.2s; }
+    .btn-secondary { display:inline-flex; align-items:center; gap:0.5rem; background:transparent; color:var(--text); font-family:var(--mono); font-size:1.2rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.85rem 1.5rem; text-decoration:none; border:1px solid var(--border); cursor:pointer; transition:border-color 0.2s,color 0.2s; }
     .btn-secondary:hover { border-color:var(--accent); color:var(--accent); }
 
     /* LIST */
@@ -40,28 +40,28 @@
     .ship-card { display:grid; grid-template-columns:1.4fr repeat(4,1fr) auto; gap:1rem; align-items:center; background:var(--surface); border:1px solid var(--border); padding:1.25rem 1.5rem; transition:border-color 0.2s; }
     .ship-card:hover { border-color:var(--accent); }
     .sc-name { font-family:var(--display); font-size:1.5rem; color:var(--text-bright); letter-spacing:0.02em; line-height:1; }
-    .sc-sub { font-family:var(--mono); font-size:0.62rem; color:var(--text-dim); letter-spacing:0.08em; margin-top:0.4rem; display:flex; align-items:center; gap:0.4rem; }
-    .sc-k { font-family:var(--mono); font-size:0.58rem; color:var(--text-dim); letter-spacing:0.12em; text-transform:uppercase; margin-bottom:0.25rem; }
-    .sc-v { font-family:var(--mono); font-size:0.82rem; color:var(--text); }
-    .tier-badge { display:inline-block; font-family:var(--mono); font-size:0.6rem; letter-spacing:0.1em; text-transform:uppercase; padding:0.2rem 0.55rem; border-radius:2px; border:1px solid; }
+    .sc-sub { font-family:var(--mono); font-size:0.93rem; color:var(--text-dim); letter-spacing:0.08em; margin-top:0.4rem; display:flex; align-items:center; gap:0.4rem; }
+    .sc-k { font-family:var(--mono); font-size:0.87rem; color:var(--label); letter-spacing:0.12em; text-transform:uppercase; margin-bottom:0.25rem; }
+    .sc-v { font-family:var(--mono); font-size:1.21rem; color:var(--text); }
+    .tier-badge { display:inline-block; font-family:var(--mono); font-size:0.9rem; letter-spacing:0.1em; text-transform:uppercase; padding:0.2rem 0.55rem; border-radius:2px; border:1px solid; }
     .tier-Essential { color:var(--ink-3); border-color:var(--border-2); }
     .tier-Assured   { color:var(--accent); border-color:var(--accent); }
     .tier-Fortified { color:var(--gold); border-color:var(--gold); }
-    .copy-btn { font-family:var(--mono); font-size:0.6rem; background:transparent; border:1px solid var(--border); color:var(--text-dim); padding:0.1rem 0.4rem; cursor:pointer; border-radius:2px; }
+    .copy-btn { font-family:var(--mono); font-size:0.9rem; background:transparent; border:1px solid var(--border); color:var(--text-dim); padding:0.1rem 0.4rem; cursor:pointer; border-radius:2px; }
     .copy-btn:hover { color:var(--accent); border-color:var(--accent); }
-    .view-link { font-family:var(--mono); font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--accent); text-decoration:none; border:1px solid var(--accent); padding:0.4rem 0.9rem; border-radius:2px; }
+    .view-link { font-family:var(--mono); font-size:1.05rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--accent); text-decoration:none; border:1px solid var(--accent); padding:0.4rem 0.9rem; border-radius:2px; }
     .view-link:hover { background:var(--accent-dim); }
     .card-links { display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
 
     .empty { text-align:center; padding:4rem 2rem; border:1px dashed var(--border); background:var(--surface); }
-    .empty p { font-family:var(--mono); font-size:0.85rem; color:var(--text-dim); letter-spacing:0.05em; margin-bottom:1.75rem; }
-    .status-line { font-family:var(--mono); font-size:0.72rem; color:var(--text-dim); letter-spacing:0.08em; margin-bottom:1.25rem; }
+    .empty p { font-family:var(--mono); font-size:1.22rem; color:var(--text-dim); letter-spacing:0.05em; margin-bottom:1.75rem; }
+    .status-line { font-family:var(--mono); font-size:1.08rem; color:var(--text-dim); letter-spacing:0.08em; margin-bottom:1.25rem; }
 
     @media (max-width:820px) {
       .ship-card { grid-template-columns:1fr 1fr; }
       .nav-mid .nav-tag { display:none; }
     }
-    .type-tag { font-family:var(--mono); font-size:0.58rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--accent); border:1px solid var(--accent); padding:0.05rem 0.4rem; border-radius:2px; vertical-align:middle; margin-left:0.35rem; }
+    .type-tag { font-family:var(--mono); font-size:0.87rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--accent); border:1px solid var(--accent); padding:0.05rem 0.4rem; border-radius:2px; vertical-align:middle; margin-left:0.35rem; }
   </style>
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js"></script>
