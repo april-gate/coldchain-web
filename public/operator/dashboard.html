@@ -149,7 +149,8 @@
  *   • Solana devnet, read straight from the browser: the shipment account, its
  *     devices, and every proof the DEVICES submitted. The devices reach
  *     consensus and send each interval's proof to Solana themselves, with
- *     their verdict (devices reporting / devices in agreement). This page only
+ *     the round's facts (NR devices responded, NC compliant, integrity flag),
+ *     judged by the rule committed in the shipment's config (n_min). This page only
  *     reads that verdict; nothing here or on the backend makes or changes it.
  *   • D1 telemetry via /api/readings, scoped to this shipment only. It never
  *     decides compliance; it explains a failed interval (which device went
@@ -184,6 +185,7 @@
     compliant:      { cls: "v-ok",   icon: "✓", label: "Compliant" },
     excursion:      { cls: "v-exc",  icon: "✕", label: "Excursion" },
     device_missing: { cls: "v-miss", icon: "!", label: "Device not reporting" },
+    integrity:      { cls: "v-exc",  icon: "✕", label: "Integrity event" },
     anchored:       { cls: "v-anch", icon: "✓", label: "Anchored" }
   };
 
@@ -454,11 +456,22 @@
     readingsLoaded = true;
   }
 
+  /** n_min from the committed config (v3.2). Older configs: every device must respond (the verifier's default). */
+  function committedNMin() {
+    try {
+      var c = meta && meta.config_json ? JSON.parse(meta.config_json) : null;
+      return c && c.version === "v3.2" && Number.isInteger(Number(c.n_min)) ? Number(c.n_min) : null;
+    } catch (e) { return null; }
+  }
+
   /** Every proof with the devices' verdict, decoded and chain-replayed by the shared verifier. */
   async function loadProofs() {
     try {
       var mod = await import("/assets/aprilgate.js");
-      var v = await mod.verifyShipment(shipmentId, { historyUrl: "/api/chain/history" });
+      var opts = { historyUrl: "/api/chain/history" };
+      var nMin = committedNMin();
+      if (nMin != null) opts.nMin = nMin;
+      var v = await mod.verifyShipment(shipmentId, opts);
       if (v.status === "ERROR") throw new Error(v.detail);
       verdict = v;
       proofsError = null;
@@ -714,7 +727,7 @@
     var w = Math.max(2, (iv * 1000 / (dom.t1 - dom.t0)) * (W - PADL - PADR) - 1);
     var svg = '<svg class="strip" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
       '<rect x="' + PADL + '" y="6" width="' + (W - PADL - PADR) + '" height="' + (H - 12) + '" fill="var(--bg)" stroke="var(--border)" vector-effect="non-scaling-stroke"/>';
-    var col = { compliant: "#0ca30c", excursion: "#d03b3b", device_missing: "#fab219", anchored: "var(--accent)" };
+    var col = { compliant: "#0ca30c", excursion: "#d03b3b", device_missing: "#fab219", integrity: "#d03b3b", anchored: "var(--accent)" };
     ps.forEach(function (p) {
       var x = dom.x(p.time * 1000) - w / 2;
       svg += '<rect x="' + Math.max(PADL, x).toFixed(1) + '" y="8" width="' + w.toFixed(1) + '" height="' + (H - 16) + '" fill="' + col[p.verdict] + '"/>';
@@ -756,8 +769,9 @@
     var counted = ps.length && ps[0].verdict !== "anchored";
     var key = '<div class="vkey">' +
       (counted
-        ? '<span class="v-ok"><i></i>✓ Compliant (all devices reported and agreed)</span>' +
-          '<span class="v-exc"><i></i>✕ Excursion (all reported, not all agreed)</span>' +
+        ? '<span class="v-ok"><i></i>✓ Compliant (all devices responded, all compliant)</span>' +
+          '<span class="v-exc"><i></i>✕ Excursion or device fault (not all compliant)</span>' +
+          (ps.some(function (p) { return p.verdict === "integrity"; }) ? '<span class="v-exc"><i></i>✕ Integrity event</span>' : "") +
           '<span class="v-miss"><i></i>! Device not reporting</span><span><i style="background:var(--bg);border:1px solid var(--border)"></i>No proof</span>'
         : '<span class="v-anch"><i></i>Compliant reading anchored (legacy program)</span>') +
       (hasRange() ? '<span><i style="background:var(--accent);opacity:0.25"></i>Target ' + esc(rangeText()) + "</span>" : "") +
@@ -787,8 +801,9 @@
       proofs().forEach(function (q) { var d = Math.abs(q.time * 1000 - t); if (d < bd) { bd = d; p = q; } });
       if (p && bd <= iv * 0.6) {
         var V = VERDICT[p.verdict];
-        html += "<div>" + V.icon + " " + esc(V.label) + (p.reporting != null ? " · " + p.reporting + " reporting, " + p.agreeing + " agreeing" : "") + "</div>";
+        html += "<div>" + V.icon + " " + esc(V.label) + (p.reporting != null ? " · " + p.reporting + " of " + expectedN() + " responded, " + p.agreeing + " compliant" : "") + "</div>";
         if (p.verdict === "excursion" || p.verdict === "device_missing") html += '<div class="k">' + esc(diagnosisText(p)) + "</div>";
+        if (p.verdict === "integrity") html += '<div class="k">A device reported an integrity event (tamper or moved).</div>';
       } else if (proofs().length) html += "<div>No proof for this time</div>";
       devices().forEach(function (d) {
         var best = null, bd2 = Infinity;
@@ -828,11 +843,11 @@
       }
       if (p.verdict !== "compliant") items.push({ kind: p.verdict, p: p });
     }
-    var counts = { excursion: 0, device_missing: 0, gap: 0 };
+    var counts = { excursion: 0, device_missing: 0, integrity: 0, gap: 0 };
     items.forEach(function (it) { counts[it.kind]++; });
     var ok = ps.filter(function (p) { return p.verdict === "compliant"; }).length;
-    var summary = ok + " of " + ps.length + " intervals compliant · " + counts.excursion + " excursion · " +
-      counts.device_missing + " device not reporting · " + counts.gap + " gap" + (counts.gap === 1 ? "" : "s") + " with no proof";
+    var summary = ok + " of " + ps.length + " intervals compliant · " + counts.excursion + " excursion or fault · " +
+      counts.device_missing + " device not reporting · " + (counts.integrity ? counts.integrity + " integrity event · " : "") + counts.gap + " gap" + (counts.gap === 1 ? "" : "s") + " with no proof";
     var list = items.slice().reverse().slice(0, 100).map(function (it) {
       if (it.kind === "gap") {
         return '<li><span class="badge" style="--vc:var(--text-dim)">No proof</span><span class="when">' +
@@ -842,13 +857,13 @@
       var V = VERDICT[it.kind], p = it.p;
       return '<li class="' + V.cls + '"><span class="badge">' + esc(V.label) + '</span><span class="when">' +
         esc(fmtDateTime(p.time * 1000)) + " · " + esc(fmtClock(p.time * 1000)) + " · " + p.reporting + " of " + N +
-        " reporting, " + p.agreeing + " in agreement</span>" +
-        '<span class="why">' + esc(diagnosisText(p)) + "</span>" +
+        " responded, " + p.agreeing + " compliant</span>" +
+        '<span class="why">' + esc(p.verdict === "integrity" ? "A device reported an integrity event (tamper or moved)." : diagnosisText(p)) + "</span>" +
         '<span class="src">Verdict: the devices, on Solana (proof #' + p.sequence + "). Cause: April Gate telemetry.</span></li>";
     }).join("");
     card.innerHTML = '<h2>Intervals <span class="note">' + esc(summary) + "</span></h2>" +
       (items.length ? '<ul class="intervals">' + list + "</ul>"
-                    : '<p class="muted">Every interval so far is compliant: all ' + N + " device" + (N === 1 ? "" : "s") + " reported and agreed.</p>");
+                    : '<p class="muted">Every interval so far is compliant: all ' + N + " device" + (N === 1 ? "" : "s") + " responded and were compliant.</p>");
   }
 
   function renderTable() {

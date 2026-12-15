@@ -127,6 +127,9 @@
     ol.windows .t { flex: 1; min-width: 0; }
     ol.windows .n { color: var(--ink-2); white-space: nowrap; }
     ol.windows li .info { align-self: center; }
+    ol.windows .r { display: block; color: var(--ink-2); font-size: 0.95em; }
+    ol.windows li.fail .r { color: inherit; }
+    #covNote .rule { display: block; font-weight: 700; margin-bottom: 0.2rem; }
 
     .spinner { display: inline-block; width: 0.8rem; height: 0.8rem; border: 2px solid currentColor; border-right-color: transparent;
       border-radius: 50%; animation: spin 0.7s linear infinite; margin-right: 0.5rem; vertical-align: -1px; }
@@ -315,7 +318,8 @@
     import { verifyShipment } from '/assets/aprilgate.js';
     // Canonicalization is a public, dependency-free module served as-is, so a
     // third party can fetch it and reproduce any commitment without trusting us.
-    import { SUPPORTED_CONFIG_VERSIONS, TRACEABILITY_KEYS, configCommitmentHex } from '/shared/shipment-config.js';
+    import { SUPPORTED_CONFIG_VERSIONS, TRACEABILITY_KEYS, configCommitmentHex,
+             complianceRule, ruleText, proofResult } from '/shared/shipment-config.js';
 
     const $ = (id) => document.getElementById(id);
     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
@@ -354,8 +358,12 @@
      * server-side rate limiting.
      */
     let validatedPda = null;
-    function setValidated(pda) {
+    // The compliance rule committed in the validated config (v3.2: tier + n_min;
+    // v3.0/v3.1: every device must respond). null for older configs.
+    let validatedRule = null;
+    function setValidated(pda, rule = null) {
       validatedPda = pda;
+      validatedRule = pda ? rule : null;
       const ok = !!pda;
       $('verifyBtn').disabled = !ok;
       $('gateInfo').hidden = ok;
@@ -384,7 +392,8 @@
 
       let verdict;
       try {
-        verdict = await verifyShipment(input, { historyUrl: '/api/chain/history' });
+        verdict = await verifyShipment(input, { historyUrl: '/api/chain/history',
+                                                ...(validatedRule && { nMin: validatedRule.nMin }) });
       } catch (e) {
         verdict = { status: 'ERROR', shipment: input, proofCount: 0,
                     detail: 'Verification could not run: ' + (e?.message || e) };
@@ -467,7 +476,7 @@
 
         const wrongShipment = doc.shipment_id && doc.shipment_id !== pda;
         const match = computed === chainHex;
-        setValidated(match && !wrongShipment ? pda : null);
+        setValidated(match && !wrongShipment ? pda : null, complianceRule(doc));
 
         // Traceability fields (v2.0+, optional). Shown only if present.
         const TRACE_LABELS = { traceability_lot_code: 'Lot code', product: 'Product', quantity: 'Quantity', quantity_unit: 'Unit' };
@@ -577,13 +586,15 @@
     }
 
     /**
-     * One proof per recording interval; the verdict is decided by the devices
-     * and read here straight from Solana. Compliant ONLY when every device on
-     * the shipment reported and all agreed (N/N). Consecutive intervals of
-     * the same kind are shown as one line.
+     * One proof per round, submitted to Solana by the devices with the round's
+     * facts: NR (responded), NC (compliant), integrity flag. Each line applies
+     * the rule committed in the shipment's config to those facts. Consecutive
+     * rounds with identical facts are shown as one line. Reason codes are never
+     * shown: they stay private unless revealed in a dispute.
      */
     function renderVerdictCoverage(verdict, list, note) {
       const N = verdict.expectedDevices || 0;
+      const rule = validatedRule || { tier: 'essential', nMin: N, devices: N };
       const ps = verdict.proofs.slice().sort((a, b) => a.time - b.time);
       const gaps = [];
       for (let i = 1; i < ps.length; i++) if (ps[i].time > ps[i - 1].time) gaps.push(ps[i].time - ps[i - 1].time);
@@ -591,38 +602,33 @@
       const interval = gaps.length ? gaps[Math.floor(gaps.length / 2)] : REPORTING_INTERVAL_S;
       const brk = Math.max(4 * interval, 60);
 
+      const facts = (p) => ({ reporting: p.reporting, agreeing: p.agreeing, integrity: p.integrity || 0 });
+      const key = (p) => p.reporting + '/' + p.agreeing + '/' + (p.integrity || 0);
       const segs = [];
       for (const p of ps) {
         const s = segs[segs.length - 1];
-        if (s && s.kind === p.verdict && p.time - s.to <= brk) {
-          s.to = p.time; s.n++;
-          s.minRep = Math.min(s.minRep, p.reporting); s.minAgree = Math.min(s.minAgree, p.agreeing);
-        } else {
-          if (s && p.time - s.to > brk) segs.push({ kind: 'silent', from: s.to, to: p.time });
-          segs.push({ kind: p.verdict, from: p.time, to: p.time, n: 1, minRep: p.reporting, minAgree: p.agreeing });
+        if (s && s.key === key(p) && p.time - s.to <= brk) { s.to = p.time; s.n++; }
+        else {
+          if (s && p.time - s.to > brk) segs.push({ silent: true, from: s.to, to: p.time });
+          segs.push({ key: key(p), res: proofResult(facts(p), rule), from: p.time, to: p.time, n: 1 });
         }
       }
 
-      const cnt = (s) => s.n + ' interval' + (s.n === 1 ? '' : 's');
+      const MARK = { compliant: '✓', excursion: '✕', device_missing: '!', integrity: '✕' };
+      const cnt = (s) => s.n + ' proof' + (s.n === 1 ? '' : 's');
       list.innerHTML = segs.length ? segs.map((s) => {
-        if (s.kind === 'compliant') return li('', '✓', fmtRange(s.from, s.to), cnt(s));
-        if (s.kind === 'excursion')
-          return li('bad fail', '✕', 'Excursion · ' + fmtRange(s.from, s.to), cnt(s), N === 1
-            ? 'The device reported a temperature outside the agreed range.'
-            : 'All ' + N + ' devices reported; ' + (s.minAgree === 0 ? 'none' : 'as few as ' + s.minAgree + ' of ' + N) + ' were in range.');
-        if (s.kind === 'device_missing')
-          return li('bad fail', '!', 'Device not reporting · ' + fmtRange(s.from, s.to), cnt(s),
-            'As few as ' + s.minRep + ' of ' + N + ' devices reported.');
-        return li('bad', '–', 'No proof · ' + fmtRange(s.from, s.to), fmtDur(s.to - s.from),
-          'No device submitted a proof during this time.');
+        if (s.silent) return li('bad', '–', fmtRange(s.from, s.to) + '<span class="r">No proof submitted</span>', fmtDur(s.to - s.from));
+        const ok = s.res.verdict === 'compliant';
+        return li(ok ? '' : 'bad fail', MARK[s.res.verdict], fmtRange(s.from, s.to) + '<span class="r">' + esc(s.res.text) + '</span>', cnt(s));
       }).join('') : li('', '–', 'No proofs yet.');
 
-      const ok = ps.filter(p => p.verdict === 'compliant').length;
-      note.textContent = ok + ' of ' + ps.length + ' intervals compliant';
+      const ok = ps.filter(p => proofResult(facts(p), rule).verdict === 'compliant').length;
+      note.innerHTML = '<span class="rule">' + esc(ruleText(rule)) + '</span>' +
+        ok + ' of ' + ps.length + ' proofs compliant';
       note.hidden = false;
       $('covInfo').setAttribute('data-tip', 'One proof ' + fmtEvery(interval) + ', submitted to Solana by the devices themselves. ' +
-        (N === 1 ? 'An interval is compliant only when the device read a temperature within range.'
-                 : 'An interval is compliant only when all ' + N + ' devices on the shipment reported and agreed.'));
+        'Each records how many devices responded, how many were compliant, and whether any reported an integrity event (tamper or moved). ' +
+        'The result applies the rule committed in this shipment\'s configuration.');
     }
 
     /** Monitoring window from April Gate telemetry (off-chain): first/last reading. */

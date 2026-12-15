@@ -16,17 +16,20 @@ import { shipmentPda } from "./pdas";
 export type VerdictStatus = "VALID" | "TAMPERED" | "NOT_FOUND" | "ERROR";
 
 /**
- * One interval's verdict, as the DEVICES decided it. The devices reach
- * consensus and submit the proof to Solana themselves; nothing here (or on
- * April Gate's backend) makes or changes a verdict — we only read it.
+ * One round's result. The devices submit each proof to Solana themselves with
+ * the round's facts: NR (devices that responded), NC (devices compliant) and
+ * an integrity flag. The result comes from applying the compliance rule
+ * committed in the shipment's config (n_min; Essential: n_min = every device)
+ * to those facts — nothing here or on April Gate's backend changes them.
  *
- *   compliant       every device on the shipment reported, and all agreed (5/5)
- *   excursion       every device reported, fewer agreed     (5 reporting, 4 agreeing)
- *   device_missing  fewer devices reported than are on the shipment (4 of 5)
+ *   compliant       NR >= n_min, NC = NR, no integrity event      (5/5, 5 compliant)
+ *   excursion       NR >= n_min, NC < NR: excursion or device fault (5/5, 4 compliant)
+ *   device_missing  NR < n_min: a device didn't report             (4 of 5)
+ *   integrity       a device reported an integrity event (tamper or moved)
  *   anchored        legacy program: no counts on-chain. That firmware anchored
  *                   compliant readings only, so these stand as compliant.
  */
-export type ProofVerdict = "compliant" | "excursion" | "device_missing" | "anchored";
+export type ProofVerdict = "compliant" | "excursion" | "device_missing" | "integrity" | "anchored";
 
 export interface ProofRecord {
   sequence: number;
@@ -35,6 +38,7 @@ export interface ProofRecord {
   device?: string; // base58 key of the submitting device (Option A)
   reporting?: number;
   agreeing?: number;
+  integrity?: number; // 0/1; absent on proofs made before the flag existed
   verdict: ProofVerdict;
 }
 
@@ -45,11 +49,22 @@ export interface ShipmentDevice {
   proofCount: number; // proofs this device submitted
 }
 
-/** The rule: compliant only when reporting = agreeing = devices on the shipment. */
-export function classifyProof(reporting: number | undefined, agreeing: number | undefined, expected: number | undefined): ProofVerdict {
+/**
+ * The committed rule applied to one proof (same logic as proofResult() in
+ * public/shared/shipment-config.js). `nMin` defaults to every device on the
+ * shipment — the Essential rule, and the rule of configs before v3.2.
+ */
+export function classifyProof(
+  reporting: number | undefined,
+  agreeing: number | undefined,
+  expected: number | undefined,
+  integrity: number = 0,
+  nMin: number | undefined = expected
+): ProofVerdict {
   if (reporting == null || agreeing == null || !expected) return "anchored";
-  if (reporting < expected) return "device_missing";
-  return agreeing >= expected ? "compliant" : "excursion";
+  if (integrity) return "integrity";
+  if (reporting < (nMin ?? expected)) return "device_missing";
+  return agreeing >= reporting ? "compliant" : "excursion";
 }
 
 export interface Verdict {
@@ -79,6 +94,9 @@ export interface VerifyOptions {
   // Same-origin history proxy (functions/api/chain/history.js), e.g.
   // "/api/chain/history". Falls back to rpcUrl when absent or unavailable.
   historyUrl?: string;
+  // n_min from the shipment's committed config (v3.2). Omitted: every device
+  // on the shipment must respond (Essential, and every config before v3.2).
+  nMin?: number;
 }
 
 const DEFAULT_RPC = "https://api.devnet.solana.com";
@@ -213,7 +231,8 @@ export async function verifyShipment(
           device: p.deviceKey?.toBase58(),
           reporting: p.devicesReporting,
           agreeing: p.devicesInAgreement,
-          verdict: classifyProof(p.devicesReporting, p.devicesInAgreement, expectedDevices),
+          integrity: p.integrityFlag,
+          verdict: classifyProof(p.devicesReporting, p.devicesInAgreement, expectedDevices, p.integrityFlag ?? 0, opts.nMin ?? expectedDevices),
         })),
         ...shape,
         activityTimes,

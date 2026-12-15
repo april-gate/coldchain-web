@@ -41,6 +41,7 @@ import {
 } from "@solana/web3.js";
 import {
   CONFIG_VERSION_FOR,
+  validateComplianceRule,
   configCommitment,
 } from "../../../public/shared/shipment-config.js";
 import {
@@ -66,7 +67,6 @@ const SYSTEM_PROGRAM_ID = new PublicKey("11111111111111111111111111111111");
 // Public devnet RPC blocks Cloudflare's edge IPs, so a dedicated endpoint
 // (env.SOLANA_RPC_URL — Helius/QuickNode/Alchemy devnet) is required in prod.
 const DEFAULT_RPC_URL = "https://api.devnet.solana.com";
-const TIER_MIN_DEVICES = { Essential: 1, Assured: 4, Fortified: 4 };
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const json = (body, status = 200) =>
@@ -139,11 +139,11 @@ export async function onRequestPost({ request, env, data: ctxData }) {
 
   // ── Validate mandatory fields (mirror the client) ──
   const name = clean(data.name, 100);
-  const tier = clean(data.tier, 20);
   if (!name) return json({ ok: false, error: (isMonitor ? "Monitor" : "Shipment") + " name is required." }, 200);
-  if (!TIER_MIN_DEVICES[tier]) {
-    return json({ ok: false, error: "Tier must be Essential, Assured, or Fortified." }, 200);
-  }
+  // Config v3.2 commits the compliance rule. Essential is the only tier: every
+  // device must respond and be compliant, so n_min follows the device count.
+  // The form sends neither; a caller that does must agree with the rule.
+  const tier = (clean(data.tier, 20) || "essential").toLowerCase();
   const tempMin = data.temp_c_min == null || data.temp_c_min === "" ? null : Number(data.temp_c_min);
   const tempMax = data.temp_c_max == null || data.temp_c_max === "" ? null : Number(data.temp_c_max);
   if (tempMin === null || tempMax === null || Number.isNaN(tempMin) || Number.isNaN(tempMax)) {
@@ -159,9 +159,11 @@ export async function onRequestPost({ request, env, data: ctxData }) {
   if (!Number.isInteger(numDevices) || numDevices < 1 || numDevices > MAX_DEVICES) {
     return json({ ok: false, error: `Number of devices must be between 1 and ${MAX_DEVICES}.` }, 200);
   }
-  if (numDevices < TIER_MIN_DEVICES[tier]) {
-    return json({ ok: false, error: "Assured and Fortified tiers require a minimum of 4 devices." }, 200);
-  }
+  const nMin = data.n_min == null || data.n_min === "" ? numDevices : Number(data.n_min);
+  const ruleError = validateComplianceRule(tier, nMin, numDevices);
+  if (ruleError) return json({ ok: false, error: ruleError }, 200);
+  // D1 keeps the display form ("Essential") for the portal's tier badges.
+  const tierLabel = "Essential";
   // Legacy duration_days column (NOT NULL): the shipment's duration bucket in
   // days, 0 for an open-ended monitor. The anchored config carries the bucket.
   const durationDays = isMonitor
@@ -240,6 +242,7 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       name, tier,
       temp_c_min: tempMin, temp_c_max: tempMax,
       num_devices: numDevices,
+      n_min: nMin,
       reading_interval_min: v3.fields.reading_interval_min,
       anchor_cadence: v3.fields.anchor_cadence,
       ...(isMonitor
@@ -306,7 +309,7 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       step,
       error: `On-chain create_shipment failed (${step}): ` + (err && err.message ? err.message : String(err)),
       rpc_url_configured: !!(env.SOLANA_RPC_URL),
-      shipment: { name, tier, temp_c_min: tempMin, temp_c_max: tempMax, num_devices: numDevices, duration_days: durationDays, origin, destination, notes },
+      shipment: { name, tier: tierLabel, temp_c_min: tempMin, temp_c_max: tempMax, num_devices: numDevices, duration_days: durationDays, origin, destination, notes },
     }, 200);
   }
 
@@ -321,7 +324,7 @@ export async function onRequestPost({ request, env, data: ctxData }) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', datetime('now'))`
     )
       .bind(
-        shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
+        shipmentId, name, tierLabel, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
         authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID, orgId
       )
@@ -353,7 +356,7 @@ export async function onRequestPost({ request, env, data: ctxData }) {
     });
   }
 
-  await audit(env, auth, "create_deployment", shipmentId, { type, tier, num_devices: numDevices });
+  await audit(env, auth, "create_deployment", shipmentId, { type, tier, n_min: nMin, num_devices: numDevices });
   return json({
     ok: true,
     shipment_id: shipmentId,

@@ -48,11 +48,10 @@ const EXPECTED_STRING =
 const EXPECTED_SHA256 =
   "1922073e5ba28416fc0006bb2240af0f8749bfd4b89f058bd63eb7f37cbbfe1b";
 
-test("v1.0 and v2.0 are still supported; new shipments are created as v3.0", () => {
-  // v1.0 / v2.0 shipments are anchored on devnet and used in demos. Never drop them.
-  assert.ok(SUPPORTED_CONFIG_VERSIONS.includes("v1.0"));
-  assert.ok(SUPPORTED_CONFIG_VERSIONS.includes("v2.0"));
-  assert.equal(CONFIG_VERSION_FOR.shipment, "v3.0");
+test("v1.0 through v3.1 are still supported; new shipments are created as v3.2", () => {
+  // Older shipments are anchored on devnet and used in demos. Never drop them.
+  for (const v of ["v1.0", "v2.0", "v3.0", "v3.1"]) assert.ok(SUPPORTED_CONFIG_VERSIONS.includes(v));
+  assert.equal(CONFIG_VERSION_FOR.shipment, "v3.2");
 });
 
 test("canonicalizes the pinned document to the exact expected string", () => {

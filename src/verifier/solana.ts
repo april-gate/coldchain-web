@@ -1,7 +1,11 @@
 import { Connection, PublicKey } from "@solana/web3.js";
-import { Program, AnchorProvider, Idl } from "@coral-xyz/anchor";
+import { Program, AnchorProvider, Idl, BorshCoder } from "@coral-xyz/anchor";
 import legacyIdl from "../idl/device_registry.json";
 import optionAIdl from "../idl/device_registry_option_a.json";
+// The Option A program before its integrity_flag upgrade (2026-12-15).
+// ProofSubmitted events emitted before the upgrade are one byte shorter (no
+// integrity_flag) and only decode with this layout.
+import optionAPreIntegrityIdl from "../idl/device_registry_option_a_pre_integrity.json";
 import { PROGRAM_ID } from "./pdas";
 
 /**
@@ -49,6 +53,7 @@ export interface ProofAccount {
   timestamp?: bigint; // device reading time (unix seconds) from the ProofEntry
   devicesReporting?: number;
   devicesInAgreement?: number;
+  integrityFlag?: number; // 0/1; absent on proofs made before the flag existed
 }
 
 export function makeReadOnlyProgram(rpcUrl: string, programId: string = LEGACY_PROGRAM_ID): Program {
@@ -169,18 +174,28 @@ export function decodeProofs(
   shipment: PublicKey,
   txs: ChainTx[]
 ): ProofAccount[] {
-  const coder = (program as any).coder.events;
+  const coders = [(program as any).coder.events];
+  if (program.programId.toBase58() === CURRENT_PROGRAM_ID) {
+    coders.push(new BorshCoder(optionAPreIntegrityIdl as Idl).events);
+  }
+  // Newest layout first: a pre-upgrade event is too short for it and throws,
+  // so it falls through to the older layout. Never the other way round: the
+  // old layout would read a new event without error but misplace its fields.
+  const decode = (b64: string): any => {
+    for (const c of coders) {
+      try {
+        const ev = c.decode(b64);
+        if (ev) return ev;
+      } catch { /* try the next layout */ }
+    }
+    return null;
+  };
   const proofs: ProofAccount[] = [];
   for (const tx of txs) {
     for (const line of tx.logs) {
       const m = line.match(/^Program data: (.+)$/);
       if (!m) continue;
-      let ev: any;
-      try {
-        ev = coder.decode(m[1]);
-      } catch {
-        continue;
-      }
+      const ev = decode(m[1]);
       if (!ev || String(ev.name).toLowerCase() !== "proofsubmitted") continue;
       const d = ev.data;
       // Anchor versions differ on snake_case vs camelCase event field names.
@@ -189,6 +204,7 @@ export function decodeProofs(
       const timestamp = pick("timestamp", "timestamp");
       const reporting = pick("devices_reporting", "devicesReporting");
       const agreeing = pick("devices_in_agreement", "devicesInAgreement");
+      const integrity = pick("integrity_flag", "integrityFlag");
       proofs.push({
         shipment,
         commitment: Array.from(d.commitment as ArrayLike<number>),
@@ -199,6 +215,7 @@ export function decodeProofs(
           timestamp: BigInt(timestamp.toString()),
           devicesReporting: Number(reporting),
           devicesInAgreement: Number(agreeing),
+          ...(integrity != null && { integrityFlag: Number(integrity) }),
         }),
       });
     }

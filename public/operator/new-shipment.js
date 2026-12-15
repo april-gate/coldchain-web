@@ -5,17 +5,11 @@ import {
 } from "/shared/deployment-options.js";
 import { generateProvisioningKey, fingerprintShort } from "/shared/provisioning.js";
 
-const TIER_MIN = { Essential:1, Assured:4, Fortified:4 };
-const TIER_TIP = {
-  Essential:"Single-device attestation. Cheapest tier. Suitable for low-value shipments.",
-  Assured:"4-device deployment. Standard tier for seafood and other high-value cargo.",
-  Fortified:"4-device ruggedized deployment. Cellular/satellite backup. For critical shipments."
-};
 const PRESETS = { frozen:{min:-25,max:-15}, refrigerated:{min:2,max:8}, cool:{min:8,max:15}, ambient:{min:15,max:25} };
 const SHIPMENT_CADENCE_NOTE = "Parametric insurance payouts often require immediate chain anchoring. For routine shipments, hourly or end-of-shipment batching reduces cost without affecting audit integrity.";
 
 const el = (id) => document.getElementById(id);
-const tier = el("tier"), tempPreset = el("tempPreset"), numDevices = el("numDevices"),
+const tempPreset = el("tempPreset"), numDevices = el("numDevices"),
       form = el("shipForm"), submitBtn = el("submitBtn"), topError = el("topError");
 let type = new URLSearchParams(location.search).get("type") === "monitoring" ? "long_term_monitoring" : "shipment";
 
@@ -54,18 +48,11 @@ function applyType(){
 document.querySelectorAll(".type-tab").forEach(b => b.addEventListener("click", () => { type = b.dataset.type; applyType(); }));
 el("cadence").addEventListener("change", onCadenceChange);
 
-// ── Existing behaviour: tier, temperature presets, route mirror ──
-function onTierChange(){
-  const min = TIER_MIN[tier.value];
-  numDevices.min = min;
-  if (!numDevices.value || parseInt(numDevices.value,10) < min) numDevices.value = min;
-  el("devHelper").textContent = "Recommended: " + min;
-  el("tierHelp").textContent = TIER_TIP[tier.value];
-}
+// ── Temperature presets, route mirror. Tier is fixed (Essential, config v3.2):
+//    the server commits tier "essential" and n_min = the device count. ──
 function onPresetChange(){ el("customTemp").classList.toggle("hidden", tempPreset.value !== "custom"); }
-tier.addEventListener("change", onTierChange);
 tempPreset.addEventListener("change", onPresetChange);
-onTierChange(); onPresetChange();
+onPresetChange();
 function syncRoute(){
   el("traceFrom").textContent = el("origin").value.trim() || "—";
   el("traceTo").textContent = el("destination").value.trim() || "—";
@@ -182,11 +169,11 @@ form.addEventListener("submit", async (e) => {
 
   const temp = resolveTemp();
   const nd = parseInt(numDevices.value,10);
-  const badDevices = !Number.isInteger(nd) || nd < TIER_MIN[tier.value] || nd > 32;   // MAX_DEVICES on-chain
+  const badDevices = !Number.isInteger(nd) || nd < 1 || nd > 32;   // MAX_DEVICES on-chain
   setError("numDevices", badDevices); if (badDevices) ok = false;
 
   const payload = {
-    type, name, tier: tier.value,
+    type, name,
     temp_c_min: temp ? temp.min : null, temp_c_max: temp ? temp.max : null,
     num_devices: nd,
     reading_interval_min: Number(el("interval").value),

@@ -139,13 +139,8 @@
         </div>
 
         <div class="field">
-          <label for="tier">Tier <span class="req">*</span></label>
-          <select id="tier">
-            <option value="Essential">Essential</option>
-            <option value="Assured" selected>Assured</option>
-            <option value="Fortified">Fortified</option>
-          </select>
-          <div class="tier-help" id="tierHelp"></div>
+          <label>Tier</label>
+          <div class="tier-help" id="tierLine">Tier: Essential. Every device must report compliant in each round.</div>
         </div>
 
         <div class="field">
@@ -167,9 +162,8 @@
         <div class="two-col">
           <div class="field">
             <label for="numDevices">Number of devices <span class="req">*</span></label>
-            <input type="number" id="numDevices" min="4" max="32" value="4" />
-            <div class="helper" id="devHelper">Recommended: 4</div>
-            <span class="field-error" id="err-devices">Assured and Fortified tiers require at least 4 devices; the maximum is 32.</span>
+            <input type="number" id="numDevices" min="1" max="32" value="4" />
+            <span class="field-error" id="err-devices">Enter between 1 and 32 devices.</span>
           </div>
           <div class="field">
             <label for="interval">Reading interval <span class="req">*</span></label>
@@ -331,6 +325,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-/LsWO130X5qm5DhyfZcXJTQw3R3z2gf0sV0+XIM/2IupbmcXM5D33+zBOU492K2k"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-h7dQtKF8b/CXDykCfXJaROQoATPZu1VX47DXg6sz2UJ+qTvFhZfqiIGDgB9lYgrR"></script>
 </body>
 </html>
