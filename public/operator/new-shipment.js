@@ -252,3 +252,30 @@ form.addEventListener("submit", async (e) => {
     topError.scrollIntoView({ behavior:"smooth", block:"center" });
   }
 });
+
+// ── (i) tooltips: hover or keyboard focus shows one; tap toggles it on touch. ──
+(function(){
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.setAttribute("role", "tooltip"); tip.id = "agTip"; tip.hidden = true;
+  document.body.appendChild(tip);
+  let owner = null;
+  function show(btn){
+    const text = btn.getAttribute("data-tip"); if (!text) return;
+    owner = btn; tip.textContent = text; tip.hidden = false; btn.setAttribute("aria-describedby", "agTip");
+    const r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let top = r.bottom + 8; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
+    tip.style.top = top + "px";
+  }
+  function hide(){ if (owner) owner.removeAttribute("aria-describedby"); owner = null; tip.hidden = true; }
+  document.addEventListener("mouseover", e => { const b = e.target.closest && e.target.closest(".info"); if (b) show(b); });
+  document.addEventListener("mouseout", e => { if (e.target.closest && e.target.closest(".info")) hide(); });
+  document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("info")) show(e.target); });
+  document.addEventListener("focusout", e => { if (e.target === owner) hide(); });
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest(".info");
+    if (b) { e.preventDefault(); owner === b ? hide() : show(b); } else hide();
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+  addEventListener("scroll", hide, { passive:true });
+})();

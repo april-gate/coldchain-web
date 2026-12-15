@@ -66,9 +66,18 @@
     .type-tabs { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:2rem; }
     .type-tab { text-align:left; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:1rem 1.1rem; border-radius:2px; cursor:pointer; font-family:var(--body); }
     .type-tab .tt-title { display:block; font-family:var(--mono); font-size:1.2rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--text-bright); margin-bottom:0.3rem; }
-    .type-tab .tt-sub { display:block; font-size:1.21rem; color:var(--text-dim); line-height:1.45; }
     .type-tab[aria-selected="true"] { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-dim); }
     .type-tab[aria-selected="true"] .tt-title { color:var(--accent); }
+    .type-choice { position:relative; }
+    .type-choice .type-tab { width:100%; padding-right:3rem; }
+    .type-tab .tt-title { margin-bottom:0; }
+    .type-choice .info { position:absolute; top:50%; right:1rem; transform:translateY(-50%); }
+    .info { display:inline-grid; place-items:center; width:1.4rem; height:1.4rem; border:1px solid var(--text-dim); border-radius:50%;
+      color:var(--text-dim); background:none; font:italic 700 0.85rem/1 Georgia, serif; cursor:help; padding:0; }
+    .info:hover, .info:focus-visible { color:var(--text-bright); border-color:var(--text-bright); outline:none; }
+    .tip { position:fixed; z-index:200; max-width:min(24rem, calc(100vw - 2rem)); background:var(--text-bright); color:var(--bg);
+      font-family:var(--body); font-size:1.05rem; line-height:1.5; padding:0.7rem 0.85rem; border-radius:6px; pointer-events:none;
+      box-shadow:0 6px 24px rgba(0,0,0,0.25); }
     .type-tab:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
     .why { margin-top:0.5rem; font-size:1.22rem; color:var(--text-dim); }
     .why summary { cursor:pointer; font-family:var(--mono); font-size:0.99rem; letter-spacing:0.06em; color:var(--accent); }
@@ -120,14 +129,20 @@
       <!-- Two deployment types share one form; fields are shown per type.
            Rules are enforced server-side (public/shared/deployment-options.js). -->
       <div class="type-tabs" role="tablist" aria-label="Deployment type">
-        <button type="button" class="type-tab" role="tab" data-type="shipment" aria-selected="true">
-          <span class="tt-title">Shipment</span>
-          <span class="tt-sub">Finite trip: a caviar parcel. Closed at delivery.</span>
-        </button>
-        <button type="button" class="type-tab" role="tab" data-type="long_term_monitoring" aria-selected="false">
-          <span class="tt-title">Long term monitoring</span>
-          <span class="tt-sub">Open-ended: lab bench, cold room, walk-in freezer, mobile fridge.</span>
-        </button>
+        <div class="type-choice">
+          <button type="button" class="type-tab" role="tab" data-type="shipment" aria-selected="true">
+            <span class="tt-title">Shipment</span>
+          </button>
+          <button type="button" class="info" aria-label="About Shipment"
+                  data-tip="Order disposable devices for shipping temperature-sensitive products. Devices can be discarded on arrival at the receiver site. Check if April Gate recycling programs are available near your location.">i</button>
+        </div>
+        <div class="type-choice">
+          <button type="button" class="type-tab" role="tab" data-type="long_term_monitoring" aria-selected="false">
+            <span class="tt-title">Monitor</span>
+          </button>
+          <button type="button" class="info" aria-label="About Monitor"
+                  data-tip="Long-term monitoring at cold rooms, warehouses, etc. These devices are rechargeable and long-lasting.">i</button>
+        </div>
       </div>
 
       <div class="form-toperror" id="topError" role="alert"></div>
@@ -332,6 +347,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-TKizgYcIB/ijZy8A6t/B9v87uT/zE9uog84q8RQiuqejlL8UtVyrf3KESBidR8GL"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-gyN2O94e6G0XNebGGd1C71EQ0KYsBGRUXqinR6oX/rtHkyXTYC/dprThrUroJRqc"></script>
 </body>
 </html>
