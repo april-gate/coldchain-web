@@ -19,1208 +19,245 @@
   <meta name="twitter:description" content="Check a cold chain shipment&#x27;s temperature proof yourself. No account and no technical knowledge needed." />
   <meta name="twitter:image" content="https://aprilgate.tech/og-image.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Share+Tech+Mono&family=Literata:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/theme.css">
+  <script src="/theme.js"></script>
   <style>
-    :root {
-      --display:  'Playfair Display', Georgia, serif;
-      --body:     'Literata', Georgia, serif;
-      --mono:     'Share Tech Mono', monospace;
+    /* VERIFY — plain paper and ink. One typewriter face, hairline rules,
+       soft corners. Explanations live in (i) tooltips, not on the page.
+       The only colour is red, for a result that failed. */
+    [data-page="verify"] {
+      --type: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+      --paper: #fafaf8; --card: #ffffff; --ink: #111111; --ink-2: #4a4a4a;
+      --line: #dcdcd8; --line-2: #b9b9b4; --soft: #f1f1ee; --fail: #b3261e;
+      --tip-bg: #111111; --tip-ink: #fafaf8;
+      /* shared theme tokens, so the nav and thermometer go monochrome too */
+      --bg: var(--paper); --surface: var(--card); --border: var(--line); --accent: var(--ink);
+      --nav-bg: rgba(250,250,248,0.94);
+    }
+    html[data-page="verify"]:not([data-theme="light"]) {
+      --paper: #121212; --card: #1a1a1a; --ink: #f0f0ec; --ink-2: #b4b4ae;
+      --line: #333331; --line-2: #55554f; --soft: #222220; --fail: #ff6b60;
+      --tip-bg: #f0f0ec; --tip-ink: #121212;
+      --nav-bg: rgba(18,18,18,0.94);
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-
-    body {
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--body);
-      font-weight: 400;
-      line-height: 1.7;
-      min-height: 100vh;
-    }
-
-    /* Subtle paper texture */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* ── HEADER ── */
-    header {
-      border-bottom: 1px solid var(--border);
-      padding: 1.25rem 2rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--surface);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-
-    .header-logo {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      text-decoration: none;
-    }
-
-    .logo-mark {
-      width: 32px;
-      height: 32px;
-      border: 1.5px solid var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .logo-mark svg {
-      width: 16px;
-      height: 16px;
-      stroke: var(--accent);
-      fill: none;
-      stroke-width: 1.5;
-    }
-
-    .logo-text {
-      font-family: var(--mono);
-      font-size: 1.2rem;
-      color: var(--accent);
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-    }
-
-    .header-nav {
-      display: flex;
-      align-items: center;
-      gap: 2rem;
-    }
-
-    .nav-link {
-      font-family: var(--mono);
-      font-size: 1.05rem;
-      color: var(--ink3);
-      text-decoration: none;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      transition: color 0.2s;
-    }
-
-    .nav-link:hover { color: var(--accent); }
-    .nav-link.active { color: var(--accent); border-bottom: 1px solid var(--accent); }
-
-    /* prominent primary nav CTA — filled accent, the site's top action */
-    .nav-link.nav-cta {
-      background: var(--accent);
-      color: var(--bg);
-      font-weight: 600;
-      padding: 0.4rem 1rem;
-      border-radius: 2px;
-      transition: transform 0.15s, filter 0.2s;
-      animation: navGlow 2.6s ease-in-out infinite;
-    }
-    .nav-link.nav-cta:hover { color: var(--bg); transform: translateY(-1px); filter: brightness(1.06); }
-    @keyframes navGlow {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(79,214,255,0.35); }
-      50%      { box-shadow: 0 0 0 5px rgba(79,214,255,0); }
-    }
-
-    /* ── HERO ── */
-    .hero {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 5rem 2rem 3rem;
-      text-align: center;
-      position: relative;
-      z-index: 1;
-    }
-
-    .hero-eyebrow {
-      font-family: var(--mono);
-      font-size: 1.05rem;
-      color: var(--accent2);
-      letter-spacing: 0.3em;
-      text-transform: uppercase;
-      margin-bottom: 1.5rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-    }
-
-    .hero-eyebrow::before,
-    .hero-eyebrow::after {
-      content: '';
-      display: block;
-      width: 3rem;
-      height: 1px;
-      background: var(--border2);
-    }
-
-    .hero-title {
-      font-family: var(--display);
-      font-size: clamp(2.5rem, 6vw, 4.5rem);
-      font-weight: 700;
-      color: var(--ink);
-      line-height: 1.1;
-      margin-bottom: 1.5rem;
-      letter-spacing: -0.02em;
-    }
-
-    .hero-title em {
-      font-style: italic;
-      color: var(--accent);
-    }
-
-    .hero-subtitle {
-      font-size: 1.15rem;
-      color: var(--ink2);
-      max-width: 580px;
-      margin: 0 auto 3rem;
-      line-height: 1.8;
-    }
-
-    /* ── VERIFY BOX ── */
-    .verify-box {
-      max-width: 680px;
-      margin: 0 auto 5rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 2.5rem;
-      position: relative;
-      z-index: 1;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.06);
-    }
-
-    .verify-box::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 3px;
-      background: var(--accent);
-    }
-
-    .verify-label {
-      font-family: var(--mono);
-      font-size: 0.98rem;
-      color: var(--label);
-      letter-spacing: 0.25em;
-      text-transform: uppercase;
-      margin-bottom: 0.75rem;
-    }
-
-    .verify-input-row {
-      display: flex;
-      gap: 0;
-      margin-bottom: 1rem;
-    }
-
-    .verify-input {
-      flex: 1;
-      border: 1px solid var(--border2);
-      border-right: none;
-      padding: 0.85rem 1.25rem;
-      font-family: var(--mono);
-      font-size: 1.22rem;
-      color: var(--ink);
-      background: var(--bg);
-      outline: none;
-      transition: border-color 0.2s;
-      letter-spacing: 0.05em;
-    }
-
-    .verify-input:focus { border-color: var(--accent); }
-    .verify-input::placeholder { color: var(--ink3); }
-
-    .verify-btn {
-      background: var(--accent);
-      border: 1px solid var(--accent);
-      color: var(--bg);
-      font-family: var(--mono);
-      font-size: 1.08rem;
-      letter-spacing: 0.15em;
-      padding: 0.85rem 1.75rem;
-      cursor: pointer;
-      transition: all 0.2s;
-      white-space: nowrap;
-    }
-
-    .verify-btn:hover { background: var(--accent2); }
-    .verify-btn:disabled { background: var(--border2); border-color: var(--border2); cursor: not-allowed; }
-
-    .verify-hint {
-      font-size: 1.21rem;
-      color: var(--ink3);
-      font-style: italic;
-    }
-
-    /* Result states */
-    .verify-result {
-      display: none;
-      margin-top: 2rem;
-      padding-top: 2rem;
-      border-top: 1px solid var(--border);
-    }
-
-    .verify-result.show { display: block; }
-
-    .result-status {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .result-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.4rem;
-      flex-shrink: 0;
-    }
-
-    .result-icon.valid   { background: var(--accent3); color: var(--accent); border: 1.5px solid var(--accent2); }
-    .result-icon.invalid { background: var(--danger-bg); color: var(--danger); border: 1.5px solid var(--danger); }
-    .result-icon.warn    { background: var(--warn-bg); color: var(--warn); border: 1.5px solid var(--warn); }
-
-    .result-headline {
-      font-family: var(--display);
-      font-size: 1.4rem;
-      font-weight: 600;
-      line-height: 1.2;
-    }
-
-    .result-headline.valid   { color: var(--accent); }
-    .result-headline.invalid { color: var(--danger); }
-    .result-headline.warn    { color: var(--warn); }
-
-    .result-subline {
-      font-size: 1.23rem;
-      color: var(--ink3);
-      margin-top: 0.2rem;
-    }
-
-    .result-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1px;
-      background: var(--border);
-      border: 1px solid var(--border);
-      margin-bottom: 1.25rem;
-    }
-
-    .result-cell {
-      background: var(--bg);
-      padding: 0.9rem 1.1rem;
-    }
-
-    .result-cell-label {
-      font-family: var(--mono);
-      font-size: 0.87rem;
-      color: var(--label);
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      margin-bottom: 0.3rem;
-    }
-
-    .result-cell-value {
-      font-family: var(--mono);
-      font-size: 1.23rem;
-      color: var(--ink);
-      font-weight: 400;
-    }
-
-    .result-cell-value.good { color: var(--accent); }
-    .result-cell-value.bad  { color: var(--danger); }
-
-    .chain-proof-row {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      padding: 0.75rem 1rem;
-      margin-bottom: 1rem;
-    }
-
-    .chain-proof-label {
-      font-family: var(--mono);
-      font-size: 0.87rem;
-      color: var(--label);
-      letter-spacing: 0.15em;
-      white-space: nowrap;
-    }
-
-    .chain-proof-hash {
-      font-family: var(--mono);
-      font-size: 1.08rem;
-      color: var(--accent-2);
-      flex: 1;
-      word-break: break-all;
-    }
-
-    .chain-proof-link {
-      font-family: var(--mono);
-      font-size: 0.93rem;
-      color: var(--accent);
-      text-decoration: none;
-      border: 1px solid var(--accent);
-      padding: 0.25rem 0.6rem;
-      white-space: nowrap;
-      transition: all 0.2s;
-    }
-
-    .chain-proof-link:hover { background: var(--accent3); }
-
-    .plain-english-box {
-      background: var(--accent3);
-      border-left: 3px solid var(--accent);
-      padding: 1rem 1.25rem;
-      font-size: 1.24rem;
-      color: var(--ink2);
-      line-height: 1.7;
-    }
-
-    .plain-english-box strong { color: var(--accent); font-weight: 500; }
-
-    /* ── HOW IT WORKS ── */
-    .section {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 4rem 2rem;
-      position: relative;
-      z-index: 1;
-    }
-
-    .section-divider {
-      border: none;
-      border-top: 1px solid var(--border);
-      max-width: 860px;
-      margin: 0 auto;
-    }
-
-    .section-eyebrow {
-      font-family: var(--mono);
-      font-size: 0.98rem;
-      color: var(--ink3);
-      letter-spacing: 0.3em;
-      text-transform: uppercase;
-      margin-bottom: 1rem;
-    }
-
-    .section-title {
-      font-family: var(--display);
-      font-size: clamp(1.8rem, 4vw, 2.8rem);
-      font-weight: 700;
-      color: var(--ink);
-      line-height: 1.15;
-      margin-bottom: 1.25rem;
-      letter-spacing: -0.02em;
-    }
-
-    .section-intro {
-      font-size: 1.28rem;
-      color: var(--ink2);
-      max-width: 620px;
-      line-height: 1.8;
-      margin-bottom: 3rem;
-    }
-
-    /* Steps */
-    .steps {
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-      border: 1px solid var(--border);
-    }
-
-    .step {
-      display: grid;
-      grid-template-columns: 80px 1fr;
-      border-bottom: 1px solid var(--border);
-      transition: background 0.2s;
-    }
-
-    .step:last-child { border-bottom: none; }
-    .step:hover { background: var(--bg2); }
-
-    .step-number {
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 1.75rem 0 1.75rem;
-      border-right: 1px solid var(--border);
-    }
-
-    .step-num-inner {
-      font-family: var(--display);
-      font-size: 2rem;
-      font-weight: 700;
-      color: var(--border2);
-      line-height: 1;
-    }
-
-    .step-content {
-      padding: 1.75rem 2rem;
-    }
-
-    .step-title {
-      font-family: var(--display);
-      font-size: 1.15rem;
-      font-weight: 600;
-      color: var(--ink);
-      margin-bottom: 0.5rem;
-    }
-
-    .step-desc {
-      font-size: 1.25rem;
-      color: var(--ink2);
-      line-height: 1.75;
-      margin-bottom: 0.75rem;
-    }
-
-    .step-plain {
-      font-family: var(--mono);
-      font-size: 1.08rem;
-      color: var(--accent2);
-      letter-spacing: 0.05em;
-      background: var(--accent3);
-      padding: 0.5rem 0.75rem;
-      border-left: 2px solid var(--accent);
-      display: inline-block;
-    }
-
-    /* FAQ */
-    .faq { margin-top: 3rem; }
-
-    .faq-item {
-      border-bottom: 1px solid var(--border);
-      padding: 1.5rem 0;
-    }
-
-    .faq-item:first-child { border-top: 1px solid var(--border); }
-
-    .faq-question {
-      font-family: var(--display);
-      font-size: 1.28rem;
-      font-weight: 600;
-      color: var(--ink);
-      margin-bottom: 0.75rem;
-      cursor: pointer;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-    }
-
-    .faq-question::after {
-      content: '+';
-      font-family: var(--mono);
-      font-size: 1.27rem;
-      color: var(--ink3);
-      flex-shrink: 0;
-      transition: transform 0.2s;
-    }
-
-    .faq-item.open .faq-question::after {
-      transform: rotate(45deg);
-    }
-
-    .faq-answer {
-      font-size: 1.25rem;
-      color: var(--ink2);
-      line-height: 1.8;
-      display: none;
-      max-width: 640px;
-    }
-
-    .faq-item.open .faq-answer { display: block; }
-
-    /* Analogy section */
-    .analogy-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1.5rem;
-      margin-top: 2rem;
-    }
-
-    .analogy-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 1.75rem;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .analogy-card::after {
-      content: '';
-      position: absolute;
-      bottom: 0; right: 0;
-      width: 60px; height: 60px;
-      background: var(--bg2);
-      clip-path: polygon(100% 0, 100% 100%, 0 100%);
-    }
-
-    .analogy-label {
-      font-family: var(--mono);
-      font-size: 0.9rem;
-      color: var(--ink3);
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      margin-bottom: 0.75rem;
-    }
-
-    .analogy-title {
-      font-family: var(--display);
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: var(--ink);
-      margin-bottom: 0.75rem;
-    }
-
-    .analogy-desc {
-      font-size: 1.23rem;
-      color: var(--ink2);
-      line-height: 1.7;
-    }
-
-    /* Contact strip */
-    .contact-strip {
-      background: var(--accent);
-      color: var(--bg);
-      padding: 3rem 2rem;
-      text-align: center;
-      position: relative;
-      z-index: 1;
-    }
-
-    .contact-strip-title {
-      font-family: var(--display);
-      font-size: 1.8rem;
-      font-weight: 700;
-      margin-bottom: 0.75rem;
-      letter-spacing: -0.02em;
-    }
-
-    .contact-strip-sub {
-      font-size: 1.27rem;
-      opacity: 0.85;
-      margin-bottom: 1.75rem;
-      max-width: 480px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-
-    .contact-strip-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      background: var(--bg);
-      color: var(--accent);
-      font-family: var(--mono);
-      font-size: 1.13rem;
-      letter-spacing: 0.15em;
-      padding: 0.85rem 2rem;
-      text-decoration: none;
-      transition: all 0.2s;
-    }
-
-    .contact-strip-btn:hover { background: var(--accent3); }
-
-    /* ── FOOTER ── */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 2rem 0;
-      position: relative;
-      z-index: 1;
-    }
-
-    .footer-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .footer-logo {
-      font-family: var(--mono);
-      font-size: 1.2rem;
-      color: var(--text-dim);
-      letter-spacing: 0.15em;
-    }
-
-    .footer-copy {
-      font-family: var(--mono);
-      font-size: 0.98rem;
-      color: var(--text-dim);
-      letter-spacing: 0.1em;
-    }
-
-    .footer-solana {
-      font-family: var(--mono);
-      font-size: 0.98rem;
-      color: var(--text-dim);
-      letter-spacing: 0.1em;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    @media (max-width: 768px) {
-      .footer-inner { flex-wrap: wrap; gap: 1rem; }
-      .footer-inner > div { flex-wrap: wrap; row-gap: 0.75rem; }
-    }
-
-    .solana-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--accent);
-    }
-
-
-
-
-    /* Loading spinner */
-    .spinner {
-      width: 18px; height: 18px;
-      border: 2px solid var(--border2);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      display: inline-block;
-      vertical-align: middle;
-      margin-right: 0.5rem;
-    }
-
+    body { background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 1.1rem; line-height: 1.55; min-height: 100vh; }
+    a { color: inherit; }
+    [hidden] { display: none !important; }
+
+    /* ── header ── */
+    header { position: sticky; top: 0; z-index: 100; background: var(--nav-bg); padding: 1rem 2rem 1.4rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .header-nav { display: flex; align-items: center; gap: 1.6rem; flex-wrap: wrap; justify-content: flex-end; }
+    .nav-link { font-family: var(--type); font-size: 1rem; color: var(--ink-2); text-decoration: none; }
+    .nav-link:hover, .nav-link.active { color: var(--ink); }
+    .nav-link.active { text-decoration: underline; text-underline-offset: 6px; }
+    .nav-cta { background: var(--ink); color: var(--paper) !important; padding: 0.35rem 0.9rem; border-radius: 999px; }
+    [data-page="verify"] .thermo, [data-page="verify"] .thermo * { filter: grayscale(1); }
+
+    /* ── page ── */
+    main { max-width: 720px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 0.6rem; margin-bottom: 2rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.5rem; margin-bottom: 1.25rem; }
+    .label { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; margin-bottom: 0.45rem; }
+    .field + .field { margin-top: 1.25rem; }
+    input, textarea { width: 100%; font: inherit; font-size: 1rem; color: var(--ink); background: var(--paper);
+      border: 1px solid var(--line-2); border-radius: 10px; padding: 0.7rem 0.85rem; }
+    textarea { min-height: 7.5rem; resize: vertical; }
+    input:focus, textarea:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+    .actions { display: flex; align-items: center; gap: 0.8rem; margin-top: 1rem; flex-wrap: wrap; }
+    .btn { font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; border-radius: 999px; padding: 0.6rem 1.4rem;
+      background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+    .btn.ghost { background: transparent; color: var(--ink); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* (i) tooltip */
+    .info { position: relative; display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; flex: none;
+      border: 1px solid var(--ink-2); border-radius: 50%; color: var(--ink-2); background: none;
+      font: italic 700 0.75rem/1 Georgia, serif; cursor: help; padding: 0; }
+    .info:hover, .info:focus-visible { color: var(--ink); border-color: var(--ink); outline: none; }
+    .tip { position: fixed; z-index: 200; max-width: min(22rem, calc(100vw - 2rem)); background: var(--tip-bg); color: var(--tip-ink);
+      font: 400 0.92rem/1.5 var(--type); text-align: left; padding: 0.7rem 0.85rem; border-radius: 10px; pointer-events: none;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+
+    /* config check */
+    .check { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; font-weight: 700; }
+    .fail { color: var(--fail); }
+    dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.2rem; margin-top: 0.9rem; font-size: 0.98rem; }
+    dl.kv dt { color: var(--ink-2); }
+    dl.kv dd { overflow-wrap: anywhere; }
+    details.more { margin-top: 1.2rem; font-size: 0.95rem; }
+    details.more summary { cursor: pointer; color: var(--ink-2); }
+    details.more summary:hover { color: var(--ink); }
+
+    /* result */
+    .verdict { display: flex; align-items: center; gap: 0.9rem; }
+    .verdict .mark { width: 2.6rem; height: 2.6rem; flex: none; border-radius: 50%; display: grid; place-items: center;
+      font-size: 1.4rem; font-weight: 700; background: var(--ink); color: var(--paper); }
+    .verdict.fail .mark { background: var(--fail); color: #fff; }
+    .verdict.warn .mark { background: var(--ink-2); }
+    .verdict h2 { font-size: 1.5rem; display: flex; align-items: center; gap: 0.5rem; }
+    .verdict p { color: var(--ink-2); font-size: 0.98rem; }
+    .section-h { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; margin: 1.6rem 0 0.4rem; }
+    ol.windows { list-style: none; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 0.6rem; }
+    ol.windows li { display: flex; gap: 0.7rem; align-items: baseline; padding: 0.55rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.98rem; }
+    ol.windows li:first-child { border-top: none; }
+    ol.windows li.bad { background: var(--soft); }
+    ol.windows .k { flex: none; width: 1.1rem; text-align: center; font-weight: 700; }
+    ol.windows .t { flex: 1; min-width: 0; }
+    ol.windows .n { color: var(--ink-2); white-space: nowrap; }
+    ol.windows li .info { align-self: center; }
+
+    .spinner { display: inline-block; width: 0.8rem; height: 0.8rem; border: 2px solid currentColor; border-right-color: transparent;
+      border-radius: 50%; animation: spin 0.7s linear infinite; margin-right: 0.5rem; vertical-align: -1px; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    footer { max-width: 720px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; border-top: 1px solid var(--line);
+      display: flex; gap: 1.5rem; flex-wrap: wrap; font-size: 0.95rem; color: var(--ink-2); }
+    footer a { color: var(--ink-2); text-decoration: none; }
+    footer a:hover { color: var(--ink); }
+
     @media (max-width: 640px) {
-      .analogy-grid { grid-template-columns: 1fr; }
-      .result-grid  { grid-template-columns: 1fr; }
-      .step         { grid-template-columns: 60px 1fr; }
-      .header-nav   { display: none; }
-    }
-  
-
-  
-
-
-    /* ══════════════════════════════════════════════════════════════════════
-       VERIFY — court-document treatment.
-
-       This is the page an insurer, a lawyer, or a judge lands on, so it is
-       deliberately monochrome: paper and ink, heavy rules, nothing decorative
-       competing with the evidence. The ONE exception to black-and-white is a
-       failed verdict — a TAMPERED result must not be something a reader can
-       skim past, so it keeps a red. Everything else earns emphasis through
-       weight and scale rather than hue.
-       ══════════════════════════════════════════════════════════════════════ */
-    [data-page="verify"] {
-      --paper:#f5f4f1; --ink-max:#0b0b0b; --rule:#0b0b0b;
-      --paper-2:#ffffff; --ink-soft:#2e2e2e; --ink-faint:#454545;
-      /* Remap the shared theme tokens too, so every pre-existing class on this
-         page turns monochrome rather than leaving the nav and the sections
-         below the sheet in slate-blue. Danger keeps its red on purpose. */
-      --bg:#f5f4f1; --bg-2:#ebeae6; --surface:#ffffff; --surface-2:#f0efec;
-      --border:#0b0b0b; --border-2:#0b0b0b;
-      --accent:#0b0b0b; --accent-2:#0b0b0b; --accent-dim:rgba(0,0,0,0.06);
-      --ink:#0b0b0b; --ink-2:#2f2f2f; --ink-3:#3d3d3d; --ink-dim:#4f4f4f; --label:#2f2f2f;
-      --gold:#0b0b0b; --chain-color:#0b0b0b;
-      --nav-bg:rgba(245,244,241,0.92); --nav-fg:#2f2f2f;
-    }
-    html[data-page="verify"]:not([data-theme="light"]) {
-      --paper:#0b0b0b; --ink-max:#f5f4f1; --rule:#f5f4f1;
-      --paper-2:#141414; --ink-soft:#d4d4d4; --ink-faint:#b0b0b0;
-      --bg:#0b0b0b; --bg-2:#141414; --surface:#141414; --surface-2:#1c1c1c;
-      --border:#f5f4f1; --border-2:#f5f4f1;
-      --accent:#f5f4f1; --accent-2:#f5f4f1; --accent-dim:rgba(255,255,255,0.07);
-      --ink:#f5f4f1; --ink-2:#d2d2d2; --ink-3:#bdbdbd; --ink-dim:#a8a8a8; --label:#d2d2d2;
-      --gold:#f5f4f1; --chain-color:#f5f4f1;
-      --nav-bg:rgba(11,11,11,0.92); --nav-fg:#d2d2d2;
-    }
-    [data-page="verify"] body { background:var(--paper); color:var(--ink-max); }
-    /* The mercury gradient is the one loud colour left; drain it on this page. */
-    [data-page="verify"] .thermo,
-    [data-page="verify"] .thermo * { filter:grayscale(1) contrast(1.35); }
-    /* The nav CTA is a filled block here, so it needs the inverse ink. */
-    /* Header shares the paper tone; a whiter strip reads as a different, cooler
-       material against the warm off-white body. */
-    /* No rule under the header: the thermometer is the divider. */
-    [data-page="verify"] header { background:var(--paper); border-bottom:none; }
-    [data-page="verify"] .nav-cta { background:var(--ink-max); color:var(--paper); border-color:var(--ink-max); }
-    [data-page="verify"] .nav-link.active { border-bottom:2px solid var(--ink-max); }
-    /* The result grid painted its 1px gaps by showing the container background
-       through them. With ink-on-paper borders that turned the odd cell out into
-       a solid block of pure white. Rule the cells themselves instead, so an
-       unfilled slot is simply empty. */
-    [data-page="verify"] .result-grid {
-      background:transparent; gap:0; border:2px solid var(--rule);
-    }
-    [data-page="verify"] .result-cell {
-      background:transparent;
-      border-right:1px solid var(--rule); border-bottom:1px solid var(--rule);
-    }
-    [data-page="verify"] .result-cell:nth-child(2n) { border-right:none; }
-
-    /* Scales of justice, set as a watermark the way a seal sits on a document:
-       present, never competing with the text. */
-    .justice-mark {
-      position:fixed; inset:0; z-index:0; pointer-events:none;
-      display:flex; align-items:center; justify-content:center;
-      opacity:0.035; overflow:hidden;
-    }
-    .justice-mark svg { width:min(120vh,120vw); height:auto; color:var(--ink-max); }
-    @media (prefers-reduced-motion:no-preference) {
-      .justice-mark svg { animation:tip 14s ease-in-out infinite; transform-origin:50% 18%; }
-      @keyframes tip { 0%,100%{transform:rotate(-1.1deg)} 50%{transform:rotate(1.1deg)} }
-    }
-
-    /* ── Hero: the instruction is the headline ── */
-    [data-page="verify"] .hero { padding:2.5rem 2rem 1.75rem; }
-    .hero-kicker {
-      font-family:var(--mono); font-size:0.99rem; letter-spacing:0.32em;
-      text-transform:uppercase; color:var(--ink-faint);
-      display:flex; align-items:center; justify-content:center; gap:1rem; margin-bottom:1.4rem;
-    }
-    .hero-kicker::before, .hero-kicker::after {
-      content:''; display:block; width:3rem; height:2px; background:var(--rule);
-    }
-    .hero-statement {
-      font-family:var(--body); font-weight:500;
-      font-size:clamp(1.25rem,2.5vw,1.85rem); line-height:1.45;
-      color:var(--ink-max); max-width:900px; margin:0 auto; letter-spacing:-0.01em;
-    }
-    .hero-statement em { font-style:normal; font-weight:700; border-bottom:3px solid var(--rule); }
-    .hero-question {
-      font-family:var(--display); font-size:1.25rem; letter-spacing:0.18em;
-      text-transform:uppercase; color:var(--ink-faint); margin-top:1.5rem;
-    }
-
-    /* ── Fields: thick rules, unmissable labels ── */
-    /* Two columns: Verify and its result on the left, so the verdict appears
-       right under the button without scrolling; the configuration check — a
-       separate, occasional task — sits alongside on the right. Stacks on narrow
-       screens with Verify first. */
-    .verify-sheet {
-      max-width:1200px; margin:0 auto 4rem; position:relative; z-index:1;
-      background:var(--paper-2); border:3px solid var(--rule); padding:2.25rem 2.5rem 2rem;
-      box-shadow:10px 10px 0 var(--rule);
-      display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:0 2.5rem;
-    }
-    .verify-main, .verify-side { min-width:0; }
-    .verify-side { border-left:2px solid var(--rule); padding-left:2.5rem; }
-    .verify-side .field-label { font-size:clamp(1.1rem,2vw,1.35rem); }
-    [data-page="verify"] .verify-result { margin-top:0; padding-top:1.25rem; }
-    [data-page="verify"] .verify-result .plain-english-box { margin-bottom:1.25rem; }
-    [data-page="verify"] .verify-result .result-grid { margin-top:1.5rem; }
-    [data-page="verify"] .verify-result .chain-proof-row { margin-top:1rem; }
-    @media (max-width:900px) {
-      .verify-sheet { grid-template-columns:1fr; }
-      .verify-side { border-left:none; padding-left:0; border-top:2px solid var(--rule); padding-top:2rem; margin-top:1rem; }
-    }
-    .field { margin-bottom:2.25rem; }
-    .field:last-of-type { margin-bottom:1.25rem; }
-    .field-label {
-      display:block; font-family:var(--display); font-weight:700;
-      font-size:clamp(1.35rem,3vw,1.9rem); line-height:1.1; letter-spacing:0.01em;
-      text-transform:uppercase; color:var(--ink-max); margin-bottom:0.3rem;
-    }
-    .field-hint {
-      font-size:1.24rem; color:var(--ink-soft); margin-bottom:0.85rem; line-height:1.5;
-    }
-    .input-major {
-      width:100%; display:block; border:3px solid var(--rule); background:var(--paper);
-      color:var(--ink-max); font-family:var(--mono); font-size:1.27rem; letter-spacing:0.04em;
-      padding:1rem 1.1rem; outline:none; border-radius:0;
-      transition:box-shadow .12s ease;
-    }
-    .input-major::placeholder { color:var(--ink-faint); }
-    .input-major:focus { box-shadow:inset 0 0 0 3px var(--rule); }
-    textarea.input-major { min-height:190px; resize:vertical; line-height:1.6; font-size:1.23rem; }
-
-    .field-actions { display:flex; gap:0.9rem; flex-wrap:wrap; margin-top:0.9rem; align-items:center; }
-    .btn-major {
-      font-family:var(--display); font-weight:700; font-size:1.28rem; letter-spacing:0.12em;
-      text-transform:uppercase; padding:0.75rem 2rem; cursor:pointer; border-radius:0;
-      border:3px solid var(--rule); background:var(--rule); color:var(--paper-2);
-      transition:transform .08s ease, box-shadow .08s ease;
-    }
-    .btn-major:hover:not(:disabled) { transform:translate(-2px,-2px); box-shadow:4px 4px 0 var(--rule); }
-    .btn-major:active:not(:disabled) { transform:translate(0,0); box-shadow:none; }
-    .btn-major:disabled { opacity:0.45; cursor:not-allowed; }
-    .btn-ghost { background:var(--paper-2); color:var(--ink-max); }
-
-    /* ── Manifest comparison ── */
-    .manifest-out { margin-top:1rem; font-family:var(--mono); font-size:1.17rem; }
-    .manifest-verdict {
-      display:inline-block; font-family:var(--display); font-weight:700; font-size:1.28rem;
-      letter-spacing:0.12em; text-transform:uppercase; padding:0.45rem 1rem; border:3px solid var(--rule);
-    }
-    .manifest-verdict.match { background:var(--rule); color:var(--paper-2); }
-    .manifest-verdict.nomatch { background:transparent; color:#c0271c; border-color:#c0271c; }
-    .manifest-rows { margin-top:0.9rem; }
-    .manifest-rows div { display:flex; justify-content:space-between; gap:1rem; padding:0.4rem 0;
-                         border-bottom:1px solid var(--rule); word-break:break-all; }
-    .manifest-rows span:first-child { color:var(--ink-faint); text-transform:uppercase; font-size:0.99rem; letter-spacing:0.12em; white-space:nowrap; }
-
-    /* ── Proof coverage ── */
-    .coverage { margin-top:1.6rem; border-top:3px solid var(--rule); padding-top:1.1rem; }
-    .coverage h3 {
-      font-family:var(--display); font-weight:700; font-size:1.15rem; letter-spacing:0.1em;
-      text-transform:uppercase; margin-bottom:0.2rem; color:var(--ink-max);
-    }
-    .monitoring { display:grid; grid-template-columns:1fr 1fr; gap:0.9rem; margin-top:1.25rem; }
-    .mon { border:2px solid var(--rule); padding:0.7rem 0.85rem; }
-    .mon .k, .windows .k { font-family:var(--mono); font-size:0.9rem; letter-spacing:0.14em; text-transform:uppercase; color:var(--ink-faint); }
-    .mon .v { font-family:var(--display); font-weight:700; font-size:1.2rem; line-height:1.3; color:var(--ink-max); }
-    .mon-note { grid-column:1 / -1; font-family:var(--mono); font-size:0.93rem; color:var(--ink-faint); }
-    .windows { list-style:none; margin:0.6rem 0 0; padding:0; border:2px solid var(--rule); }
-    .windows li { padding:0.6rem 0.85rem; border-bottom:1px solid var(--rule); line-height:1.6; }
-    .windows li:last-child { border-bottom:none; }
-    .windows .win { font-family:var(--display); font-weight:700; font-size:1.27rem; color:var(--ink-max); }
-    .windows .n { display:inline-block; min-width:1.6rem; }
-    .windows .exc { font-family:var(--mono); font-size:1.2rem; color:var(--ink-max); background:var(--accent-dim); }
-    .cov-note { font-family:var(--mono); font-size:1rem; line-height:1.5; color:var(--ink-soft); margin:0.4rem 0 0; max-width:none; }
-    .windows .empty { font-family:var(--mono); font-size:1.2rem; color:var(--ink-soft); }
-
-    @media (max-width:640px) {
-      .verify-sheet { padding:1.6rem 1.25rem; box-shadow:6px 6px 0 var(--rule); }
-      .btn-major { width:100%; }
+      header { padding: 0.8rem 1rem 1.2rem; background: var(--paper); }
+      .header-nav { gap: 0.8rem; flex-wrap: nowrap; }
+      .nav-link { font-size: 0.92rem; white-space: nowrap; }
+      .nav-cta { padding: 0.3rem 0.75rem; }
+      .header-nav .hide-sm { display: none; }
+      main { padding-top: 2rem; }
+      h1 { font-size: 1.6rem; }
+      .card { padding: 1.15rem; }
+      dl.kv { grid-template-columns: 1fr; gap: 0.1rem; }
+      dl.kv dd { margin-bottom: 0.5rem; }
+      ol.windows li { flex-wrap: wrap; row-gap: 0.15rem; }
+      ol.windows .t { flex-basis: calc(100% - 3.8rem); }
+      ol.windows .n { margin-left: 1.8rem; flex: 1; }
     }
   </style>
-  <link rel="stylesheet" href="theme.css">
-  <script src="theme.js"></script>
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
 
-  <!-- HEADER -->
   <header>
-    <a href="/" class="header-logo">
-      <img src="/logo.png" alt="April Gate" style="height:34px;width:auto;display:block;border-radius:5px;" />
-    </a>
+    <a href="/" class="header-logo"><img src="/logo.png" alt="April Gate" style="height:32px;width:auto;display:block;border-radius:5px;" /></a>
     <nav class="header-nav">
-      <a href="/#how" class="nav-link">How it works</a>
-      <a href="/verify" class="nav-link active" aria-current="page">Verify a shipment</a>
-      <a href="/team.html" class="nav-link">Team</a>
-      <a href="/auth/login" class="nav-link">Operator sign-in</a>
-      <button class="theme-toggle" type="button" onclick="toggleTheme()"></button>
+      <a href="/#how" class="nav-link hide-sm">How it works</a>
+      <a href="/verify" class="nav-link active" aria-current="page">Verify</a>
+      <a href="/auth/login" class="nav-link hide-sm">Sign in</a>
+      <button class="theme-toggle" type="button" id="themeBtn"></button>
       <a href="/waitlist.html" class="nav-link nav-cta">Get early access</a>
     </nav>
-      <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
+    <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </header>
 
-  <!-- Scales of justice: the page's seal, not its decoration. -->
-  <div class="justice-mark" aria-hidden="true">
-    <svg viewBox="0 0 200 160" fill="none" stroke="currentColor" stroke-width="2.2"
-         stroke-linecap="round" stroke-linejoin="round">
-      <path d="M100 18v112"/><path d="M70 132h60"/><path d="M58 40h84"/>
-      <circle cx="100" cy="30" r="6"/>
-      <path d="M58 40 38 82h40z"/><path d="M38 82a20 20 0 0 0 40 0"/>
-      <path d="M142 40l-20 42h40z"/><path d="M122 82a20 20 0 0 0 40 0"/>
-    </svg>
-  </div>
+  <main>
+    <h1>Verify a shipment
+      <button type="button" class="info" aria-label="About verifying" data-tip="Check a shipment's temperature proof yourself, straight from the Solana blockchain. You need the shipment ID and the configuration the shipper gave you. No account needed.">i</button>
+    </h1>
 
-  <!-- HERO -->
-  <div class="hero">
-    <div class="hero-kicker">Shipment Verification</div>
-    <p class="hero-statement">
-      Check a shipment's temperature proof yourself. <em>You need its ID and the configuration the shipper gave you.</em>
-    </p>
-    <div class="hero-question">Was this shipment kept safe?</div>
-  </div>
-
-  <!-- VERIFY SHEET -->
-  <div class="verify-sheet">
-   <div class="verify-main">
-
-    <div class="field">
-      <label class="field-label" for="verifyInput">Shipment ID</label>
-      <div class="field-hint">
-        The identifier printed on the shipment's QR code or paperwork.
+    <section class="card">
+      <div class="field">
+        <label class="label" for="verifyInput">Shipment ID
+          <button type="button" class="info" aria-label="About the shipment ID" data-tip="Printed on the shipment's QR code or paperwork.">i</button></label>
+        <input id="verifyInput" type="text" autocapitalize="off" autocorrect="off" spellcheck="false"
+               placeholder="EbSKKfH6qWe5ZzFpPys4cj9qyEoAb3jkxze5R7rbUvmq" />
       </div>
-      <input
-        class="input-major"
-        id="verifyInput"
-        type="text"
-        autocapitalize="off" autocorrect="off" spellcheck="false"
-        placeholder="e.g.  EbSKKfH6qWe5ZzFpPys4cj9qyEoAb3jkxze5R7rbUvmq"
-        onkeydown="if(event.key==='Enter') verify()"
-      />
-      <div class="field-actions">
-        <button class="btn-major" id="verifyBtn" onclick="verify()" disabled
-                title="Validate the shipment configuration first">Verify</button>
-        <span class="field-hint" id="verifyGate" style="margin:0;">
-          Validate the shipment configuration first (Get Manifest).
-        </span>
+      <div class="field">
+        <label class="label" for="configInput">Configuration
+          <button type="button" class="info" aria-label="About the configuration" data-tip="The shipment configuration the shipper shared with you. It is hashed in your browser and compared with the commitment stored on the blockchain when the shipment was created. If any term was changed afterwards, they won't match.">i</button></label>
+        <textarea id="configInput" spellcheck="false" placeholder='{"version":"v3.0","name":"…","temp_c_min":2,"temp_c_max":8,…}'></textarea>
       </div>
-      <!-- Device monitoring window, from April Gate telemetry (off-chain). Shown
-           only once the shipment configuration has been validated. -->
-      <div class="monitoring" id="monitoring" hidden>
-        <div class="mon"><div class="k">Device monitoring started</div><div class="v" id="monStart">—</div></div>
-        <div class="mon"><div class="k">Device monitoring stopped</div><div class="v" id="monStop">—</div></div>
-        <div class="mon-note" id="monNote">From April Gate device telemetry, to the minute. Not a blockchain record.</div>
+      <div class="actions">
+        <button class="btn ghost" id="manifestBtn" type="button" disabled>Check configuration</button>
+        <button class="btn" id="verifyBtn" type="button" disabled>Verify</button>
+        <button type="button" class="info" id="gateInfo" aria-label="Why Verify is disabled" data-tip="Check the configuration first. Verify unlocks once it matches the blockchain.">i</button>
       </div>
-    </div>
+      <div id="manifestOut"></div>
+    </section>
 
-    <!-- RESULT -->
-    <div class="verify-result" id="verifyResult">
-
-      <div class="result-status">
-        <div class="result-icon" id="resultIcon">✓</div>
+    <section class="card" id="verifyResult" hidden>
+      <div class="verdict" id="verdictBox">
+        <div class="mark" id="resultIcon">✓</div>
         <div>
-          <div class="result-headline" id="resultHeadline">Shipment Conditions Verified</div>
-          <div class="result-subline" id="resultSubline"></div>
+          <h2><span id="resultHeadline">Verified</span>
+            <button type="button" class="info" id="resultInfo" aria-label="About this result" data-tip="">i</button></h2>
+          <p id="resultSubline"></p>
         </div>
       </div>
 
-      <div class="plain-english-box" id="plainEnglishBox">
-        <strong>In plain English:</strong>
-        The result of the check appears here.
+      <div id="monitoring" hidden>
+        <div class="section-h">Monitoring
+          <button type="button" class="info" aria-label="About monitoring" data-tip="First and last reading received from the devices. From April Gate telemetry, to the minute. Not a blockchain record.">i</button></div>
+        <dl class="kv">
+          <dt>Started</dt><dd id="monStart">—</dd>
+          <dt>Stopped</dt><dd id="monStop">—</dd>
+        </dl>
       </div>
 
-      <!-- Compliance windows: runs of compliant readings anchored on Solana.
-           Deliberately no start/end/handover claims — the chain cannot attest
-           those; the verifier compares these windows with their own handover
-           records. -->
-      <div class="coverage" id="coverage" style="display:none;">
-        <h3>Windows of temperature compliance:</h3>
-        <p class="cov-note" id="covNote" hidden></p>
+      <div id="coverage" hidden>
+        <div class="section-h">Compliance
+          <button type="button" class="info" id="covInfo" aria-label="About compliance" data-tip="">i</button></div>
+        <p id="covNote" hidden></p>
         <ol class="windows" id="covWindows"></ol>
       </div>
 
+      <details class="more">
+        <summary>Technical details</summary>
+        <dl class="kv">
+          <dt>Shipment</dt><dd id="rShipmentId">—</dd>
+          <dt>Result</dt><dd id="rResult">—</dd>
+          <dt>Proofs on chain</dt><dd id="rProofs">—</dd>
+          <dt>Network</dt><dd>Solana devnet</dd>
+          <dt>Chain hash</dt><dd id="rChainHash">—</dd>
+          <dt>Recomputed</dt><dd id="rRecomputed">—</dd>
+          <dt>Checked</dt><dd id="rTime">—</dd>
+          <dt id="rTxLabel">Explorer</dt><dd id="rTxCell"><a id="rTxLink" href="#" target="_blank" rel="noopener">View on Solana →</a></dd>
+        </dl>
+      </details>
+    </section>
+  </main>
 
-      <div class="result-grid" id="resultGrid">
-        <div class="result-cell">
-          <div class="result-cell-label">// Shipment (PDA)</div>
-          <div class="result-cell-value" id="rShipmentId">—</div>
-        </div>
-        <div class="result-cell">
-          <div class="result-cell-label">// Verification Result</div>
-          <div class="result-cell-value good" id="rResult">—</div>
-        </div>
-        <div class="result-cell">
-          <div class="result-cell-label">// Proofs On Chain</div>
-          <div class="result-cell-value" id="rProofs">—</div>
-        </div>
-        <div class="result-cell">
-          <div class="result-cell-label">// Network</div>
-          <div class="result-cell-value" id="rNetwork">Solana devnet</div>
-        </div>
-        <div class="result-cell">
-          <div class="result-cell-label">// Chain Hash (on-chain)</div>
-          <div class="result-cell-value" id="rChainHash">—</div>
-        </div>
-        <div class="result-cell">
-          <div class="result-cell-label">// Recomputed Hash</div>
-          <div class="result-cell-value" id="rRecomputed">—</div>
-        </div>
-        <div class="result-cell">
-          <div class="result-cell-label">// Checked At</div>
-          <div class="result-cell-value" id="rTime">—</div>
-        </div>
-      </div>
-
-      <div class="chain-proof-row">
-        <div class="chain-proof-label">// BLOCKCHAIN RECORD</div>
-        <div class="chain-proof-hash" id="rTxHash">—</div>
-        <a class="chain-proof-link" id="rTxLink" href="#" target="_blank">VIEW ON SOLANA →</a>
-      </div>
-
-    </div>
-   </div>
-
-   <div class="verify-side">
-    <div class="field">
-      <label class="field-label" for="configInput">Shipment Configuration</label>
-      <div class="field-hint">
-        Uses the Shipment ID on the left. Obtain shipment configuration from the shipper and paste it here. April Gate
-        hashes it in your browser and compares that hash against the manifest
-        commitment the blockchain has held since the shipment was created. If the
-        shipper altered the terms afterwards, the two will not match.
-      </div>
-      <textarea
-        class="input-major"
-        id="configInput"
-        spellcheck="false"
-        placeholder='{"name":"...","tier":"...","temp_c_min":2,"temp_c_max":8,...}'
-      ></textarea>
-      <div class="field-actions">
-        <button class="btn-major btn-ghost" id="manifestBtn" onclick="checkManifest()" disabled
-                title="Enter a Shipment ID and paste the configuration to enable">Get Manifest</button>
-        <span class="field-hint" id="manifestGate" style="margin:0;">
-          Needs both a Shipment ID and a pasted configuration.
-        </span>
-      </div>
-      <div class="manifest-out" id="manifestOut"></div>
-    </div>
-   </div>
-  </div>
-
-  <!-- HOW IT WORKS -->
-  <hr class="section-divider" />
-  <div class="section">
-    <div class="section-eyebrow">// How it works</div>
-    <h2 class="section-title">A simple answer<br><em>anyone can check</em></h2>
-    <p class="section-intro">
-      Built so insurers, lawyers, auditors and judges can rely on the result without learning the technology. In plain terms:
-    </p>
-
-    <div class="steps">
-      <div class="step">
-        <div class="step-number"><div class="step-num-inner">1</div></div>
-        <div class="step-content">
-          <div class="step-title">Every reading is signed at the sensor</div>
-          <p class="step-desc">
-            A sealed device signs each temperature reading the moment it's taken, so every reading traces back to one physical device.
-          </p>
-          <div class="step-plain">In court terms: each reading has a known source that can be checked.</div>
-        </div>
-      </div>
-
-      <div class="step">
-        <div class="step-number"><div class="step-num-inner">2</div></div>
-        <div class="step-content">
-          <div class="step-title">Every sensor counts</div>
-          <p class="step-desc">
-            A load can carry several sensors, and each one has to keep reporting. If any sensor stops, is removed, or reads differently from the others, the record shows it.
-          </p>
-          <div class="step-plain">In court terms: several witnesses, and a missing or contradicting one is on the record.</div>
-        </div>
-      </div>
-
-      <div class="step">
-        <div class="step-number"><div class="step-num-inner">3</div></div>
-        <div class="step-content">
-          <div class="step-title">A proof, not an editable log</div>
-          <p class="step-desc">
-            Each proof links to the one before it and is anchored on a public ledger. A changed, missing or reordered reading shows up for anyone who checks. The full readings stay off the public ledger.
-          </p>
-          <div class="step-plain">In court terms: a tamper-evident record anyone can re-check independently.</div>
-        </div>
-      </div>
-
-      <div class="step">
-        <div class="step-number"><div class="step-num-inner">4</div></div>
-        <div class="step-content">
-          <div class="step-title">Recorded on a public ledger</div>
-          <p class="step-desc">
-            The proof is written to Solana, a public ledger no single person, company or government controls. Not April Gate, and not the shipper.
-          </p>
-          <div class="step-plain">In court terms: a notarized record held by thousands of independent parties.</div>
-        </div>
-      </div>
-
-      <div class="step">
-        <div class="step-number"><div class="step-num-inner">5</div></div>
-        <div class="step-content">
-          <div class="step-title">Anyone with the shipment can check it</div>
-          <p class="step-desc">
-            Enter the shipment ID and its configuration above to get a plain answer: valid or not valid. No account, no fee. The insurer, shipper, buyer and regulator all get the same answer from the same record.
-          </p>
-          <div class="step-plain">In court terms: a public record every party can confirm independently.</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ANALOGIES -->
-  <hr class="section-divider" />
-  <div class="section">
-    <div class="section-eyebrow">// Common questions</div>
-    <h2 class="section-title">For those who prefer analogies</h2>
-
-    <div class="analogy-grid">
-      <div class="analogy-card">
-        <div class="analogy-label">// For insurers</div>
-        <div class="analogy-title">Like Progressive Snapshot — but for cargo</div>
-        <p class="analogy-desc">
-          Progressive gives drivers a device that records driving behavior and rewards safe drivers with lower premiums. April Gate does the same for refrigerated cargo: sensors record conditions throughout transit, and that verified record becomes the basis for your coverage decision.
-        </p>
-      </div>
-      <div class="analogy-card">
-        <div class="analogy-label">// For lawyers</div>
-        <div class="analogy-title">Like a wax seal — that mathematics guarantees</div>
-        <p class="analogy-desc">
-          A wax seal on a letter proves it was not opened in transit — you do not need to understand chemistry to trust the seal. April Gate's mathematical certificate proves conditions were maintained — you do not need to understand cryptography to present it as evidence. The seal is either intact or it is not.
-        </p>
-      </div>
-      <div class="analogy-card">
-        <div class="analogy-label">// For compliance officers</div>
-        <div class="analogy-title">Like a 21 CFR Part 11 audit trail — that no one controls</div>
-        <p class="analogy-desc">
-          FDA requires electronic records to be accurate, reliable, and protected from alteration. Traditional systems satisfy this with access controls and audit logs — which a court can still challenge. April Gate's record is protected by mathematics and distributed globally. There is no administrator who could alter it even if compelled to.
-        </p>
-      </div>
-      <div class="analogy-card">
-        <div class="analogy-label">// For judges and juries</div>
-        <div class="analogy-title">Like DNA evidence — the science speaks for itself</div>
-        <p class="analogy-desc">
-          Juries do not need to understand genetics to accept DNA evidence. They accept the expert's testimony that the method is sound. April Gate's mathematical certificates follow the same path — an expert witness explains that the proof is valid, and the result stands on its own merits. The technology is peer-reviewed and independently verifiable.
-        </p>
-      </div>
-    </div>
-
-    <!-- FAQ -->
-    <div class="faq">
-      <div class="faq-item" onclick="toggleFaq(this)">
-        <div class="faq-question">Can April Gate alter the records after the fact?</div>
-        <div class="faq-answer">No. Once a proof is written to the Solana blockchain, it is outside April Gate's control entirely. The blockchain is maintained by thousands of independent computers worldwide. No single party — including April Gate — can alter, delete, or add to an existing record. This is the fundamental property that makes the system trustworthy.</div>
-      </div>
-      <div class="faq-item" onclick="toggleFaq(this)">
-        <div class="faq-question">What if a sensor fails or connectivity is lost during transit?</div>
-        <div class="faq-answer">Connectivity gaps are expected during ocean freight and are recorded as expected gaps — distinguishable from suspicious gaps caused by deliberate interference. Sensors buffer readings locally and submit them when connectivity returns. A tamper attempt that disconnects a sensor looks very different from an ocean transit dead zone, and both are recorded immutably on-chain.</div>
-      </div>
-      <div class="faq-item" onclick="toggleFaq(this)">
-        <div class="faq-question">Is this admissible as evidence in court?</div>
-        <div class="faq-answer">Blockchain evidence is already accepted in multiple jurisdictions including the United States, China, and across the European Union. April Gate's records are designed to meet the standards of electronic evidence — with an unbroken chain of custody from physical sensor to blockchain record. As with any expert evidence, an expert witness would present the methodology to the court.</div>
-      </div>
-      <div class="faq-item" onclick="toggleFaq(this)">
-        <div class="faq-question">Does April Gate have access to the raw temperature data?</div>
-        <div class="faq-answer">Raw temperature data is stored off-chain, encrypted with the customer's own encryption key. April Gate does not hold the decryption key and cannot access the raw data. The on-chain record contains only the mathematical proof — which confirms conditions were met without revealing proprietary details such as exact readings, timing, or routing information.</div>
-      </div>
-      <div class="faq-item" onclick="toggleFaq(this)">
-        <div class="faq-question">How does the proof chain prove a record wasn't altered?</div>
-        <div class="faq-answer">Each proof is cryptographically linked to the one before it: every entry includes a fingerprint of the previous entry, all the way back to the shipment's origin. Change, remove, or reorder any single record and every fingerprint after it stops matching — so tampering can't be hidden. Anyone can recompute the chain from the public on-chain data and confirm it for themselves, without trusting April Gate. Raw operational details stay encrypted off-chain, under the customer's own key.</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- CONTACT -->
-  <div class="contact-strip">
-    <div class="contact-strip-title">Settle your next claim faster.</div>
-    <p class="contact-strip-sub">We're looking for pilot partners in food and seafood distribution, pharmaceuticals, cold storage and cargo insurance. 20 minutes is enough to see if it fits.</p>
-    <a href="mailto:irina@aprilgatehq.com" class="contact-strip-btn">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,12 2,6"/></svg>
-      GET IN TOUCH
-    </a>
-  </div>
-
-
-  <!-- FOOTER -->
   <footer>
-    <div class="container">
-      <div class="footer-inner">
-        <div style="display:flex;gap:1.5rem;align-items:center;">
-          <a href="/auth/login" style="font-family:var(--mono);font-size:0.98rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">OPERATOR SIGN-IN</a>
-          <a href="/how-it-works.html" class="footer-feature">For insurers &amp; legal teams →</a>
-          <a href="/sources.html" style="font-family:var(--mono);font-size:0.98rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">SOURCES &amp; REFERENCES</a>
-          <a href="mailto:irina@aprilgatehq.com" style="font-family:var(--mono);font-size:0.98rem;color:var(--text-dim);letter-spacing:0.1em;text-decoration:none;">CONTACT</a>
-        </div>
-        <div class="footer-solana">
-          <div class="solana-dot"></div>
-          BUILT ON SOLANA
-        </div>
-      </div>
-    </div>
+    <a href="/how-it-works.html">For insurers &amp; legal teams →</a>
+    <a href="/sources.html">Sources</a>
+    <a href="mailto:irina@aprilgatehq.com">Contact</a>
+    <span style="margin-left:auto">Built on Solana</span>
   </footer>
+
+  <script>
+    /* (i) tooltips: hover or keyboard focus shows one; tap toggles it on touch.
+       Positioned in the viewport so it never runs off the edge of a phone. */
+    (function () {
+      var tip = document.createElement('div');
+      tip.className = 'tip'; tip.setAttribute('role', 'tooltip'); tip.id = 'agTip'; tip.hidden = true;
+      document.body.appendChild(tip);
+      var owner = null;
+      function show(btn) {
+        var text = btn.getAttribute('data-tip');
+        if (!text) return;
+        owner = btn; tip.textContent = text; tip.hidden = false;
+        btn.setAttribute('aria-describedby', 'agTip');
+        var r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+        var left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+        var top = r.bottom + 8;
+        if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+        tip.style.left = left + 'px'; tip.style.top = top + 'px';
+      }
+      function hide() { if (owner) owner.removeAttribute('aria-describedby'); owner = null; tip.hidden = true; }
+      document.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.info'); if (b) show(b); });
+      document.addEventListener('mouseout', function (e) { if (e.target.closest && e.target.closest('.info')) hide(); });
+      document.addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('info')) show(e.target); });
+      document.addEventListener('focusout', function (e) { if (e.target === owner) hide(); });
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('.info');
+        if (b) { e.preventDefault(); owner === b ? hide() : show(b); } else hide();
+      });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+      addEventListener('scroll', hide, { passive: true });
+      document.getElementById('themeBtn').addEventListener('click', function () { window.toggleTheme(); });
+    })();
+  </script>
 
   <script type="module">
     import { verifyShipment } from '/assets/aprilgate.js';
@@ -1228,11 +265,12 @@
     // third party can fetch it and reproduce any commitment without trusting us.
     import { SUPPORTED_CONFIG_VERSIONS, TRACEABILITY_KEYS, configCommitmentHex } from '/shared/shipment-config.js';
 
+    const $ = (id) => document.getElementById(id);
     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
       (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const info = (text) => '<button type="button" class="info" aria-label="More" data-tip="' + esc(text) + '">i</button>';
 
     const EXPLORER = (addr) => `https://explorer.solana.com/address/${addr}?cluster=devnet`;
-    const short = (h) => (h && h.length > 20 ? `${h.slice(0, 16)}…${h.slice(-4)}` : (h || '—'));
 
     // Pre-fill from URL: aprilgate.tech/verify?shipment=<PDA>  OR  /verify/<PDA>
     window.addEventListener('DOMContentLoaded', () => {
@@ -1243,18 +281,16 @@
         const m = window.location.pathname.match(/^\/verify\/(.+?)\/?$/);
         if (m) shipment = decodeURIComponent(m[1]);
       }
-      // Fill the ID but do not verify: the verifier decides what to check and in
-      // which order (e.g. the shipment configuration first, or not at all).
-      if (shipment) document.getElementById('verifyInput').value = shipment;
-      // Get Manifest needs BOTH a shipment to look up and text to hash, so it
-      // stays disabled until each is present. Wired here rather than inline so
-      // the programmatic prefill above is picked up too — assigning .value does
-      // not fire an input event.
+      // Fill the ID but do not verify: the verifier decides what to check.
+      if (shipment) $('verifyInput').value = shipment;
       ['verifyInput', 'configInput'].forEach((id) =>
-        document.getElementById(id).addEventListener('input', () => {
+        $(id).addEventListener('input', () => {
           syncManifestGate();
           setValidated(null);   // any edit re-locks Verify until re-validated
         }));
+      $('verifyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') verify(); });
+      $('manifestBtn').addEventListener('click', checkManifest);
+      $('verifyBtn').addEventListener('click', verify);
       syncManifestGate();
       setValidated(null);
     });
@@ -1262,52 +298,37 @@
     /**
      * Verify gate. Verify (chain replay + telemetry) stays disabled until the
      * pasted configuration has been checked against the on-chain manifest for
-     * THIS shipment ID and matched. Only people the shipper gave the config to
-     * can get that far, and casual visitors cannot trigger the heavy reads.
-     * NOTE: this is a UI gate, not a defense on its own — the APIs still need
+     * THIS shipment ID and matched. A UI gate only — the APIs still need
      * server-side rate limiting.
      */
     let validatedPda = null;
     function setValidated(pda) {
       validatedPda = pda;
       const ok = !!pda;
-      const btn = document.getElementById('verifyBtn');
-      btn.disabled = !ok;
-      btn.title = ok ? '' : 'Validate the shipment configuration first';
-      document.getElementById('verifyGate').textContent = ok
-        ? 'Configuration validated. Independently checkable on Solana.'
-        : 'Validate the shipment configuration first (Get Manifest).';
+      $('verifyBtn').disabled = !ok;
+      $('gateInfo').hidden = ok;
       if (ok) { loadMonitoring(); return; }
-      // Locked: hide everything a previous validated Verify revealed, including
-      // the "View on Solana" link, so nothing outlives the config that unlocked it.
+      // Locked: hide everything a previous Verify revealed.
       ++monSeq;
-      document.getElementById('monitoring').hidden = true;
-      document.getElementById('verifyResult').classList.remove('show');
-      document.getElementById('coverage').style.display = 'none';
+      $('monitoring').hidden = true;
+      $('verifyResult').hidden = true;
+      $('coverage').hidden = true;
     }
-    const isValidated = () =>
-      !!validatedPda && validatedPda === document.getElementById('verifyInput').value.trim();
+    const isValidated = () => !!validatedPda && validatedPda === $('verifyInput').value.trim();
 
     function syncManifestGate() {
-      const hasId = document.getElementById('verifyInput').value.trim() !== '';
-      const hasCfg = document.getElementById('configInput').value.trim() !== '';
-      const ready = hasId && hasCfg;
-      document.getElementById('manifestBtn').disabled = !ready;
-      const gate = document.getElementById('manifestGate');
-      gate.style.display = ready ? 'none' : '';
-      gate.textContent = !hasId && !hasCfg
-        ? 'Needs both a Shipment ID and a pasted configuration.'
-        : (!hasId ? 'Enter the Shipment ID first.' : 'Paste the shipment configuration.');
+      const ready = $('verifyInput').value.trim() !== '' && $('configInput').value.trim() !== '';
+      $('manifestBtn').disabled = !ready;
+      if (!ready) $('manifestOut').innerHTML = '';
     }
-    window.syncManifestGate = syncManifestGate;
 
     async function verify() {
-      const input = document.getElementById('verifyInput').value.trim();
+      const input = $('verifyInput').value.trim();
       if (!input || !isValidated()) return;   // Enter key goes through here too
 
-      const btn = document.getElementById('verifyBtn');
+      const btn = $('verifyBtn');
       btn.disabled = true;
-      btn.innerHTML = '<span class="spinner"></span>VERIFYING';
+      btn.innerHTML = '<span class="spinner"></span>Verifying';
 
       let verdict;
       try {
@@ -1319,7 +340,7 @@
 
       btn.textContent = 'Verify';
       // Inputs changed while verifying: the lock is back on, show nothing.
-      if (!isValidated() || document.getElementById('verifyInput').value.trim() !== input) return;
+      if (!isValidated() || $('verifyInput').value.trim() !== input) return;
       renderResult(verdict);
       btn.disabled = false;
 
@@ -1327,7 +348,6 @@
       if (verdict.status !== 'ERROR') renderCoverage(input, verdict).catch(() => {});
       loadMonitoring();
     }
-    window.verify = verify;
 
     // ── Chain access (browser-side; browser IPs are not blocked by devnet) ──
     const RPC = 'https://api.devnet.solana.com';
@@ -1342,10 +362,6 @@
     }
     const b64Bytes = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     const toHex = (u8) => Array.from(u8).map(b => b.toString(16).padStart(2, '0')).join('');
-    async function sha256Hex(str) {
-      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-      return toHex(new Uint8Array(d));
-    }
 
     /**
      * The manifest commitment the program has held since create_shipment.
@@ -1358,44 +374,34 @@
     }
 
     /**
-     * Compare the pasted configuration document against the on-chain commitment.
-     *
-     * The commitment covers the WHOLE document, so origin, destination, notes
-     * and the shipment_id are tamper-evident too — not just the temperature
-     * band. Canonicalization happens in the shared module, so reindenting the
-     * document or reordering its keys cannot break the check; changing any
-     * committed value will.
-     *
-     * Dispatch is on the document's own `version` (inside the shared module).
-     * v1.0 and v2.0 are both accepted; v1.0 shipments — the ones already
-     * anchored on devnet and used in demos — verify exactly as they always have.
+     * The commitment covers the WHOLE document (route, notes, shipment_id…).
+     * Canonicalization lives in the shared module, so reindenting or reordering
+     * keys can't break the check; changing a committed value will. Dispatch is
+     * on the document's own `version`; v1.0 demo shipments verify as before.
      */
     async function commitmentFromDocument(text) {
       let doc;
       try { doc = JSON.parse(text); }
-      catch { throw new Error('that is not valid JSON — paste the configuration document as it was given to you'); }
-      if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
-        throw new Error('the configuration must be a JSON object');
-      }
+      catch { throw new Error('Not valid JSON. Paste the configuration exactly as you received it.'); }
+      if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('The configuration must be a JSON object.');
       if (!SUPPORTED_CONFIG_VERSIONS.includes(doc.version)) {
-        throw new Error(
-          `this document declares version ${JSON.stringify(doc.version)}; ` +
-          `this page verifies ${SUPPORTED_CONFIG_VERSIONS.join(' and ')}`);
+        throw new Error(`Version ${JSON.stringify(doc.version)} is not supported (supported: ${SUPPORTED_CONFIG_VERSIONS.join(', ')}).`);
       }
       return { hex: await configCommitmentHex(doc), doc };
     }
 
     async function checkManifest() {
-      const out = document.getElementById('manifestOut');
-      const btn = document.getElementById('manifestBtn');
-      const pda = document.getElementById('verifyInput').value.trim();
-      const text = document.getElementById('configInput').value;
+      const out = $('manifestOut');
+      const btn = $('manifestBtn');
+      const pda = $('verifyInput').value.trim();
+      const text = $('configInput').value;
 
-      btn.disabled = true; btn.textContent = 'Reading chain\u2026';
+      btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Checking';
       try {
         const chainHex = await onChainManifest(pda);
         if (!chainHex) {
-          out.innerHTML = '<div class="field-hint">No shipment account exists at that address on devnet.</div>';
+          out.innerHTML = '<div class="check fail">✕ No shipment found at this ID ' +
+            info('Nothing exists at this address on Solana devnet. Check the ID.') + '</div>';
           return;
         }
 
@@ -1403,120 +409,88 @@
         try {
           ({ hex: computed, doc } = await commitmentFromDocument(text));
         } catch (e) {
-          out.innerHTML =
-            '<div class="manifest-verdict nomatch">Cannot read configuration</div>' +
-            '<div class="field-hint" style="margin-top:0.7rem;">' + (e?.message || e) + '</div>' +
-            '<div class="manifest-rows"><div><span>On-chain commitment</span>' +
-            '<span>' + chainHex + '</span></div></div>';
+          out.innerHTML = '<div class="check fail">✕ Can\'t read this configuration ' + info(e?.message || String(e)) + '</div>';
           return;
         }
 
-        // The document names its own shipment. If that disagrees with the ID
-        // being verified, say so plainly — a bare hash mismatch would leave the
-        // reader guessing which of the two is wrong.
         const wrongShipment = doc.shipment_id && doc.shipment_id !== pda;
         const match = computed === chainHex;
         setValidated(match && !wrongShipment ? pda : null);
 
-        // Traceability fields (v2.0, optional). Shown only if the document has them.
-        const TRACE_LABELS = {
-          traceability_lot_code: 'Traceability lot code',
-          product: 'Product',
-          quantity: 'Quantity',
-          quantity_unit: 'Unit',
-        };
-        const traceRows = doc.version !== 'v1.0'   // v2.0 and v3.0 shipments
-          ? TRACEABILITY_KEYS
-              .filter(k => doc[k] != null && String(doc[k]).trim() !== '')
-              .map(k => '<div><span>' + TRACE_LABELS[k] + '</span><span>' + esc(doc[k]) + '</span></div>')
+        // Traceability fields (v2.0+, optional). Shown only if present.
+        const TRACE_LABELS = { traceability_lot_code: 'Lot code', product: 'Product', quantity: 'Quantity', quantity_unit: 'Unit' };
+        const rows = doc.version !== 'v1.0'
+          ? TRACEABILITY_KEYS.filter(k => doc[k] != null && String(doc[k]).trim() !== '')
+              .map(k => [TRACE_LABELS[k], doc[k]])
           : [];
-        if (traceRows.length) {
-          traceRows.push('<div><span>Ship-from</span><span>' + esc(doc.origin || '—') + '</span></div>');
-          traceRows.push('<div><span>Ship-to</span><span>' + esc(doc.destination || '—') + '</span></div>');
-        }
-        const traceHtml = traceRows.length
-          ? '<div class="field-hint" style="margin-top:0.9rem;">Traceability</div>' +
-            '<div class="manifest-rows">' + traceRows.join('') + '</div>'
-          : '';
+        if (rows.length) rows.push(['Ship-from', doc.origin || '—'], ['Ship-to', doc.destination || '—']);
 
-        out.innerHTML =
-          '<div class="manifest-verdict ' + (match ? 'match' : 'nomatch') + '">' +
-            (match ? 'Configuration matches on-chain commitment'
-                   : 'Configuration does NOT match on-chain commitment') + '</div>' +
-          (wrongShipment
-            ? '<div class="field-hint" style="margin-top:0.7rem;">This document is for shipment ' +
-              '<b>' + esc(doc.shipment_id) + '</b>, but you are verifying <b>' + esc(pda) + '</b>. ' +
-              'You are holding the wrong document, or it was issued for a different shipment.</div>'
-            : '') +
-          '<div class="manifest-rows">' +
-            '<div><span>On-chain commitment</span><span>' + chainHex + '</span></div>' +
-            '<div><span>Recomputed from document</span><span>' + computed + '</span></div>' +
-          '</div>' +
-          traceHtml +
-          '<div class="field-hint" style="margin-top:0.7rem;">' +
-            (match
-              ? 'Every term in this document — route, temperature range, devices, duration and ' +
-                'notes — is the one committed to the blockchain when the shipment was created. ' +
-                'None of it has been altered since.'
-              : 'This document does not produce the commitment stored on-chain. Something in it ' +
-                'has been changed since the shipment was created, or it belongs to a different ' +
-                'shipment. Reindenting or reordering the document cannot cause this.') +
-          '</div>';
+        const verdictLine = wrongShipment
+          ? '<div class="check fail">✕ This configuration is for a different shipment ' +
+              info('The document names shipment ' + doc.shipment_id + ', not the ID entered above.') + '</div>'
+          : match
+            ? '<div class="check">✓ Configuration matches the blockchain ' +
+                info('Every term in it (route, temperature range, devices, duration, notes) is exactly what was committed when the shipment was created. None of it has changed.') + '</div>'
+            : '<div class="check fail">✕ Configuration does not match ' +
+                info('This document does not produce the commitment stored on the blockchain. A term was changed after the shipment was created, or it belongs to another shipment. Reformatting or reordering cannot cause this.') + '</div>';
+
+        out.innerHTML = verdictLine +
+          (rows.length ? '<dl class="kv">' + rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>' : '') +
+          '<details class="more"><summary>Hashes</summary><dl class="kv">' +
+            '<dt>On-chain</dt><dd>' + chainHex + '</dd>' +
+            '<dt>From document</dt><dd>' + computed + '</dd>' +
+          '</dl></details>';
       } catch (e) {
-        out.innerHTML = '<div class="field-hint">Could not read the chain: ' + (e?.message || e) + '</div>';
+        out.innerHTML = '<div class="check fail">✕ Could not reach Solana ' + info(String(e?.message || e)) + '</div>';
       } finally {
-        btn.textContent = 'Get Manifest';
+        btn.textContent = 'Check configuration';
         syncManifestGate();   // re-gate, in case a field was cleared meanwhile
       }
     }
-    window.checkManifest = checkManifest;
 
-    /**
-     * Compliance windows. Proofs anchor compliant readings only, so a run of
-     * proofs at the reporting interval is a window of compliance. A spacing of
-     * more than WINDOW_BREAK ends one window and starts the next. We report the
-     * windows and nothing else: when the shipment started, ended or changed
-     * hands is not something the chain attests — the verifier compares these
-     * windows with their own handover records.
-     */
-    const REPORTING_INTERVAL_S = 15;                    // demo: hardcoded; next MVP reads it from the shipment config
-    const WINDOW_BREAK_S = 4 * REPORTING_INTERVAL_S;    // 1 min: network delay never splits a window
+    // Legacy shipments: proofs every REPORTING_INTERVAL_S make one window.
+    const REPORTING_INTERVAL_S = 15;
+    const WINDOW_BREAK_S = 4 * REPORTING_INTERVAL_S;
 
-    // 24-hour clock, minute precision: "HH:MM DD/MM/YYYY UTC". Always UTC so every
-    // party reading the report — shipper, insurer, court — sees the same times,
-    // and every stamp carries its zone so none can be quoted without it.
+    // 24-hour clock, minute precision, always UTC so every party sees the same times.
     const pad2 = (n) => String(n).padStart(2, '0');
-    const fmtMin = (t) => {
-      const d = new Date(t * 1000);
-      return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ' ' +
-             pad2(d.getUTCDate()) + '/' + pad2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ' UTC';
+    const dPart = (d) => pad2(d.getUTCDate()) + '/' + pad2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+    const tPart = (d) => pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+    const fmtMin = (t) => { const d = new Date(t * 1000); return dPart(d) + ' ' + tPart(d) + ' UTC'; };
+    /** "14/12/2026 12:00–18:05 UTC", or both dates when the range crosses midnight. */
+    const fmtRange = (a, b) => {
+      const x = new Date(a * 1000), y = new Date(b * 1000);
+      if (Math.floor(a / 60) === Math.floor(b / 60)) return fmtMin(a);
+      return dPart(x) === dPart(y)
+        ? dPart(x) + ' ' + tPart(x) + '–' + tPart(y) + ' UTC'
+        : dPart(x) + ' ' + tPart(x) + ' – ' + dPart(y) + ' ' + tPart(y) + ' UTC';
     };
-    // "N hours and n minutes", leaving out a zero hours part. Counted between
-    // the minute-precision times shown, so the duration always matches them.
-    const fmtHM = (sec, from) => {
-      const m = Math.floor((from + sec) / 60) - Math.floor(from / 60), h = Math.floor(m / 60), mm = m % 60;
-      const mins = mm + ' minute' + (mm === 1 ? '' : 's');
-      return h ? h + ' hour' + (h === 1 ? '' : 's') + ' and ' + mins : mins;
+    const fmtDur = (sec) => {
+      const m = Math.round(sec / 60), h = Math.floor(m / 60);
+      return h ? h + ' h ' + pad2(m % 60) + ' min' : m + ' min';
     };
+    const fmtEvery = (sec) => sec % 60 === 0 || sec >= 120
+      ? 'every ' + (Math.round(sec / 60) === 1 ? 'minute' : Math.round(sec / 60) + ' minutes')
+      : 'every ' + sec + ' seconds';
+    const li = (cls, k, text, n, tip) =>
+      '<li class="' + cls + '"><span class="k">' + k + '</span><span class="t">' + text + '</span>' +
+      (n ? '<span class="n">' + n + '</span>' : '') + (tip ? info(tip) : '') + '</li>';
 
     async function renderCoverage(pda, verdict) {
-      const box = document.getElementById('coverage');
-      const list = document.getElementById('covWindows');
-      const note = document.getElementById('covNote');
+      const box = $('coverage'), list = $('covWindows'), note = $('covNote');
 
-      // CURRENT program: every interval carries the devices' own verdict
-      // (devices reporting / in agreement), submitted to Solana by the devices.
+      // CURRENT program: every interval carries the devices' own verdict.
       const counted = verdict && verdict.proofs && verdict.proofs.length &&
                       verdict.proofs.every(p => p.reporting != null && p.time != null);
-      if (counted) { renderVerdictCoverage(verdict, list, note); box.style.display = 'block'; return; }
+      if (counted) { renderVerdictCoverage(verdict, list, note); box.hidden = false; return; }
       note.hidden = true;
+      $('covInfo').setAttribute('data-tip', 'Stretches of time covered by proofs on the blockchain. This shipment\'s devices anchored in-range readings only, so a gap between windows is time with no in-range proof.');
 
       let proofs = verdict && verdict.proofTimes && verdict.proofTimes.length
         ? verdict.proofTimes.slice().sort((a, b) => a - b) : [];
       const proofCount = verdict && verdict.proofCount != null ? verdict.proofCount : 0;
       if (!proofs.length && proofCount > 0) {
-        // Replay unavailable: approximate with the most recent proofCount txs,
-        // since provisioning (create/assign) normally precedes every reading.
+        // Replay unavailable: approximate with the most recent proofCount txs.
         const known = verdict && verdict.activityTimes && verdict.activityTimes.length;
         let sigs = known ? verdict.activityTimes.slice() : [], before;
         for (let page = 0; !known && page < 10; page++) {
@@ -1529,47 +503,32 @@
         sigs.sort((a, b) => a - b);
         if (proofCount < sigs.length) proofs = sigs.slice(-proofCount);
       }
-      // Counts unavailable (legacy program, or a current shipment whose events
-      // couldn't be read): legacy firmware anchored compliant readings only.
       if (verdict && verdict.program === 'current' && proofs.length) {
-        note.textContent = 'The devices\' verdicts could not be read from the transaction history, ' +
-          'so these windows show when proofs were submitted, not whether each one was compliant.';
+        note.textContent = 'Proof times only: the devices\' verdicts could not be read.';
         note.hidden = false;
       }
 
-      // Proofs every REPORTING_INTERVAL_S make one continuous window; a longer
-      // silence between compliant proofs is, by construction, an excursion.
       const windows = [];
       for (const t of proofs) {
         const w = windows[windows.length - 1];
         if (w && t - w.to <= WINDOW_BREAK_S) { w.to = t; w.n++; }
         else windows.push({ from: t, to: t, n: 1 });
       }
-
       list.innerHTML = windows.length
         ? windows.map((w, i) => {
-            const win =
-              '<li><span class="win"><span class="n">' + (i + 1) + '.</span>From: ' + fmtMin(w.from) +
-              ' To: ' + fmtMin(w.to) + ', ' + w.n + ' proof' + (w.n === 1 ? '' : 's') +
-              ' at ' + REPORTING_INTERVAL_S + 's intervals</span></li>';
             const next = windows[i + 1];
-            return win + (next
-              ? '<li class="exc">Excursion from ' + fmtMin(w.to) + ' To: ' + fmtMin(next.from) +
-                ' for ' + fmtHM(next.from - w.to, w.to) + '</li>'
-              : '');
+            return li('', '✓', fmtRange(w.from, w.to), w.n + ' proof' + (w.n === 1 ? '' : 's')) +
+              (next ? li('bad fail', '✕', 'Excursion · ' + fmtRange(w.to, next.from), fmtDur(next.from - w.to)) : '');
           }).join('')
-        : '<li class="empty">No compliant readings have been anchored for this shipment yet.</li>';
-      box.style.display = 'block';
+        : li('', '–', 'No proofs yet.');
+      box.hidden = false;
     }
 
     /**
-     * One proof per recording interval, the verdict decided by the devices and
-     * read here straight from Solana. Compliant ONLY when every device on the
-     * shipment reported and all of them agreed (N/N):
-     *   N reporting, fewer agreeing  → excursion
-     *   fewer than N reporting       → device missing
-     *   no proof for a while         → nothing was submitted (all devices silent)
-     * Consecutive intervals of the same kind are shown as one window.
+     * One proof per recording interval; the verdict is decided by the devices
+     * and read here straight from Solana. Compliant ONLY when every device on
+     * the shipment reported and all agreed (N/N). Consecutive intervals of
+     * the same kind are shown as one line.
      */
     function renderVerdictCoverage(verdict, list, note) {
       const N = verdict.expectedDevices || 0;
@@ -1592,50 +551,34 @@
         }
       }
 
-      const every = fmtEvery(interval);
-      const span = (s) => 'From: ' + fmtMin(s.from) + ' To: ' + fmtMin(s.to) + ', ' +
-                          s.n + ' interval' + (s.n === 1 ? '' : 's');
-      let k = 0;
+      const cnt = (s) => s.n + ' interval' + (s.n === 1 ? '' : 's');
       list.innerHTML = segs.length ? segs.map((s) => {
-        if (s.kind === 'compliant')
-          return '<li><span class="win"><span class="n">' + (++k) + '.</span>' + span(s) +
-                 (N === 1 ? '' : ', ' + N + ' of ' + N + ' devices in agreement') + '</span></li>';
+        if (s.kind === 'compliant') return li('', '✓', fmtRange(s.from, s.to), cnt(s));
         if (s.kind === 'excursion')
-          return '<li class="exc">Excursion. ' + span(s) + '. ' + (N === 1
-                 ? 'The device reported a temperature outside the agreed range.'
-                 : 'All ' + N + ' devices reported; ' +
-                   (s.minAgree === 0 ? 'none' : 'as few as ' + s.minAgree + ' of ' + N) + ' in agreement.') + '</li>';
+          return li('bad fail', '✕', 'Excursion · ' + fmtRange(s.from, s.to), cnt(s), N === 1
+            ? 'The device reported a temperature outside the agreed range.'
+            : 'All ' + N + ' devices reported; ' + (s.minAgree === 0 ? 'none' : 'as few as ' + s.minAgree + ' of ' + N) + ' were in range.');
         if (s.kind === 'device_missing')
-          return '<li class="exc">Device not reporting. ' + span(s) + '. As few as ' + s.minRep +
-                 ' of ' + N + ' devices reported.</li>';
-        return '<li class="exc">No proof submitted from ' + fmtMin(s.from) + ' To: ' + fmtMin(s.to) +
-               ' for ' + fmtHM(s.to - s.from, s.from) + '.</li>';
-      }).join('') : '<li class="empty">No proofs have been anchored for this shipment yet.</li>';
+          return li('bad fail', '!', 'Device not reporting · ' + fmtRange(s.from, s.to), cnt(s),
+            'As few as ' + s.minRep + ' of ' + N + ' devices reported.');
+        return li('bad', '–', 'No proof · ' + fmtRange(s.from, s.to), fmtDur(s.to - s.from),
+          'No device submitted a proof during this time.');
+      }).join('') : li('', '–', 'No proofs yet.');
 
       const ok = ps.filter(p => p.verdict === 'compliant').length;
-      note.textContent = ok + ' of ' + ps.length + ' intervals compliant. One proof ' + every +
-        ', submitted to Solana by the devices themselves. ' + (N === 1
-          ? 'An interval counts as compliant only when the device reported a temperature within range.'
-          : 'An interval counts as compliant only when all ' + N + ' devices on this shipment reported and agreed.');
+      note.textContent = ok + ' of ' + ps.length + ' intervals compliant';
       note.hidden = false;
+      $('covInfo').setAttribute('data-tip', 'One proof ' + fmtEvery(interval) + ', submitted to Solana by the devices themselves. ' +
+        (N === 1 ? 'An interval is compliant only when the device read a temperature within range.'
+                 : 'An interval is compliant only when all ' + N + ' devices on the shipment reported and agreed.'));
     }
-    const fmtEvery = (sec) => sec % 60 === 0 || sec >= 120
-      ? 'every ' + (Math.round(sec / 60) === 1 ? 'minute' : Math.round(sec / 60) + ' minutes')
-      : 'every ' + sec + ' seconds';
 
-    /**
-     * Device monitoring window from April Gate telemetry (D1, off-chain) —
-     * the first and last reading of any kind, compliant or not. Local data,
-     * shown as soon as a Shipment ID is entered; Verify is not needed. With a
-     * 15 s interval, "stopped" is only known once readings have been silent
-     * for a while, so both ends are given to the minute.
-     */
+    /** Monitoring window from April Gate telemetry (off-chain): first/last reading. */
     const isAddress = (v) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v);
     const rxTime = (s) => {
       const t = s ? Date.parse(String(s).replace(' ', 'T') + 'Z') : NaN;
       return Number.isFinite(t) ? Math.floor(t / 1000) : null;
     };
-    // Public: first/last reading time only (/api/monitoring). Full readings need sign-in.
     async function monitoringWindow(pda) {
       const r = await fetch('/api/monitoring?shipment_id=' + encodeURIComponent(pda), { cache: 'no-store' });
       const j = await r.json();
@@ -1643,93 +586,58 @@
     }
     let monSeq = 0;
     async function loadMonitoring() {
-      const pda = document.getElementById('verifyInput').value.trim();
-      const box = document.getElementById('monitoring');
+      const pda = $('verifyInput').value.trim();
+      const box = $('monitoring');
       const seq = ++monSeq;
       if (!isAddress(pda) || !isValidated()) { box.hidden = true; return; }
       let first = null, last = null;
       try { [first, last] = await monitoringWindow(pda); }
       catch { /* telemetry unavailable: show dashes */ }
-      if (seq !== monSeq) return;                     // a newer ID was typed meanwhile
-      const now = Math.floor(Date.now() / 1000);
-      const stopped = last != null && now - last > WINDOW_BREAK_S;
-      document.getElementById('monStart').textContent = first != null ? fmtMin(first) : 'No readings yet';
-      document.getElementById('monStop').textContent =
-        last == null ? '—' : (stopped ? fmtMin(last) : 'Still reporting');
-      document.getElementById('monNote').textContent =
-        'From April Gate device telemetry, to the minute. Not a blockchain record.';
+      if (seq !== monSeq) return;
+      const stopped = last != null && Math.floor(Date.now() / 1000) - last > WINDOW_BREAK_S;
+      $('monStart').textContent = first != null ? fmtMin(first) : 'No readings yet';
+      $('monStop').textContent = last == null ? '—' : (stopped ? fmtMin(last) : 'Still reporting');
       box.hidden = false;
     }
-    // No config pre-fill. The shipment configuration is private to the
-    // shipper, who shares it with the verifiers they choose; verifying means
-    // pasting the config you were given. This page never fetches it.
+    // No config pre-fill: the configuration is private to the shipper, who
+    // shares it with the verifiers they choose. This page never fetches it.
 
     function renderResult(v) {
-      const result = document.getElementById('verifyResult');
-      const icon   = document.getElementById('resultIcon');
-      const head   = document.getElementById('resultHeadline');
-      const sub    = document.getElementById('resultSubline');
-      const plain  = document.getElementById('plainEnglishBox');
-
-      result.className = 'verify-result show';
-
       const M = {
-        VALID: {
-          cls: 'valid', ic: '✓', head: 'Record Verified',
-          sub: `Authentic and unbroken · ${v.proofCount} proof(s) anchored on Solana`,
-          plain: 'The full proof history for this shipment was replayed from its origin and matches the record the program stored on-chain. Nothing has been altered, reordered, or removed. Anyone can re-run this check independently — the data is public on Solana.'
-        },
-        TAMPERED: {
-          cls: 'invalid', ic: '✗', head: 'Record Does Not Verify',
-          sub: 'On-chain chain hash does not match a clean replay of the proof history',
-          plain: 'The proof history on-chain does not match a clean replay from origin. This record may have been altered, reordered, or is incomplete. Treat it as unverified.'
-        },
-        NOT_FOUND: {
-          cls: 'warn', ic: '!', head: 'No Record Found',
-          sub: 'No shipment exists at this address on-chain',
-          plain: 'No shipment record was found at this address. Double-check the shipment identifier and the network.'
-        },
-        ERROR: {
-          cls: 'warn', ic: '!', head: 'Could Not Verify',
-          sub: v.detail || 'Verification could not complete',
-          plain: 'The verifier could not complete the check — usually a malformed address or a network issue, not a tamper result. Try again.'
-        }
+        VALID: { cls: '', ic: '✓', head: 'Verified',
+          sub: v.proofCount + ' proof' + (v.proofCount === 1 ? '' : 's') + ' on Solana · record unaltered',
+          tip: 'The full proof history was replayed from the start and matches what the blockchain stored. Nothing was altered, reordered or removed. Anyone can re-run this check.' },
+        TAMPERED: { cls: 'fail', ic: '✕', head: 'Does not verify',
+          sub: 'The proof history does not match the blockchain',
+          tip: 'Replaying the proof history from the start does not give the value stored on the blockchain. The record may have been altered, reordered or is incomplete. Treat it as unverified.' },
+        NOT_FOUND: { cls: 'warn', ic: '!', head: 'Not found',
+          sub: 'No shipment at this ID',
+          tip: 'No shipment record exists at this address. Check the ID.' },
+        ERROR: { cls: 'warn', ic: '!', head: 'Could not verify',
+          sub: 'Network or input problem, not a tamper result',
+          tip: v.detail || 'The check could not complete. Try again.' }
       };
       const m = M[v.status] || M.ERROR;
+      $('verdictBox').className = 'verdict ' + m.cls;
+      $('resultIcon').textContent = m.ic;
+      $('resultHeadline').textContent = m.head;
+      $('resultSubline').textContent = m.sub;
+      $('resultInfo').setAttribute('data-tip', m.tip);
 
-      icon.className = 'result-icon ' + m.cls;
-      icon.textContent = m.ic;
-      head.className = 'result-headline ' + m.cls;
-      head.textContent = m.head;
-      sub.textContent = m.sub;
-      plain.innerHTML = '<strong>In plain English:</strong> ' + m.plain;
+      $('rShipmentId').textContent = v.shipment || '—';
+      $('rResult').textContent = v.status;
+      $('rResult').className = v.status === 'VALID' ? '' : 'fail';
+      $('rProofs').textContent = (v.proofCount ?? '—');
+      $('rChainHash').textContent = v.onChainChainHash || '—';
+      $('rRecomputed').textContent = v.recomputedChainHash || '—';
+      $('rTime').textContent = fmtMin(Math.floor(Date.now() / 1000));
+      const showLink = !!(v.shipment && v.status !== 'ERROR');
+      if (showLink) $('rTxLink').href = EXPLORER(v.shipment);
+      $('rTxLabel').hidden = !showLink; $('rTxCell').hidden = !showLink;
 
-      const good = v.status === 'VALID';
-      document.getElementById('rShipmentId').textContent = short(v.shipment);
-      const rRes = document.getElementById('rResult');
-      rRes.textContent = v.status;
-      rRes.className = 'result-cell-value ' + (good ? 'good' : 'bad');
-      document.getElementById('rProofs').textContent = (v.proofCount ?? '—');
-      document.getElementById('rChainHash').textContent = short(v.onChainChainHash);
-      document.getElementById('rRecomputed').textContent = short(v.recomputedChainHash);
-      document.getElementById('rTime').textContent = fmtMin(Math.floor(Date.now() / 1000));
-
-      const hashEl = document.getElementById('rTxHash');
-      const link = document.getElementById('rTxLink');
-      if (v.shipment && v.status !== 'ERROR') {
-        hashEl.textContent = short(v.onChainChainHash) !== '—' ? short(v.onChainChainHash) : short(v.shipment);
-        link.href = EXPLORER(v.shipment);
-        link.style.display = 'inline';
-      } else {
-        hashEl.textContent = '—';
-        link.style.display = 'none';
-      }
-
-      result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      $('verifyResult').hidden = false;
+      $('verifyResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-
-    function toggleFaq(el) { el.classList.toggle('open'); }
-    window.toggleFaq = toggleFaq;
   </script>
 </body>
 </html>
