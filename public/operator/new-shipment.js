@@ -6,7 +6,6 @@ import {
 import { generateProvisioningKey, fingerprintShort } from "/shared/provisioning.js";
 
 const PRESETS = { frozen:{min:-25,max:-15}, refrigerated:{min:2,max:8}, cool:{min:8,max:15}, ambient:{min:15,max:25} };
-const SHIPMENT_CADENCE_NOTE = "Parametric insurance payouts often require immediate chain anchoring. For routine shipments, hourly or end-of-shipment batching reduces cost without affecting audit integrity.";
 
 const el = (id) => document.getElementById(id);
 const tempPreset = el("tempPreset"), numDevices = el("numDevices"),
@@ -26,7 +25,7 @@ function setError(id, on){ el(id).closest(".field").classList.toggle("has-error"
 const cadenceOptions = () => type === "shipment" ? SHIPMENT_CADENCES : MONITOR_CADENCES;
 function onCadenceChange(){
   const c = cadenceOptions().find(o => o.value === el("cadence").value);
-  el("cadenceHelp").textContent = type === "shipment" ? SHIPMENT_CADENCE_NOTE : (c && c.help) || "";
+  el("cadenceHelp").textContent = type === "shipment" ? "" : (c && c.help) || "";
 }
 function applyType(){
   document.querySelectorAll(".type-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.type === type)));
