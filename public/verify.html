@@ -73,6 +73,24 @@
     .btn.ghost { background: transparent; color: var(--ink); }
     .btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
+    html { scroll-behavior: smooth; }
+    #how, #top { scroll-margin-top: 6rem; }
+    .title-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
+    .title-row h1 { margin: 0; }
+    a.btn { text-decoration: none; display: inline-block; }
+    .hint { color: var(--ink-2); font-size: 0.95rem; margin-bottom: 0.6rem; }
+    .hint a { color: var(--ink); text-underline-offset: 3px; white-space: nowrap; }
+    .how { margin-top: 3.5rem; }
+    .how h2 { font-size: 1.6rem; margin-bottom: 0.4rem; }
+    ol.steps { list-style: none; counter-reset: s; margin: 1.4rem 0 1.2rem; }
+    ol.steps li { counter-increment: s; position: relative; padding: 0 0 1.5rem 3.2rem; }
+    ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 2.1rem; height: 2.1rem; border: 1px solid var(--line-2);
+      border-radius: 50%; display: grid; place-items: center; font-weight: 700; }
+    ol.steps li:not(:last-child)::after { content: ''; position: absolute; left: 1.05rem; top: 2.4rem; bottom: 0.3rem; border-left: 1px solid var(--line); }
+    ol.steps h3 { font-size: 1.1rem; margin-bottom: 0.25rem; padding-top: 0.25rem; }
+    ol.steps p { font-size: 0.98rem; }
+    ol.steps .court { color: var(--ink-2); font-style: italic; margin-top: 0.3rem; }
+
     /* (i) tooltip */
     .info { position: relative; display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; flex: none;
       border: 1px solid var(--ink-2); border-radius: 50%; color: var(--ink-2); background: none;
@@ -151,10 +169,11 @@
     <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </header>
 
-  <main>
-    <h1>Verify a shipment
-      <button type="button" class="info" aria-label="About verifying" data-tip="Check a shipment's temperature proof yourself, straight from the Solana blockchain. You need the shipment ID and the configuration the shipper gave you. No account needed.">i</button>
-    </h1>
+  <main id="top">
+    <div class="title-row">
+      <h1>Verify a shipment</h1>
+      <a class="btn ghost how-btn" href="#how">How it works ↓</a>
+    </div>
 
     <section class="card">
       <div class="field">
@@ -165,7 +184,8 @@
       </div>
       <div class="field">
         <label class="label" for="configInput">Configuration
-          <button type="button" class="info" aria-label="About the configuration" data-tip="The shipment configuration the shipper shared with you. It is hashed in your browser and compared with the commitment stored on the blockchain when the shipment was created. If any term was changed afterwards, they won't match.">i</button></label>
+          <button type="button" class="info" aria-label="About the configuration" data-tip="Hashed in your browser and compared with the commitment anchored on the blockchain when the shipment was created. If any term was changed afterwards, they won't match.">i</button></label>
+        <p class="hint">Obtain shipment configuration from the shipper and paste it here to verify that the anchored configuration matches what you're looking at. <a href="#how">Learn more ↓</a></p>
         <textarea id="configInput" spellcheck="false" placeholder='{"version":"v3.0","name":"…","temp_c_min":2,"temp_c_max":8,…}'></textarea>
       </div>
       <div class="actions">
@@ -215,6 +235,38 @@
           <dt id="rTxLabel">Explorer</dt><dd id="rTxCell"><a id="rTxLink" href="#" target="_blank" rel="noopener">View on Solana →</a></dd>
         </dl>
       </details>
+    </section>
+    <section id="how" class="how">
+      <h2>How it works</h2>
+      <p class="hint">Built so insurers, lawyers, auditors and judges can rely on the result without learning the technology.</p>
+      <ol class="steps">
+      <li>
+        <h3>Every reading is signed at the sensor</h3>
+        <p>A sealed device signs each temperature reading the moment it's taken, so every reading traces back to one physical device.</p>
+        <p class="court">In court terms: each reading has a known source that can be checked.</p>
+      </li>
+      <li>
+        <h3>Every sensor counts</h3>
+        <p>A load can carry several sensors, and each one has to keep reporting. If any sensor stops, is removed, or reads differently from the others, the record shows it.</p>
+        <p class="court">In court terms: several witnesses, and a missing or contradicting one is on the record.</p>
+      </li>
+      <li>
+        <h3>A proof, not an editable log</h3>
+        <p>Each proof links to the one before it and is anchored on a public ledger. A changed, missing or reordered reading shows up for anyone who checks. The full readings stay off the public ledger.</p>
+        <p class="court">In court terms: a tamper-evident record anyone can re-check independently.</p>
+      </li>
+      <li>
+        <h3>Recorded on a public ledger</h3>
+        <p>The proof is written to Solana, a public ledger no single person, company or government controls. Not April Gate, and not the shipper.</p>
+        <p class="court">In court terms: a notarized record held by thousands of independent parties.</p>
+      </li>
+      <li>
+        <h3>Anyone with the shipment can check it</h3>
+        <p>Enter the shipment ID and its configuration above to get a plain answer: valid or not valid. No account, no fee. The insurer, shipper, buyer and regulator all get the same answer from the same record.</p>
+        <p class="court">In court terms: a public record every party can confirm independently.</p>
+      </li>
+      </ol>
+      <p class="hint"><a href="/how-it-works.html">More for insurers &amp; legal teams →</a> · <a href="#top">Back to top ↑</a></p>
     </section>
   </main>
 
