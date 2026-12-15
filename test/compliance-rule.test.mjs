@@ -1,99 +1,52 @@
 /**
- * Config v3.2: the compliance rule (tier + n_min) is committed in the config,
- * and every reader applies it to each proof's on-chain facts (NR, NC, flag).
- * Expected strings are written out by hand, not generated from the module.
+ * The compliance rule: April Gate sets n_min per tier (Essential: every
+ * device), it is NOT a config field. The tier and device count are committed
+ * in the config, so every reader derives the same rule and applies it to each
+ * proof's on-chain facts (NR, NC, integrity flag).
  *
  * Run:  npm test
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
-  canonicalConfigString, configCommitmentHex, validateComplianceRule,
-  complianceRule, ruleText, proofResult,
+  SUPPORTED_CONFIG_VERSIONS, CONFIG_VERSION_FOR, DEFAULT_TIER, canonicalConfigString,
+  nMinForTier, complianceRule, ruleText, proofResult,
 } from "../public/shared/shipment-config.js";
 
 const ID = "EbSKKfH6qWe5ZzFpPys4cj9qyEoAb3jkxze5R7rbUvmq";
-const sha = (s) => createHash("sha256").update(s, "utf8").digest("hex");
-
-const V32_SHIPMENT = {
-  version: "v3.2", type: "shipment", shipment_id: ID, name: "Manuka Honey", tier: "essential",
-  temp_c_min: 15, temp_c_max: 25, num_devices: 5, n_min: 5, reading_interval_min: 5,
+const SHIPMENT = {
+  version: "v3.0", type: "shipment", shipment_id: ID, name: "Manuka Honey", tier: "Essential",
+  temp_c_min: 15, temp_c_max: 25, num_devices: 5, reading_interval_min: 5,
   anchor_cadence: "immediate", estimated_duration: "2_4d", origin: "Auckland", destination: "Boston", notes: "",
 };
-const V32_SHIPMENT_STRING =
-  '{"version":"v3.2","type":"shipment","shipment_id":"EbSKKfH6qWe5ZzFpPys4cj9qyEoAb3jkxze5R7rbUvmq",' +
-  '"name":"Manuka Honey","tier":"essential","temp_c_min":15,"temp_c_max":25,"num_devices":5,"n_min":5,' +
-  '"reading_interval_min":5,"anchor_cadence":"immediate","estimated_duration":"2_4d",' +
-  '"origin":"Auckland","destination":"Boston","notes":""}';
 
-const V32_MONITOR = {
-  version: "v3.2", type: "long_term_monitoring", shipment_id: ID, name: "NE cold room", tier: "essential",
-  temp_c_min: -25, temp_c_max: -15, num_devices: 2, n_min: 2, reading_interval_min: 5, anchor_cadence: "daily",
-  deployment_location: "Chicago warehouse", mobility: "stays_put", gps_policy: "off",
-  provisioning_key: "A".repeat(43), notes: "",
-};
-const V32_MONITOR_STRING =
-  '{"version":"v3.2","type":"long_term_monitoring","shipment_id":"EbSKKfH6qWe5ZzFpPys4cj9qyEoAb3jkxze5R7rbUvmq",' +
-  '"name":"NE cold room","tier":"essential","temp_c_min":-25,"temp_c_max":-15,"num_devices":2,"n_min":2,' +
-  '"reading_interval_min":5,"anchor_cadence":"daily","deployment_location":"Chicago warehouse",' +
-  '"mobility":"stays_put","gps_policy":"off","provisioning_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",' +
-  '"notes":""}';
-
-test("v3.2 shipment: canonical string carries tier and n_min and hashes to the commitment", async () => {
-  assert.equal(canonicalConfigString(V32_SHIPMENT), V32_SHIPMENT_STRING);
-  assert.equal(await configCommitmentHex(V32_SHIPMENT), sha(V32_SHIPMENT_STRING));
-  assert.notEqual(await configCommitmentHex({ ...V32_SHIPMENT, n_min: 4 }), await configCommitmentHex(V32_SHIPMENT));
+test("new deployments are Essential, and n_min is not a config field", () => {
+  assert.equal(DEFAULT_TIER, "Essential");
+  assert.equal(CONFIG_VERSION_FOR.shipment, "v3.0");
+  assert.equal(CONFIG_VERSION_FOR.long_term_monitoring, "v3.1");
+  assert.ok(!SUPPORTED_CONFIG_VERSIONS.includes("v3.2"));
+  // A stray n_min never reaches the hashed string.
+  assert.ok(!canonicalConfigString({ ...SHIPMENT, n_min: 3 }).includes("n_min"));
+  assert.equal(canonicalConfigString({ ...SHIPMENT, n_min: 3 }), canonicalConfigString(SHIPMENT));
 });
 
-test("v3.2 monitor: canonical string carries tier and n_min and hashes to the commitment", async () => {
-  assert.equal(canonicalConfigString(V32_MONITOR), V32_MONITOR_STRING);
-  assert.equal(await configCommitmentHex(V32_MONITOR), sha(V32_MONITOR_STRING));
-});
-
-test("v3.2 without n_min does not canonicalize", () => {
-  const missing = { ...V32_SHIPMENT }; delete missing.n_min;
-  assert.throws(() => canonicalConfigString(missing), /n_min/);
-});
-
-test("Essential with n_min != device count is rejected; other tiers are rejected", () => {
-  assert.equal(validateComplianceRule("essential", 5, 5), null);
-  assert.match(validateComplianceRule("essential", 4, 5), /n_min must equal/);
-  assert.match(validateComplianceRule("essential", 6, 5), /between 1 and/);
-  assert.match(validateComplianceRule("essential", 0, 5), /between 1 and/);
-  assert.match(validateComplianceRule("essential", 2.5, 5), /whole number/);
-  assert.match(validateComplianceRule("assured", 5, 5), /essential/);
-});
-
-test("a v3.1 config still loads, hashes to its original commitment, and reads as all N devices", async () => {
-  const V31 = {
-    version: "v3.1", type: "long_term_monitoring", shipment_id: ID, name: "NE cold room", tier: "Essential",
-    temp_c_min: -25, temp_c_max: -15, num_devices: 3, reading_interval_min: 5, anchor_cadence: "daily",
-    deployment_location: "Chicago warehouse", mobility: "travels", gps_policy: "always_on",
-    provisioning_key: "A".repeat(43), notes: "",
-  };
-  const V31_STRING =
-    '{"version":"v3.1","type":"long_term_monitoring","shipment_id":"EbSKKfH6qWe5ZzFpPys4cj9qyEoAb3jkxze5R7rbUvmq",' +
-    '"name":"NE cold room","tier":"Essential","temp_c_min":-25,"temp_c_max":-15,"num_devices":3,' +
-    '"reading_interval_min":5,"anchor_cadence":"daily","deployment_location":"Chicago warehouse",' +
-    '"mobility":"travels","gps_policy":"always_on","provisioning_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",' +
-    '"notes":""}';
-  assert.equal(canonicalConfigString(V31), V31_STRING);
-  assert.equal(await configCommitmentHex(V31), sha(V31_STRING));
-  const rule = complianceRule(V31);
-  assert.deepEqual(rule, { tier: "essential", nMin: 3, devices: 3 });
-  assert.equal(ruleText(rule), "Tier Essential: all 3 devices must respond and be compliant");
-});
-
-test("the rule reads from a v3.2 config; legacy configs have none", () => {
-  const rule = complianceRule(V32_SHIPMENT);
-  assert.deepEqual(rule, { tier: "essential", nMin: 5, devices: 5 });
+test("Essential: n_min = every device", () => {
+  assert.equal(nMinForTier("Essential", 5), 5);
+  assert.equal(nMinForTier("Essential", 1), 1);
+  const rule = complianceRule(SHIPMENT);
+  assert.deepEqual(rule, { tier: "Essential", nMin: 5, devices: 5 });
   assert.equal(ruleText(rule), "Tier Essential: all 5 devices must respond and be compliant");
+  assert.equal(ruleText(complianceRule({ ...SHIPMENT, num_devices: 1 })), "Tier Essential: the device must respond and be compliant");
+});
+
+test("v3.1 monitors and earlier-tier v3.0 shipments read as all N devices; v1/v2 have no rule", () => {
+  assert.deepEqual(complianceRule({ version: "v3.1", tier: "Essential", num_devices: 3 }), { tier: "Essential", nMin: 3, devices: 3 });
+  assert.deepEqual(complianceRule({ ...SHIPMENT, tier: "Assured", num_devices: 4 }), { tier: "Assured", nMin: 4, devices: 4 });
   assert.equal(complianceRule({ version: "v2.0", num_devices: 4 }), null);
 });
 
 test("each of the four result lines, from NR / NC / integrity flag", () => {
-  const rule = complianceRule(V32_SHIPMENT);
+  const rule = complianceRule(SHIPMENT);
   const r = (reporting, agreeing, integrity) => proofResult({ reporting, agreeing, integrity }, rule);
   assert.deepEqual(r(5, 5, 0), { verdict: "compliant", text: "5 of 5 responded, 5 compliant — compliant" });
   assert.deepEqual(r(5, 4, 0), { verdict: "excursion",

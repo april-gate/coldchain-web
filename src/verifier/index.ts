@@ -19,7 +19,8 @@ export type VerdictStatus = "VALID" | "TAMPERED" | "NOT_FOUND" | "ERROR";
  * One round's result. The devices submit each proof to Solana themselves with
  * the round's facts: NR (devices that responded), NC (devices compliant) and
  * an integrity flag. The result comes from applying the compliance rule
- * committed in the shipment's config (n_min; Essential: n_min = every device)
+ * April Gate sets per tier (n_min; Essential: n_min = every device; the tier is
+ * committed in the shipment's config)
  * to those facts — nothing here or on April Gate's backend changes them.
  *
  *   compliant       NR >= n_min, NC = NR, no integrity event      (5/5, 5 compliant)
@@ -52,7 +53,7 @@ export interface ShipmentDevice {
 /**
  * The committed rule applied to one proof (same logic as proofResult() in
  * public/shared/shipment-config.js). `nMin` defaults to every device on the
- * shipment — the Essential rule, and the rule of configs before v3.2.
+ * shipment — the Essential rule.
  */
 export function classifyProof(
   reporting: number | undefined,
@@ -94,8 +95,8 @@ export interface VerifyOptions {
   // Same-origin history proxy (functions/api/chain/history.js), e.g.
   // "/api/chain/history". Falls back to rpcUrl when absent or unavailable.
   historyUrl?: string;
-  // n_min from the shipment's committed config (v3.2). Omitted: every device
-  // on the shipment must respond (Essential, and every config before v3.2).
+  // n_min for the shipment's tier. Omitted: every device on the shipment must
+  // respond (Essential).
   nMin?: number;
 }
 

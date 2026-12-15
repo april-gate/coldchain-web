@@ -150,7 +150,8 @@
  *     devices, and every proof the DEVICES submitted. The devices reach
  *     consensus and send each interval's proof to Solana themselves, with
  *     the round's facts (NR devices responded, NC compliant, integrity flag),
- *     judged by the rule committed in the shipment's config (n_min). This page only
+ *     judged by April Gate's rule for the shipment's tier (Essential: every
+ *     device must respond and be compliant). This page only
  *     reads that verdict; nothing here or on the backend makes or changes it.
  *   • D1 telemetry via /api/readings, scoped to this shipment only. It never
  *     decides compliance; it explains a failed interval (which device went
@@ -456,22 +457,12 @@
     readingsLoaded = true;
   }
 
-  /** n_min from the committed config (v3.2). Older configs: every device must respond (the verifier's default). */
-  function committedNMin() {
-    try {
-      var c = meta && meta.config_json ? JSON.parse(meta.config_json) : null;
-      return c && c.version === "v3.2" && Number.isInteger(Number(c.n_min)) ? Number(c.n_min) : null;
-    } catch (e) { return null; }
-  }
-
   /** Every proof with the devices' verdict, decoded and chain-replayed by the shared verifier. */
   async function loadProofs() {
     try {
       var mod = await import("/assets/aprilgate.js");
-      var opts = { historyUrl: "/api/chain/history" };
-      var nMin = committedNMin();
-      if (nMin != null) opts.nMin = nMin;
-      var v = await mod.verifyShipment(shipmentId, opts);
+      // n_min defaults to every device on the shipment: the Essential rule.
+      var v = await mod.verifyShipment(shipmentId, { historyUrl: "/api/chain/history" });
       if (v.status === "ERROR") throw new Error(v.detail);
       verdict = v;
       proofsError = null;

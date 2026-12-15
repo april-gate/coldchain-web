@@ -48,8 +48,8 @@ function applyType(){
 document.querySelectorAll(".type-tab").forEach(b => b.addEventListener("click", () => { type = b.dataset.type; applyType(); }));
 el("cadence").addEventListener("change", onCadenceChange);
 
-// ── Temperature presets, route mirror. Tier is fixed (Essential, config v3.2):
-//    the server commits tier "essential" and n_min = the device count. ──
+// ── Temperature presets, route mirror. Tier is fixed: Essential (the server
+//    commits it; April Gate's rule for Essential is that every device must respond). ──
 function onPresetChange(){ el("customTemp").classList.toggle("hidden", tempPreset.value !== "custom"); }
 tempPreset.addEventListener("change", onPresetChange);
 onPresetChange();

@@ -72,7 +72,6 @@ function renderLocked() {
     ["Tier", doc.tier],
     ["Temperature range", doc.temp_c_min + " to " + doc.temp_c_max + " °C"],
     ["Devices", doc.num_devices],
-    ...(doc.n_min != null ? [["Devices required each round", doc.n_min]] : []),
     ["Reading interval", doc.reading_interval_min + " min"],
     ["Proof cadence", CADENCE[doc.anchor_cadence] || doc.anchor_cadence],
     ["Location", doc.deployment_location],

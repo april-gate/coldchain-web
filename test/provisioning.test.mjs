@@ -185,9 +185,9 @@ test("v3.1 monitor canonicalizes to the pinned string; the key is committed, a f
     "a fingerprint is derived for display, never committed");
 });
 
-test("v3.1 is monitors only (new deployments are v3.2)", () => {
-  assert.equal(CONFIG_VERSION_FOR.shipment, "v3.2");
-  assert.equal(CONFIG_VERSION_FOR.long_term_monitoring, "v3.2");
+test("v3.1 is monitors only; shipments stay on v3.0", () => {
+  assert.equal(CONFIG_VERSION_FOR.shipment, "v3.0");
+  assert.equal(CONFIG_VERSION_FOR.long_term_monitoring, "v3.1");
   assert.throws(() => canonicalConfigString({ ...V31, type: "shipment" }), /type/);
   const missing = { ...V31 }; delete missing.provisioning_key;
   assert.throws(() => canonicalConfigString(missing), /provisioning_key/);

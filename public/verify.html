@@ -358,8 +358,8 @@
      * server-side rate limiting.
      */
     let validatedPda = null;
-    // The compliance rule committed in the validated config (v3.2: tier + n_min;
-    // v3.0/v3.1: every device must respond). null for older configs.
+    // The compliance rule for the validated config: April Gate's rule for its
+    // committed tier (Essential: every device must respond). null for v1/v2.
     let validatedRule = null;
     function setValidated(pda, rule = null) {
       validatedPda = pda;

@@ -51,16 +51,6 @@
  * never committed: it would add nothing the key itself doesn't.
  * Shipments stay on v3.0.
  *
- * v3.2 = both deployment types, with the compliance rule committed:
- *   tier   "essential" (the only tier for now)
- *   n_min  the minimum number of devices that must respond in a round. For
- *          Essential it equals num_devices (every device must respond).
- * Shipments: every v3.0 shipment field + n_min. Monitors: every v3.1 field
- * (provisioning key included) + n_min. n_min sits right after num_devices.
- * Each proof on-chain records NR (devices that responded), NC (devices
- * compliant) and an integrity flag; whether a round is compliant is decided by
- * applying THIS committed rule — see proofResult() below.
- *
  * NEVER IN ANY VERSION: private provisioning (WiFi networks, operator name /
  * email / phone). That is a separate record stored off-chain and is never part
  * of this document or its hash.
@@ -71,10 +61,10 @@
  */
 
 /** The version new deployments are created with, per deployment type. */
-export const CONFIG_VERSION_FOR = { shipment: "v3.2", long_term_monitoring: "v3.2" };
+export const CONFIG_VERSION_FOR = { shipment: "v3.0", long_term_monitoring: "v3.1" };
 
 /** Every version this module can canonicalize. Never remove one. */
-export const SUPPORTED_CONFIG_VERSIONS = ["v1.0", "v2.0", "v3.0", "v3.1", "v3.2"];
+export const SUPPORTED_CONFIG_VERSIONS = ["v1.0", "v2.0", "v3.0", "v3.1"];
 
 /** v3.0 deployment types. */
 export const DEPLOYMENT_TYPES = ["shipment", "long_term_monitoring"];
@@ -173,13 +163,6 @@ const V31_FIELDS = {
 };
 const V31_OPTIONAL = { long_term_monitoring: [] };
 
-/** v3.2: v3.0 shipment / v3.1 monitor fields, plus n_min right after num_devices. */
-const withNMin = (fields) => fields.flatMap((f) => (f[0] === "num_devices" ? [f, ["n_min", "num"]] : [f]));
-const V32_FIELDS = {
-  shipment: withNMin(V3_FIELDS.shipment),
-  long_term_monitoring: withNMin(V31_FIELDS.long_term_monitoring),
-};
-const V32_OPTIONAL = V3_OPTIONAL;
 
 function coerce(key, kind, raw) {
   if (kind === "num") {
@@ -215,7 +198,6 @@ export function canonicalConfigString(config) {
 
   if (config.version === "v3.0") return canonicalV3(config, V3_FIELDS, V3_OPTIONAL);
   if (config.version === "v3.1") return canonicalV3(config, V31_FIELDS, V31_OPTIONAL);
-  if (config.version === "v3.2") return canonicalV3(config, V32_FIELDS, V32_OPTIONAL);
 
   // v1.0 and v2.0 share these fields and rules exactly.
   const canonical = {};
@@ -275,45 +257,34 @@ export async function configCommitmentHex(config) {
 }
 
 /* ── Compliance rule ────────────────────────────────────────────────────────
- * The rule is part of the committed config (v3.2), so anyone holding the
- * config can apply it to the on-chain facts of each proof and get the same
- * answer. No temperatures are involved.
+ * The rule is set by April Gate per tier; it is not a config field. The tier
+ * and the device count are committed in the config, so anyone holding the
+ * config derives the same rule and applies it to each proof's on-chain facts
+ * (NR, NC, integrity flag). No temperatures are involved.
+ *
+ *   Essential   n_min = num_devices: every device must respond and be compliant.
+ * Shipments made before Essential became the only tier (Assured, Fortified)
+ * were run the same way: every device must respond.
  */
 
-/** Tiers a new deployment may use. */
-export const TIERS = ["essential"];
+/** The tier new deployments are created with (the only one for now). */
+export const DEFAULT_TIER = "Essential";
 
-/**
- * Validate a deployment's rule before it is committed. Returns an error
- * message, or null when valid. Essential requires n_min = device count.
- */
-export function validateComplianceRule(tier, nMin, numDevices) {
-  if (tier !== "essential") return 'Tier must be "essential".';
-  if (!Number.isInteger(nMin) || nMin < 1 || nMin > numDevices) {
-    return "n_min must be a whole number between 1 and the number of devices.";
-  }
-  if (nMin !== numDevices) return "Tier Essential requires every device to respond: n_min must equal the number of devices.";
-  return null;
+/** Minimum number of devices that must respond in a round, as April Gate sets it per tier. */
+export function nMinForTier(tier, numDevices) {
+  return numDevices;   // Essential (and every earlier tier): all devices
 }
 
 /**
- * The rule a config commits to: { tier, nMin, devices }.
- *   v3.2         read from the document.
- *   v3.0 / v3.1  no n_min was committed; these predate the field and were run
- *                as Essential with every device required, so n_min = devices.
- *   older        null (legacy program, no per-round counts on-chain).
+ * The rule for a v3.x config: { tier, nMin, devices }. null for older
+ * configs (legacy program, no per-round counts on-chain).
  */
 export function complianceRule(config) {
-  if (!config || typeof config !== "object") return null;
+  if (!config || typeof config !== "object" || !/^v3\./.test(String(config.version))) return null;
   const devices = Number(config.num_devices);
   if (!Number.isInteger(devices) || devices < 1) return null;
-  if (config.version === "v3.2") {
-    const nMin = Number(config.n_min);
-    if (!Number.isInteger(nMin)) return null;
-    return { tier: String(config.tier || "essential"), nMin, devices };
-  }
-  if (config.version === "v3.0" || config.version === "v3.1") return { tier: "essential", nMin: devices, devices };
-  return null;
+  const tier = String(config.tier || DEFAULT_TIER);
+  return { tier, nMin: nMinForTier(tier, devices), devices };
 }
 
 /** One line stating the rule, e.g. "Tier Essential: all 5 devices must respond and be compliant". */
@@ -326,7 +297,7 @@ export function ruleText(rule) {
 }
 
 /**
- * Apply the committed rule to one proof's on-chain facts.
+ * Apply the rule to one proof's on-chain facts.
  *   reporting  NR, devices that responded
  *   agreeing   NC, devices compliant
  *   integrity  0/1 integrity flag (absent on proofs made before the flag existed = 0)
