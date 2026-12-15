@@ -140,10 +140,10 @@ export async function onRequestPost({ request, env, data: ctxData }) {
   // ── Validate mandatory fields (mirror the client) ──
   const name = clean(data.name, 100);
   if (!name) return json({ ok: false, error: (isMonitor ? "Monitor" : "Shipment") + " name is required." }, 200);
-  // Essential is the only tier. April Gate sets the compliance rule per tier
+  // Essential is the only tier offered; the form lists Assured and Fortified
+  // as coming soon (disabled). April Gate sets the compliance rule per tier
   // (Essential: every device must respond and be compliant); the rule itself
-  // is not a config field. The form sends no tier; a caller that does must
-  // send Essential.
+  // is not a config field. A missing tier means Essential.
   const tier = clean(data.tier, 20) || DEFAULT_TIER;
   if (tier !== DEFAULT_TIER) return json({ ok: false, error: "Tier must be Essential." }, 200);
   const tempMin = data.temp_c_min == null || data.temp_c_min === "" ? null : Number(data.temp_c_min);

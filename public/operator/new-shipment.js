@@ -48,8 +48,12 @@ function applyType(){
 document.querySelectorAll(".type-tab").forEach(b => b.addEventListener("click", () => { type = b.dataset.type; applyType(); }));
 el("cadence").addEventListener("change", onCadenceChange);
 
-// ── Temperature presets, route mirror. Tier is fixed: Essential (the server
-//    commits it; April Gate's rule for Essential is that every device must respond). ──
+// ── Tier, temperature presets, route mirror. Only Essential is offered for now
+//    (Assured and Fortified are listed, disabled). April Gate sets each tier's
+//    compliance rule; for Essential every device must respond and be compliant. ──
+const TIER_HELP = { Essential:"Essential: every device must report compliant in each round." };
+const tier = el("tier");
+tier.addEventListener("change", () => { el("tierHelp").textContent = TIER_HELP[tier.value] || ""; });
 function onPresetChange(){ el("customTemp").classList.toggle("hidden", tempPreset.value !== "custom"); }
 tempPreset.addEventListener("change", onPresetChange);
 onPresetChange();
@@ -173,7 +177,7 @@ form.addEventListener("submit", async (e) => {
   setError("numDevices", badDevices); if (badDevices) ok = false;
 
   const payload = {
-    type, name,
+    type, name, tier: tier.value,
     temp_c_min: temp ? temp.min : null, temp_c_max: temp ? temp.max : null,
     num_devices: nd,
     reading_interval_min: Number(el("interval").value),

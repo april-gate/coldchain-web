@@ -40,6 +40,7 @@
     .field.has-error input, .field.has-error select { border-color:var(--danger); }
 
     .two-col { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    .tier-soon { opacity:0.8; }
     .tier-help { font-family:var(--mono); font-size:0.99rem; color:var(--text-dim); letter-spacing:0.04em; margin-top:0.4rem; line-height:1.5; }
     #customTemp { margin-top:0.75rem; }
     #customTemp.hidden { display:none; }
@@ -139,8 +140,14 @@
         </div>
 
         <div class="field">
-          <label>Tier</label>
-          <div class="tier-help" id="tierLine">Tier: Essential. Every device must report compliant in each round.</div>
+          <label for="tier">Tier <span class="req">*</span></label>
+          <select id="tier">
+            <option value="Essential" selected>Essential</option>
+            <option value="Assured" disabled>Assured — coming soon</option>
+            <option value="Fortified" disabled>Fortified — coming soon</option>
+          </select>
+          <div class="tier-help" id="tierHelp">Essential: every device must report compliant in each round.</div>
+          <div class="tier-help tier-soon">Assured and Fortified (coming soon): multi-device redundancy for high-value shipments, so one faulty device doesn't cost you the record.</div>
         </div>
 
         <div class="field">
@@ -325,6 +332,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-cTefuPZ6qcRk2iV5YrlKdtZLLszbqwn0PXEGepwPadPhmSbx0xXtidFJXY0EMwDB"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-TKizgYcIB/ijZy8A6t/B9v87uT/zE9uog84q8RQiuqejlL8UtVyrf3KESBidR8GL"></script>
 </body>
 </html>
