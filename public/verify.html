@@ -19,31 +19,34 @@
   <meta name="twitter:description" content="Check a cold chain shipment&#x27;s temperature proof yourself. No account and no technical knowledge needed." />
   <meta name="twitter:image" content="https://aprilgate.tech/og-image.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js"></script>
   <style>
-    /* VERIFY — plain paper and ink. One typewriter face, hairline rules,
-       soft corners. Explanations live in (i) tooltips, not on the page.
-       The only colour is red, for a result that failed. */
+    /* VERIFY — paper and ink, in the site's own type (DM Sans, Bebas Neue
+       headings, Share Tech Mono for IDs, hashes and times). Hairline rules,
+       soft corners, the scales of justice as a faint seal behind the page.
+       Explanations live in (i) tooltips. The only colour is red, for a fail. */
     [data-page="verify"] {
-      --type: 'Courier Prime', 'Courier New', ui-monospace, monospace;
-      --paper: #fafaf8; --card: #ffffff; --ink: #111111; --ink-2: #4a4a4a;
+      --type: 'DM Sans', system-ui, sans-serif;
+      --display: 'Bebas Neue', 'DM Sans', sans-serif;
+      --mono: 'Share Tech Mono', ui-monospace, monospace;
+      --paper: #f6f5f1; --card: rgba(255,255,255,0.86); --ink: #111111; --ink-2: #4a4a4a;
       --line: #dcdcd8; --line-2: #b9b9b4; --soft: #f1f1ee; --fail: #b3261e;
       --tip-bg: #111111; --tip-ink: #fafaf8;
       /* shared theme tokens, so the nav and thermometer go monochrome too */
       --bg: var(--paper); --surface: var(--card); --border: var(--line); --accent: var(--ink);
-      --nav-bg: rgba(250,250,248,0.94);
+      --nav-bg: var(--paper);
     }
     html[data-page="verify"]:not([data-theme="light"]) {
-      --paper: #121212; --card: #1a1a1a; --ink: #f0f0ec; --ink-2: #b4b4ae;
+      --paper: #101010; --card: rgba(26,26,26,0.86); --ink: #f0f0ec; --ink-2: #b4b4ae;
       --line: #333331; --line-2: #55554f; --soft: #222220; --fail: #ff6b60;
       --tip-bg: #f0f0ec; --tip-ink: #121212;
-      --nav-bg: rgba(18,18,18,0.94);
+      --nav-bg: var(--paper);
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 1.2rem; line-height: 1.55; min-height: 100vh; }
+    body { background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 1.15rem; line-height: 1.6; min-height: 100vh; }
     a { color: inherit; }
     [hidden] { display: none !important; }
 
@@ -59,16 +62,18 @@
 
     /* ── page ── */
     main { max-width: 920px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-    h1 { font-size: 2.3rem; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 0.6rem; margin-bottom: 2rem; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.75rem 2rem; margin-bottom: 1.25rem; }
-    .label { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; margin-bottom: 0.45rem; }
+    h1 { font-family: var(--display); font-size: 3.4rem; font-weight: 400; line-height: 1; letter-spacing: 0.02em; display: flex; align-items: center; gap: 0.6rem; margin-bottom: 2rem; }
+    main, footer { position: relative; z-index: 1; }
+    .card { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--ink); border-radius: 4px 4px 12px 12px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 8px 28px rgba(0,0,0,0.05); padding: 1.75rem 2rem; margin-bottom: 1.25rem; }
+    .label { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; font-size: 1.12rem; margin-bottom: 0.45rem; }
     .field + .field { margin-top: 1.25rem; }
-    input, textarea { width: 100%; font: inherit; font-size: 1.1rem; color: var(--ink); background: var(--paper);
+    input, textarea { width: 100%; font-family: var(--mono); font-size: 1.05rem; color: var(--ink); background: var(--paper);
       border: 1px solid var(--line-2); border-radius: 10px; padding: 0.7rem 0.85rem; }
     textarea { min-height: 7.5rem; resize: vertical; }
     input:focus, textarea:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
     .actions { display: flex; align-items: center; gap: 0.8rem; margin-top: 1rem; flex-wrap: wrap; }
-    .btn { font: inherit; font-weight: 700; font-size: 1.1rem; cursor: pointer; border-radius: 999px; padding: 0.6rem 1.4rem;
+    .btn { font-family: var(--type); font-weight: 700; font-size: 1.05rem; letter-spacing: 0.01em; cursor: pointer; border-radius: 999px; padding: 0.6rem 1.4rem;
       background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
     .btn.ghost { background: transparent; color: var(--ink); }
     .btn:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -81,15 +86,15 @@
     .hint { color: var(--ink-2); font-size: 1.08rem; margin-bottom: 0.6rem; }
     .hint a { color: var(--ink); text-underline-offset: 3px; white-space: nowrap; }
     .how { margin-top: 3.5rem; }
-    .how h2 { font-size: 1.8rem; margin-bottom: 0.4rem; }
+    .how h2 { font-family: var(--display); font-weight: 400; font-size: 2.6rem; letter-spacing: 0.02em; margin-bottom: 0.4rem; }
     ol.steps { list-style: none; counter-reset: s; margin: 1.4rem 0 1.2rem; }
     ol.steps li { counter-increment: s; position: relative; padding: 0 0 1.5rem 3.2rem; }
     ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 2.1rem; height: 2.1rem; border: 1px solid var(--line-2);
-      border-radius: 50%; display: grid; place-items: center; font-weight: 700; }
+      border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 1.3rem; background: var(--card); }
     ol.steps li:not(:last-child)::after { content: ''; position: absolute; left: 1.05rem; top: 2.4rem; bottom: 0.3rem; border-left: 1px solid var(--line); }
     ol.steps h3 { font-size: 1.22rem; margin-bottom: 0.25rem; padding-top: 0.25rem; }
     ol.steps p { font-size: 1.08rem; }
-    ol.steps .court { color: var(--ink-2); font-style: italic; margin-top: 0.3rem; }
+    ol.steps .court { color: var(--ink-2); font-style: italic; font-weight: 300; margin-top: 0.3rem; }
 
     /* (i) tooltip */
     .info { position: relative; display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; flex: none;
@@ -105,7 +110,7 @@
     .fail { color: var(--fail); }
     dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.2rem; margin-top: 0.9rem; font-size: 1.08rem; }
     dl.kv dt { color: var(--ink-2); }
-    dl.kv dd { overflow-wrap: anywhere; }
+    dl.kv dd { overflow-wrap: anywhere; font-family: var(--mono); }
     details.more { margin-top: 1.2rem; font-size: 1.02rem; }
     details.more summary { cursor: pointer; color: var(--ink-2); }
     details.more summary:hover { color: var(--ink); }
@@ -116,7 +121,7 @@
       font-size: 1.4rem; font-weight: 700; background: var(--ink); color: var(--paper); }
     .verdict.fail .mark { background: var(--fail); color: #fff; }
     .verdict.warn .mark { background: var(--ink-2); }
-    .verdict h2 { font-size: 1.5rem; display: flex; align-items: center; gap: 0.5rem; }
+    .verdict h2 { font-family: var(--display); font-weight: 400; font-size: 2.2rem; line-height: 1.05; letter-spacing: 0.02em; display: flex; align-items: center; gap: 0.5rem; }
     .verdict p { color: var(--ink-2); font-size: 1.08rem; }
     .section-h { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; margin: 1.6rem 0 0.4rem; }
     ol.windows { list-style: none; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 0.6rem; }
@@ -124,12 +129,23 @@
     ol.windows li:first-child { border-top: none; }
     ol.windows li.bad { background: var(--soft); }
     ol.windows .k { flex: none; width: 1.1rem; text-align: center; font-weight: 700; }
-    ol.windows .t { flex: 1; min-width: 0; }
+    ol.windows .t { flex: 1; min-width: 0; font-family: var(--mono); }
+    ol.windows .r { font-family: var(--type); }
     ol.windows .n { color: var(--ink-2); white-space: nowrap; }
     ol.windows li .info { align-self: center; }
     ol.windows .r { display: block; color: var(--ink-2); font-size: 0.95em; }
     ol.windows li.fail .r { color: inherit; }
     #covNote .rule { display: block; font-weight: 700; margin-bottom: 0.2rem; }
+
+    /* Scales of justice, a watermark the way a seal sits on a document. */
+    .justice-mark { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: flex; align-items: center;
+      justify-content: center; opacity: 0.06; overflow: hidden; }
+    html[data-page="verify"]:not([data-theme="light"]) .justice-mark { opacity: 0.08; }
+    .justice-mark svg { width: min(110vh, 110vw); height: auto; color: var(--ink); }
+    @media (prefers-reduced-motion: no-preference) {
+      .justice-mark svg { animation: tip 14s ease-in-out infinite; transform-origin: 50% 18%; }
+      @keyframes tip { 0%,100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.1deg); } }
+    }
 
     .spinner { display: inline-block; width: 0.8rem; height: 0.8rem; border: 2px solid currentColor; border-right-color: transparent;
       border-radius: 50%; animation: spin 0.7s linear infinite; margin-right: 0.5rem; vertical-align: -1px; }
@@ -147,7 +163,8 @@
       .nav-cta { padding: 0.3rem 0.75rem; }
       .header-nav .hide-sm { display: none; }
       main { padding-top: 2rem; }
-      h1 { font-size: 1.6rem; }
+      h1 { font-size: 2.5rem; }
+      .justice-mark svg { width: 140vw; }
       .card { padding: 1.15rem; }
       dl.kv { grid-template-columns: 1fr; gap: 0.1rem; }
       dl.kv dd { margin-bottom: 0.5rem; }
@@ -171,6 +188,17 @@
     </nav>
     <div class="thermo thermo--attached" aria-hidden="true"><span class="thermo-bulb"></span><span class="thermo-line"></span></div>
   </header>
+
+  <!-- Scales of justice: the page's seal, not its decoration. -->
+  <div class="justice-mark" aria-hidden="true">
+    <svg viewBox="0 0 200 160" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path d="M100 18v112"/><path d="M70 132h60"/><path d="M58 40h84"/>
+      <circle cx="100" cy="30" r="6"/>
+      <path d="M58 40 38 82h40z"/><path d="M38 82a20 20 0 0 0 40 0"/>
+      <path d="M142 40l-20 42h40z"/><path d="M122 82a20 20 0 0 0 40 0"/>
+    </svg>
+  </div>
 
   <main id="top">
     <div class="title-row">
