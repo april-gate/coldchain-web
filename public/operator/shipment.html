@@ -82,14 +82,20 @@
   <main>
     <div class="container">
       <div class="crumb"><a href="/operator/">← Operator Portal</a></div>
-      <div class="banner" id="banner">✓ Shipment created on-chain (devnet). Below is its record.</div>
+      <div class="banner" id="banner">✓ Shipment created on-chain. Below is its record.</div>
       <div id="content"><p class="muted">Loading shipment…</p></div>
     </div>
   </main>
 
   <script>
     (function () {
-      var DEVNET_RPC = "https://api.devnet.solana.com";
+      // The shipment's own chain (shipments.blockchain_url), set once its row loads.
+      var CHAINS = {
+        "https://api.devnet.solana.com": { name:"devnet", suffix:"?cluster=devnet" },
+        "https://api.mainnet-beta.solana.com": { name:"mainnet", suffix:"" }
+      };
+      var CHAIN_RPC = "https://api.devnet.solana.com", CHAIN_NAME = "devnet", SUFFIX = "?cluster=devnet";
+      function useChain(url){ var c = CHAINS[url]; if (!url) return; CHAIN_RPC = url; CHAIN_NAME = c ? c.name : url; SUFFIX = c ? c.suffix : ""; }
       // id comes from the path /operator/shipment/<id> (served via _redirects rewrite)
       var parts = location.pathname.replace(/\/+$/,"").split("/");
       var shipmentId = decodeURIComponent(parts[parts.length-1] || "");
@@ -214,7 +220,7 @@
       function i64le(b,o){ var v=0n; for(var i=7;i>=0;i--) v=(v<<8n)|BigInt(b[o+i]); if(v>=1n<<63n) v-=1n<<64n; return Number(v); }
 
       function loadAssignmentsFromChain(){
-        return fetch(DEVNET_RPC, { method:"POST", headers:{"content-type":"application/json"},
+        return fetch(CHAIN_RPC, { method:"POST", headers:{"content-type":"application/json"},
           body: JSON.stringify({ jsonrpc:"2.0", id:1, method:"getProgramAccounts", params:[PROGRAM_ID, {
             encoding:"base64",
             filters:[ { dataSize: DEVICE_ASSIGNMENT_SIZE }, { memcmp:{ offset:40, bytes: shipmentId } } ]
@@ -266,7 +272,7 @@
                 '<td>'+esc(a.proof_count)+'</td>' +
                 '<td>'+(a.assigned_at ? esc(fmtTs(a.assigned_at)) : "—")+'</td>' +
                 '<td class="'+(active?"ok":"ended")+'">'+(active?"Active":(a.ended_at > 0 ? "Ended "+esc(fmtTs(a.ended_at)) : "Shipment closed"))+'</td>' +
-                '<td><a href="https://solscan.io/account/'+esc(a.device_pubkey)+'?cluster=devnet" target="_blank" rel="noopener">Solscan ↗</a></td>' +
+                '<td><a href="https://solscan.io/account/'+esc(a.device_pubkey)+SUFFIX+'" target="_blank" rel="noopener">Solscan ↗</a></td>' +
               '</tr>';
             }).join("");
             body.outerHTML =
@@ -289,6 +295,7 @@
         .then(function(r){ return r.json().then(function(j){ return { status:r.status, j:j }; }); })
         .then(function(res){
           var s = res.j.shipment;
+          if (s) useChain(s.blockchain_url);
           var metaHtml, headHtml;
           if (!res.j.ok) {
             headHtml = '<h1>Shipment</h1>';
@@ -307,9 +314,9 @@
                 row("Created", esc(s.created_at)) +
               '</div>' +
               '<div class="card"><h2>On-chain</h2>' +
-                row("Network", esc(s.network||"devnet")) +
-                row("Create transaction", s.create_sig ? '<a href="https://solscan.io/tx/'+esc(s.create_sig)+'?cluster=devnet" target="_blank" rel="noopener">'+esc(s.create_sig.slice(0,10))+'… ↗</a>' : "—") +
-                row("Shipment account", '<a href="https://solscan.io/account/'+esc(s.shipment_id)+'?cluster=devnet" target="_blank" rel="noopener">view on Solscan ↗</a>') +
+                row("Network", esc(CHAIN_NAME)) +
+                row("Create transaction", s.create_sig ? '<a href="https://solscan.io/tx/'+esc(s.create_sig)+SUFFIX+'" target="_blank" rel="noopener">'+esc(s.create_sig.slice(0,10))+'… ↗</a>' : "—") +
+                row("Shipment account", '<a href="https://solscan.io/account/'+esc(s.shipment_id)+SUFFIX+'" target="_blank" rel="noopener">view on Solscan ↗</a>') +
                 '<div class="row"><span class="k">Chain status</span><span class="v" id="chainStatus"><span class="onchain-dot"></span>checking…</span></div>' +
               '</div>' +
               // The exact bytes create_shipment hashed into manifest_commitment.
@@ -347,12 +354,12 @@
           // Light on-chain existence check (browser IP is not blocked like CF's).
           var statusEl = document.getElementById("chainStatus");
           if (statusEl) {
-            fetch(DEVNET_RPC, { method:"POST", headers:{"content-type":"application/json"},
+            fetch(CHAIN_RPC, { method:"POST", headers:{"content-type":"application/json"},
               body: JSON.stringify({jsonrpc:"2.0",id:1,method:"getAccountInfo",params:[shipmentId,{encoding:"base64"}]}) })
               .then(function(r){ return r.json(); })
               .then(function(j){
                 var v = j.result && j.result.value;
-                if (v) statusEl.innerHTML = '<span class="onchain-dot ok"></span>confirmed on devnet';
+                if (v) statusEl.innerHTML = '<span class="onchain-dot ok"></span>confirmed on '+esc(CHAIN_NAME);
                 else statusEl.innerHTML = '<span class="onchain-dot bad"></span>not found on-chain yet';
               })
               .catch(function(){ statusEl.innerHTML = '<span class="onchain-dot bad"></span>unable to load chain'; });

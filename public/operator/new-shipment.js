@@ -231,7 +231,7 @@ form.addEventListener("submit", async (e) => {
   if (!ok) return;
 
   submitBtn.disabled = true; const orig = submitBtn.textContent;
-  submitBtn.textContent = "Creating on devnet…";
+  submitBtn.textContent = "Creating on-chain…";
   try {
     const res = await fetch("/api/shipments/create", {
       method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)

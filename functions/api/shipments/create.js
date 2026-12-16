@@ -54,6 +54,8 @@ import {
   MAX_DEVICES,
   createShipmentData,
   CREATE_BLOCKCHAIN_URL,
+  chainOf,
+  serverRpcUrl,
 } from "../../../public/shared/solana-programs.js";
 import { savePrivateProvisioning } from "../../../server/private-provisioning.js";
 import { orgOf } from "../../../server/org-data.js";
@@ -65,9 +67,11 @@ import {
 
 const PROGRAM_ID = new PublicKey(CURRENT_PROGRAM_ID);
 const SYSTEM_PROGRAM_ID = new PublicKey("11111111111111111111111111111111");
-// Public devnet RPC blocks Cloudflare's edge IPs, so a dedicated endpoint
-// (env.SOLANA_RPC_URL — Helius/QuickNode/Alchemy devnet) is required in prod.
-const DEFAULT_RPC_URL = "https://api.devnet.solana.com";
+// New shipments go to CREATE_BLOCKCHAIN_URL (public/shared/solana-programs.js).
+// Public RPCs block Cloudflare's edge IPs, so that chain's keyed endpoint
+// (SOLANA_RPC_URL for devnet, SOLANA_MAINNET_RPC_URL for mainnet) is required
+// in prod, with its custodial wallet (APRILGATE_DEVNET_KEYPAIR / _MAINNET_).
+const CHAIN = chainOf(CREATE_BLOCKCHAIN_URL);
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const json = (body, status = 200) =>
@@ -191,22 +195,23 @@ export async function onRequestPost({ request, env, data: ctxData }) {
     }
   }
 
-  if (!env.APRILGATE_DEVNET_KEYPAIR) {
-    return json({ ok: false, error: "Custodial wallet not configured (APRILGATE_DEVNET_KEYPAIR)." }, 200);
+  const keypairJson = env[CHAIN.keypairVar];
+  if (!keypairJson) {
+    return json({ ok: false, error: `Custodial wallet not configured (${CHAIN.keypairVar}).` }, 200);
   }
   if (!env.WAITLIST_DB) {
     return json({ ok: false, error: "Storage not configured." }, 200);
   }
 
   // ── Build the on-chain shipment ──
-  const rpcUrl = clean(env.SOLANA_RPC_URL) || DEFAULT_RPC_URL;
+  const rpcUrl = serverRpcUrl(env, CREATE_BLOCKCHAIN_URL);
 
   let shipmentId, signature, nonce, commitment, authorityB58, configJson;
   let step = "start";
   try {
     console.log("[create] step: load keypair");
     step = "load-keypair";
-    const secret = Uint8Array.from(JSON.parse(env.APRILGATE_DEVNET_KEYPAIR));
+    const secret = Uint8Array.from(JSON.parse(keypairJson));
     const authority = Keypair.fromSecretKey(secret);
     authorityB58 = authority.publicKey.toBase58();
     console.log("[create] authority", authorityB58);
@@ -318,12 +323,12 @@ export async function onRequestPost({ request, env, data: ctxData }) {
          (shipment_id, name, tier, temp_c_min, temp_c_max, num_devices, duration_days,
           origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
           authority, config_json, config_version, type, program_id, org_id, network, blockchain_url, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', ?, datetime('now'))`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
     )
       .bind(
         shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
-        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID, orgId, CREATE_BLOCKCHAIN_URL
+        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID, orgId, CHAIN.cluster === "mainnet-beta" ? "mainnet" : CHAIN.cluster, CREATE_BLOCKCHAIN_URL
       )
       .run();
   } catch (err) {
@@ -332,8 +337,9 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       ok: true,
       warning: "Shipment created on-chain but metadata was not saved: " + (err && err.message),
       shipment_id: shipmentId,
-      solscan_url: `https://solscan.io/tx/${signature}?cluster=devnet`,
-      network: "devnet",
+      solscan_url: `https://solscan.io/tx/${signature}${CHAIN.explorerSuffix}`,
+      network: CHAIN.cluster === "mainnet-beta" ? "mainnet" : CHAIN.cluster,
+      blockchain_url: CREATE_BLOCKCHAIN_URL,
     });
   }
 
@@ -348,8 +354,9 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       ok: true,
       warning: "Deployment created on-chain, but its operator info was not saved.",
       shipment_id: shipmentId,
-      solscan_url: `https://solscan.io/tx/${signature}?cluster=devnet`,
-      network: "devnet",
+      solscan_url: `https://solscan.io/tx/${signature}${CHAIN.explorerSuffix}`,
+      network: CHAIN.cluster === "mainnet-beta" ? "mainnet" : CHAIN.cluster,
+      blockchain_url: CREATE_BLOCKCHAIN_URL,
     });
   }
 
@@ -357,8 +364,9 @@ export async function onRequestPost({ request, env, data: ctxData }) {
   return json({
     ok: true,
     shipment_id: shipmentId,
-    solscan_url: `https://solscan.io/tx/${signature}?cluster=devnet`,
-    network: "devnet",
+    solscan_url: `https://solscan.io/tx/${signature}${CHAIN.explorerSuffix}`,
+    network: CHAIN.cluster === "mainnet-beta" ? "mainnet" : CHAIN.cluster,
+      blockchain_url: CREATE_BLOCKCHAIN_URL,
   });
 }
 

@@ -38,10 +38,10 @@ export async function getShipment(db, auth, shipmentId) {
     .bind(String(shipmentId), org).first();
 }
 
-/** Minimal ownership check: { shipment_id, type } or null. */
+/** Minimal ownership check: { shipment_id, type, blockchain_url } or null. */
 export async function ownedShipment(db, auth, shipmentId) {
   const org = orgOf(auth);
-  return db.prepare("SELECT shipment_id, type FROM shipments WHERE shipment_id = ? AND org_id = ?")
+  return db.prepare("SELECT shipment_id, type, blockchain_url FROM shipments WHERE shipment_id = ? AND org_id = ?")
     .bind(String(shipmentId), org).first();
 }
 

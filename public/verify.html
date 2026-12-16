@@ -259,7 +259,7 @@
           <dt>Shipment</dt><dd id="rShipmentId">—</dd>
           <dt>Result</dt><dd id="rResult">—</dd>
           <dt>Proofs on chain</dt><dd id="rProofs">—</dd>
-          <dt>Network</dt><dd>Solana devnet</dd>
+          <dt>Network</dt><dd id="rNetwork">Solana devnet</dd>
           <dt>Chain hash</dt><dd id="rChainHash">—</dd>
           <dt>Recomputed</dt><dd id="rRecomputed">—</dd>
           <dt>Checked</dt><dd id="rTime">—</dd>
@@ -354,7 +354,22 @@
       (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     const info = (text) => '<button type="button" class="info" aria-label="More" data-tip="' + esc(text) + '">i</button>';
 
-    const EXPLORER = (addr) => `https://explorer.solana.com/address/${addr}?cluster=devnet`;
+    // The chain is the shipment's own (where it was created), looked up per
+    // shipment, so devnet demos keep verifying after new shipments go to mainnet.
+    const DEVNET = { url: 'https://api.devnet.solana.com', label: 'Solana devnet', suffix: '?cluster=devnet' };
+    let chain = DEVNET;
+    const chainCache = {};
+    async function locate(pda) {
+      if (!chainCache[pda]) {
+        chainCache[pda] = fetch('/api/chain/locate?address=' + encodeURIComponent(pda), { cache: 'no-store' })
+          .then(r => r.json())
+          .then(j => j.ok ? { url: j.blockchain_url, label: j.label, suffix: j.explorer_suffix || '' } : DEVNET)
+          .catch(() => DEVNET);
+      }
+      chain = await chainCache[pda];
+      return chain;
+    }
+    const EXPLORER = (addr) => `https://explorer.solana.com/address/${addr}${chain.suffix}`;
 
     // Pre-fill from URL: aprilgate.tech/verify?shipment=<PDA>  OR  /verify/<PDA>
     window.addEventListener('DOMContentLoaded', () => {
@@ -420,7 +435,8 @@
 
       let verdict;
       try {
-        verdict = await verifyShipment(input, { historyUrl: '/api/chain/history',
+        await locate(input);
+        verdict = await verifyShipment(input, { historyUrl: '/api/chain/history', rpcUrl: chain.url,
                                                 ...(validatedRule && { nMin: validatedRule.nMin }) });
       } catch (e) {
         verdict = { status: 'ERROR', shipment: input, proofCount: 0,
@@ -438,10 +454,9 @@
       loadMonitoring();
     }
 
-    // ── Chain access (browser-side; browser IPs are not blocked by devnet) ──
-    const RPC = 'https://api.devnet.solana.com';
+    // ── Chain access (browser-side, on the shipment's own chain) ──
     async function rpc(method, params) {
-      const r = await fetch(RPC, {
+      const r = await fetch(chain.url, {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
       });
@@ -487,10 +502,11 @@
 
       btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Checking';
       try {
+        await locate(pda);
         const chainHex = await onChainManifest(pda);
         if (!chainHex) {
           out.innerHTML = '<div class="check fail">✕ No shipment found at this ID ' +
-            info('Nothing exists at this address on Solana devnet. Check the ID.') + '</div>';
+            info('Nothing exists at this address on ' + chain.label + '. Check the ID.') + '</div>';
           return;
         }
 
@@ -719,6 +735,7 @@
       $('rTime').textContent = fmtMin(Math.floor(Date.now() / 1000));
       const showLink = !!(v.shipment && v.status !== 'ERROR');
       if (showLink) $('rTxLink').href = EXPLORER(v.shipment);
+      $('rNetwork').textContent = chain.label;
       $('rTxLabel').hidden = !showLink; $('rTxCell').hidden = !showLink;
 
       $('verifyResult').hidden = false;

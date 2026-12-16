@@ -171,7 +171,18 @@
 (function () {
   "use strict";
 
-  var RPC = "https://api.devnet.solana.com";
+  // The shipment's own chain (shipments.blockchain_url), set once its row loads,
+  // so devnet demos keep reading devnet after new shipments go to mainnet.
+  var CHAINS = {
+    "https://api.devnet.solana.com": { name: "devnet", suffix: "?cluster=devnet" },
+    "https://api.mainnet-beta.solana.com": { name: "mainnet", suffix: "" }
+  };
+  var RPC = "https://api.devnet.solana.com", CHAIN_NAME = "devnet", EXPLORER_SUFFIX = "?cluster=devnet";
+  function useChain(url) {
+    var c = CHAINS[url];
+    if (!url) return;
+    RPC = url; CHAIN_NAME = c ? c.name : url; EXPLORER_SUFFIX = c ? c.suffix : "";
+  }
   var LEGACY_PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";
   var CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP";
   var DISC = {
@@ -355,6 +366,7 @@
       var r = await fetch("/api/shipments/get?id=" + encodeURIComponent(shipmentId), { cache: "no-store" });
       var j = await r.json();
       meta = j.ok ? j.shipment : null;
+      if (meta) useChain(meta.blockchain_url);
     } catch (e) { meta = null; }
   }
 
@@ -369,7 +381,7 @@
       var info = await rpc("getAccountInfo", [shipmentId, { encoding: "base64" }]);
       if (!info || !info.value) {
         chain = null;
-        chainError = "No shipment account exists at this address on devnet.";
+        chainError = "No shipment account exists at this address on " + CHAIN_NAME + ".";
         chainLoaded = true;
         return;
       }
@@ -387,7 +399,7 @@
       await resolveSerials();
     } catch (e) {
       chain = null;
-      chainError = "Could not reach devnet RPC: " + (e && e.message ? e.message : e);
+      chainError = "Could not reach " + CHAIN_NAME + " RPC: " + (e && e.message ? e.message : e);
     }
     chainLoaded = true;
     keepShipmentDevices();
@@ -462,7 +474,7 @@
     try {
       var mod = await import("/assets/aprilgate.js");
       // n_min defaults to every device on the shipment: the Essential rule.
-      var v = await mod.verifyShipment(shipmentId, { historyUrl: "/api/chain/history" });
+      var v = await mod.verifyShipment(shipmentId, { historyUrl: "/api/chain/history", rpcUrl: RPC });
       if (v.status === "ERROR") throw new Error(v.detail);
       verdict = v;
       proofsError = null;
@@ -571,7 +583,7 @@
 
     el("stats").innerHTML =
       stat("Devices reporting", chainLoaded ? reporting + (N ? " / " + N : "") : "…",
-           chainLoaded ? (N ? N + " on the shipment on-chain" : "none on-chain yet") : "reading devnet",
+           chainLoaded ? (N ? N + " on the shipment on-chain" : "none on-chain yet") : "reading " + CHAIN_NAME,
            chainLoaded && N && reporting === N ? "accent" : (chainLoaded && N ? "warn" : "")) +
       (counted
         ? stat("Intervals compliant", ok + " / " + ps.length, "devices' verdicts on Solana", ok === ps.length ? "accent" : "warn")
@@ -588,8 +600,8 @@
   function renderChainCard() {
     var body;
     if (chainError) body = '<p class="muted">' + esc(chainError) + '</p>';
-    else if (!chainLoaded) body = '<p class="muted">Reading devnet…</p>';
-    else if (!chain) body = '<p class="muted">No shipment account found at this address on devnet.</p>';
+    else if (!chainLoaded) body = '<p class="muted">Reading ' + CHAIN_NAME + '…</p>';
+    else if (!chain) body = '<p class="muted">No shipment account found at this address on ' + CHAIN_NAME + '.</p>';
     else {
       var s = chain.shipment;
       var integrity = !proofsLoaded ? "checking…"
@@ -607,18 +619,18 @@
         row("Created on-chain", esc(fmtDateTime(s.createdAt))) +
         row("Program", s.program === "current" ? "Current (devices submit verdicts)" : "Legacy (compliant readings only)") +
         row("Create transaction", meta && meta.create_sig
-          ? '<a href="https://explorer.solana.com/tx/' + esc(meta.create_sig) + '?cluster=devnet" target="_blank" rel="noopener">' + esc(meta.create_sig.slice(0, 10)) + "… ↗</a>"
+          ? '<a href="https://explorer.solana.com/tx/' + esc(meta.create_sig) + EXPLORER_SUFFIX + '" target="_blank" rel="noopener">' + esc(meta.create_sig.slice(0, 10)) + "… ↗</a>"
           : "—") +
-        row("Shipment account", '<a href="https://explorer.solana.com/address/' + esc(shipmentId) + '?cluster=devnet" target="_blank" rel="noopener">view on Solana Explorer ↗</a>');
+        row("Shipment account", '<a href="https://explorer.solana.com/address/' + esc(shipmentId) + EXPLORER_SUFFIX + '" target="_blank" rel="noopener">view on Solana Explorer ↗</a>');
     }
-    el("chainCard").innerHTML = '<h2>On-chain <span class="note">devnet · read live in your browser</span></h2>' + body;
+    el("chainCard").innerHTML = '<h2>On-chain <span class="note">' + esc(CHAIN_NAME) + ' · read live in your browser</span></h2>' + body;
   }
 
   function renderDevices() {
     var html, note = "";
     if (chainError) html = '<p class="muted">' + esc(chainError) + "</p>";
-    else if (!chainLoaded) html = '<p class="muted">Reading devnet…</p>';
-    else if (!chain) html = '<p class="muted">No shipment account found on devnet.</p>';
+    else if (!chainLoaded) html = '<p class="muted">Reading ' + CHAIN_NAME + '…</p>';
+    else if (!chain) html = '<p class="muted">No shipment account found on ' + CHAIN_NAME + '.</p>';
     else if (!devices().length) {
       html = '<p class="muted">No device is on this shipment on-chain yet. Devices appear here once they are ' +
              (chain.shipment.program === "current" ? "added to the shipment (<code>add_devices</code>)." : "assigned (<code>assign_device</code>).") + "</p>";

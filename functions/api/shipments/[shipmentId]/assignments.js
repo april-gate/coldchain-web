@@ -28,10 +28,10 @@
 
 import { PublicKey } from "@solana/web3.js";
 import { ownedShipment } from "../../../../server/org-data.js";
+import { blockchainUrlOf, serverRpcUrl } from "../../../../public/shared/solana-programs.js";
 
 const PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";          // legacy
 const CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP";  // Option A
-const DEFAULT_RPC_URL = "https://api.devnet.solana.com";
 export const DEVICE_ASSIGNMENT_SIZE = 129;
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
@@ -61,7 +61,8 @@ export async function onRequestGet({ params, env, data }) {
   const shipmentId = params && params.shipmentId;
   if (!shipmentId) return json({ error: "shipment id is required." }, 400);
   // Only this organization's shipments (another organization's look missing).
-  if (!(await ownedShipment(env.WAITLIST_DB, data.auth, shipmentId))) return json({ error: "Deployment not found." }, 404);
+  const owned = await ownedShipment(env.WAITLIST_DB, data.auth, shipmentId);
+  if (!owned) return json({ error: "Deployment not found." }, 404);
 
   // Reject anything that is not a real address before spending an RPC call.
   try {
@@ -70,14 +71,15 @@ export async function onRequestGet({ params, env, data }) {
     return json({ error: "Not a valid Solana address." }, 400);
   }
 
-  const rpcUrl = (typeof env.SOLANA_RPC_URL === "string" && env.SOLANA_RPC_URL.trim())
-    || DEFAULT_RPC_URL;
+  // The chain this shipment was created on (never the current default).
+  const blockchainUrl = blockchainUrlOf(owned);
+  const rpcUrl = serverRpcUrl(env, blockchainUrl);
 
   // Option A shipments hold their devices inside the Shipment account
   // (add_devices), not in DeviceAssignment PDAs. Read the shipment first.
   try {
     const current = await currentProgramDevices(rpcUrl, shipmentId);
-    if (current) return json({ shipment_id: shipmentId, program: "current", count: current.length, assignments: current });
+    if (current) return json({ shipment_id: shipmentId, blockchain_url: blockchainUrl, program: "current", count: current.length, assignments: current });
   } catch (err) {
     console.error("getAccountInfo (shipment) failed:", err && err.message);
     return json({ error: "Could not read the shipment from Solana: " + (err && err.message ? err.message : String(err)) }, 502);
@@ -134,7 +136,7 @@ export async function onRequestGet({ params, env, data }) {
   // Oldest assignment first, so `sequence` reads in order on the page.
   assignments.sort((x, y) => x.assigned_at - y.assigned_at || x.sequence - y.sequence);
 
-  return json({ shipment_id: shipmentId, count: assignments.length, assignments });
+  return json({ shipment_id: shipmentId, blockchain_url: blockchainUrl, count: assignments.length, assignments });
 }
 
 /**
