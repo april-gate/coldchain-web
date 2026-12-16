@@ -53,6 +53,7 @@ import {
   CURRENT_PROGRAM_ID,
   MAX_DEVICES,
   createShipmentData,
+  CREATE_BLOCKCHAIN_URL,
 } from "../../../public/shared/solana-programs.js";
 import { savePrivateProvisioning } from "../../../server/private-provisioning.js";
 import { orgOf } from "../../../server/org-data.js";
@@ -316,13 +317,13 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       `INSERT INTO shipments
          (shipment_id, name, tier, temp_c_min, temp_c_max, num_devices, duration_days,
           origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
-          authority, config_json, config_version, type, program_id, org_id, network, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', datetime('now'))`
+          authority, config_json, config_version, type, program_id, org_id, network, blockchain_url, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'devnet', ?, datetime('now'))`
     )
       .bind(
         shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
-        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID, orgId
+        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID, orgId, CREATE_BLOCKCHAIN_URL
       )
       .run();
   } catch (err) {

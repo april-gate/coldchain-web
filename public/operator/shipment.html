@@ -254,7 +254,7 @@
           .then(function(res){
             if (!res.count) {
               body.outerHTML = '<p class="muted" id="devicesBody">No devices assigned yet. ' +
-                'A device appears here once it calls <code>assign_device</code> against this shipment.</p>';
+                'A device appears here once it is registered to this shipment on Solana.</p>';
               return;
             }
             var rows = res.assignments.map(function(a){
@@ -264,8 +264,8 @@
                   '<button class="copy-btn" onclick="copyId(this,\''+esc(a.device_pubkey)+'\')" title="Copy device address">copy</button></td>' +
                 '<td>'+esc(a.sequence)+'</td>' +
                 '<td>'+esc(a.proof_count)+'</td>' +
-                '<td>'+esc(fmtTs(a.assigned_at))+'</td>' +
-                '<td class="'+(active?"ok":"ended")+'">'+(active?"Active":"Ended "+esc(fmtTs(a.ended_at)))+'</td>' +
+                '<td>'+(a.assigned_at ? esc(fmtTs(a.assigned_at)) : "—")+'</td>' +
+                '<td class="'+(active?"ok":"ended")+'">'+(active?"Active":(a.ended_at > 0 ? "Ended "+esc(fmtTs(a.ended_at)) : "Shipment closed"))+'</td>' +
                 '<td><a href="https://solscan.io/account/'+esc(a.device_pubkey)+'?cluster=devnet" target="_blank" rel="noopener">Solscan ↗</a></td>' +
               '</tr>';
             }).join("");
@@ -331,7 +331,7 @@
           }
 
           var devicesHtml = '<div class="card" id="devicesCard"><h2>Assigned Devices</h2>' +
-                            '<p class="muted" id="devicesBody">Reading assignments from devnet…</p></div>';
+                            '<p class="muted" id="devicesBody">Reading devices from Solana…</p></div>';
           var setupHtml = (res.j.ok && isMonitor(s))
             ? '<a class="btn-secondary" data-requires="deviceSetup" href="/operator/device-setup?id='+encodeURIComponent(shipmentId)+'">Set up WiFi on device</a>' : '';
           var actionsHtml = '<div class="actions"><a class="btn-primary" href="/operator/dashboard?shipment='+encodeURIComponent(shipmentId)+'">Dashboard →</a>' +

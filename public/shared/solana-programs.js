@@ -23,6 +23,19 @@ export const CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP"
 /** The program a stored shipment row lives on. */
 export const programIdOf = (row) => (row && row.program_id) || LEGACY_PROGRAM_ID;
 
+/**
+ * The chain a shipment was created and proved on (shipments.blockchain_url).
+ * A public RPC address names the chain; it is never the keyed RPC the server
+ * actually calls. Every shipment before the column existed is on Solana devnet
+ * (the column default). New shipments are created on CREATE_BLOCKCHAIN_URL:
+ * switch it to SOLANA_MAINNET when April Gate moves to mainnet. Room for
+ * non-Solana chains later.
+ */
+export const SOLANA_DEVNET = "https://api.devnet.solana.com";
+export const SOLANA_MAINNET = "https://api.mainnet-beta.solana.com";
+export const CREATE_BLOCKCHAIN_URL = SOLANA_DEVNET;
+export const blockchainUrlOf = (row) => (row && row.blockchain_url) || SOLANA_DEVNET;
+
 /** sha256("global:create_shipment")[0..8]; unchanged between the two programs. */
 export const CREATE_SHIPMENT_DISCRIMINATOR = Uint8Array.from([67, 64, 17, 114, 30, 143, 249, 247]);
 

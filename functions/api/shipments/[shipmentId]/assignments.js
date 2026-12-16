@@ -29,7 +29,8 @@
 import { PublicKey } from "@solana/web3.js";
 import { ownedShipment } from "../../../../server/org-data.js";
 
-const PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";
+const PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";          // legacy
+const CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP";  // Option A
 const DEFAULT_RPC_URL = "https://api.devnet.solana.com";
 export const DEVICE_ASSIGNMENT_SIZE = 129;
 
@@ -71,6 +72,16 @@ export async function onRequestGet({ params, env, data }) {
 
   const rpcUrl = (typeof env.SOLANA_RPC_URL === "string" && env.SOLANA_RPC_URL.trim())
     || DEFAULT_RPC_URL;
+
+  // Option A shipments hold their devices inside the Shipment account
+  // (add_devices), not in DeviceAssignment PDAs. Read the shipment first.
+  try {
+    const current = await currentProgramDevices(rpcUrl, shipmentId);
+    if (current) return json({ shipment_id: shipmentId, program: "current", count: current.length, assignments: current });
+  } catch (err) {
+    console.error("getAccountInfo (shipment) failed:", err && err.message);
+    return json({ error: "Could not read the shipment from Solana: " + (err && err.message ? err.message : String(err)) }, 502);
+  }
 
   let accounts;
   try {
@@ -124,4 +135,36 @@ export async function onRequestGet({ params, env, data }) {
   assignments.sort((x, y) => x.assigned_at - y.assigned_at || x.sequence - y.sequence);
 
   return json({ shipment_id: shipmentId, count: assignments.length, assignments });
+}
+
+/**
+ * Option A layout (src/idl/device_registry_option_a.json; same offsets the
+ * dashboard decodes): closed u8 at 180, devices Vec<DeviceEntry> at 192 —
+ * u32 length, then 69-byte entries (device_key 32 ‖ identity 33 ‖ proof_count u32).
+ * Returns null when the shipment isn't owned by the Option A program.
+ */
+async function currentProgramDevices(rpcUrl, shipmentId) {
+  const res = await fetch(rpcUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [shipmentId, { encoding: "base64" }] }),
+  });
+  const j = await res.json();
+  if (j.error) throw new Error(j.error.message || "getAccountInfo failed");
+  const v = j.result && j.result.value;
+  if (!v || v.owner !== CURRENT_PROGRAM_ID) return null;
+  const b = b64ToBytes(v.data[0]);
+  const closed = b[180] === 1;
+  const n = u32le(b, 192);
+  const out = [];
+  for (let i = 0, o = 196; i < n && o + 69 <= b.length; i++, o += 69) {
+    out.push({
+      device_pubkey: pk(b, o),
+      sequence: i + 1,
+      proof_count: u32le(b, o + 65),
+      assigned_at: null,
+      ended_at: closed ? -1 : 0,
+    });
+  }
+  return out;
 }

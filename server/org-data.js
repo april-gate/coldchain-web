@@ -20,7 +20,7 @@ export function orgOf(auth) {
 
 const SHIPMENT_COLUMNS = `shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
   duration_days, origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
-  authority, config_json, config_version, network, created_at, type, program_id`;
+  authority, config_json, config_version, network, created_at, type, program_id, blockchain_url`;
 
 export async function listShipments(db, auth, limit = 200) {
   const org = orgOf(auth);

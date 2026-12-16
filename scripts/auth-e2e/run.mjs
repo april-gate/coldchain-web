@@ -43,7 +43,7 @@ let mock, pages, logs = "";
 try {
   section("Database");
   for (const f of ["schema.sql", "schema/loi.sql", "schema/shipments.sql", "schema/shipments_v2.sql", "schema/shipments_v3.sql",
-    "schema/shipments_v3_1.sql", "schema/shipments_program_id.sql", "schema/readings.sql", "schema/readings_v2.sql",
+    "schema/shipments_v3_1.sql", "schema/shipments_program_id.sql", "schema/shipments_blockchain_url.sql", "schema/readings.sql", "schema/readings_v2.sql",
     "schema/readings_v3.sql", "schema/readings_v4.sql", "schema/device_identity.sql", "schema/device_identity_v2.sql", "schema/auth_orgs.sql"]) sqlFile(f);
   const PDA = { legacy1: "LegacyDemo1111111111111111111111111111111", legacy2: "LegacyDemo2222222222222222222222222222222",
     arc: "ArcMonitor111111111111111111111111111111111", ss: "SpaceShackShip11111111111111111111111111111" };
