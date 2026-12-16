@@ -10,7 +10,7 @@
  * Bindings / vars (Pages project → Settings):
  *   D1 binding   WAITLIST_DB     -> holds loi + loi_tokens (see schema/loi.sql)
  *   secret       RESEND_API_KEY  -> enables email (LOI still stores without it)
- *   var          PUBLIC_BASE_URL -> e.g. https://aprilgatehq.com (magic-link base)
+ *   var          PUBLIC_BASE_URL -> e.g. https://aprilgate.tech (magic-link base)
  *   var          NOTIFY_TO       -> founder email(s), comma-separated
  *   var          NOTIFY_FROM     -> Resend-verified sender
  */

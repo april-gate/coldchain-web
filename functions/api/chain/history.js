@@ -25,10 +25,12 @@
  * all the verifier decodes.
  *
  * Secret: SOLANA_RPC_URL -> Helius devnet URL (https://devnet.helius-rpc.com/?api-key=…).
+ *         SOLANA_MAINNET_RPC_URL -> Helius mainnet URL, for shipments whose blockchain_url is mainnet.
+ * The chain is the shipment's own (shipments.blockchain_url), never the current default.
  * Any other provider returns 502 here and the browser falls back to public RPC.
  */
 
-import { LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID } from "../../../public/shared/solana-programs.js";
+import { LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID, blockchainUrlForShipment, serverRpcUrl } from "../../../public/shared/solana-programs.js";
 // Shipments live on either device_registry program (legacy demos, or Option A).
 const PROGRAM_IDS = new Set([LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID]);
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -58,10 +60,19 @@ async function rpc(rpcUrl, method, params) {
 export async function onRequestGet({ request, env }) {
   const address = new URL(request.url).searchParams.get("address") || "";
   if (!BASE58_ADDRESS.test(address)) return json({ ok: false, error: "Not a valid address." }, 400);
-  if (!env.SOLANA_RPC_URL) return json({ ok: false, error: "History source not configured." }, 503);
+  // Read the chain this shipment was created on, not whatever is current.
+  let rpcUrl;
+  try {
+    rpcUrl = serverRpcUrl(env, await blockchainUrlForShipment(env.WAITLIST_DB, address));
+  } catch (err) {
+    return json({ ok: false, error: "Could not look up the shipment's chain." }, 502);
+  }
+  if (!rpcUrl || /api\.(devnet|mainnet-beta)\.solana\.com/.test(rpcUrl)) {
+    return json({ ok: false, error: "History source not configured." }, 503);
+  }
 
   try {
-    const info = await rpc(env.SOLANA_RPC_URL, "getAccountInfo", [
+    const info = await rpc(rpcUrl, "getAccountInfo", [
       address,
       { encoding: "base64", commitment: "confirmed", dataSlice: { offset: 0, length: 0 } },
     ]);
@@ -73,7 +84,7 @@ export async function onRequestGet({ request, env }) {
     const transactions = [];
     let paginationToken = null;
     for (let page = 0; page < MAX_PAGES; page++) {
-      const result = await rpc(env.SOLANA_RPC_URL, "getTransactionsForAddress", [
+      const result = await rpc(rpcUrl, "getTransactionsForAddress", [
         address,
         {
           transactionDetails: "full",

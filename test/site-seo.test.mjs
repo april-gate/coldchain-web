@@ -37,7 +37,7 @@ test("robots.txt disallows the portal and API and points to the sitemap; sitemap
   assert.match(robots, /^Disallow: \/operator\/$/m);
   assert.match(robots, /^Disallow: \/api\/$/m);
   for (const ua of ["ChatGPT-User", "Claude-User", "Perplexity-User", "OAI-SearchBot"]) assert.match(robots, new RegExp(`^User-agent: ${ua}$`, "m"));
-  assert.match(robots, /^Sitemap: https:\/\/aprilgatehq\.com\/sitemap\.xml$/m);
+  assert.match(robots, /^Sitemap: https:\/\/aprilgate\.tech\/sitemap\.xml$/m);
   const locs = [...read("sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   assert.equal(locs.length, 6);
   // Every sitemap URL is a page's canonical URL.

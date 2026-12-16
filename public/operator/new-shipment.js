@@ -5,17 +5,10 @@ import {
 } from "/shared/deployment-options.js";
 import { generateProvisioningKey, fingerprintShort } from "/shared/provisioning.js";
 
-const TIER_MIN = { Essential:1, Assured:4, Fortified:4 };
-const TIER_TIP = {
-  Essential:"Single-device attestation. Cheapest tier. Suitable for low-value shipments.",
-  Assured:"4-device deployment. Standard tier for seafood and other high-value cargo.",
-  Fortified:"4-device ruggedized deployment. Cellular/satellite backup. For critical shipments."
-};
 const PRESETS = { frozen:{min:-25,max:-15}, refrigerated:{min:2,max:8}, cool:{min:8,max:15}, ambient:{min:15,max:25} };
-const SHIPMENT_CADENCE_NOTE = "Parametric insurance payouts often require immediate chain anchoring. For routine shipments, hourly or end-of-shipment batching reduces cost without affecting audit integrity.";
 
 const el = (id) => document.getElementById(id);
-const tier = el("tier"), tempPreset = el("tempPreset"), numDevices = el("numDevices"),
+const tempPreset = el("tempPreset"), numDevices = el("numDevices"),
       form = el("shipForm"), submitBtn = el("submitBtn"), topError = el("topError");
 let type = new URLSearchParams(location.search).get("type") === "monitoring" ? "long_term_monitoring" : "shipment";
 
@@ -32,7 +25,7 @@ function setError(id, on){ el(id).closest(".field").classList.toggle("has-error"
 const cadenceOptions = () => type === "shipment" ? SHIPMENT_CADENCES : MONITOR_CADENCES;
 function onCadenceChange(){
   const c = cadenceOptions().find(o => o.value === el("cadence").value);
-  el("cadenceHelp").textContent = type === "shipment" ? SHIPMENT_CADENCE_NOTE : (c && c.help) || "";
+  el("cadenceHelp").textContent = type === "shipment" ? "" : (c && c.help) || "";
 }
 function applyType(){
   document.querySelectorAll(".type-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.type === type)));
@@ -54,18 +47,15 @@ function applyType(){
 document.querySelectorAll(".type-tab").forEach(b => b.addEventListener("click", () => { type = b.dataset.type; applyType(); }));
 el("cadence").addEventListener("change", onCadenceChange);
 
-// ── Existing behaviour: tier, temperature presets, route mirror ──
-function onTierChange(){
-  const min = TIER_MIN[tier.value];
-  numDevices.min = min;
-  if (!numDevices.value || parseInt(numDevices.value,10) < min) numDevices.value = min;
-  el("devHelper").textContent = "Recommended: " + min;
-  el("tierHelp").textContent = TIER_TIP[tier.value];
-}
+// ── Tier, temperature presets, route mirror. Only Essential is offered for now
+//    (Assured and Fortified are listed, disabled). April Gate sets each tier's
+//    compliance rule; for Essential every device must respond and be compliant. ──
+const TIER_HELP = { Essential:"Essential: every device must report compliant in each round." };
+const tier = el("tier");
+tier.addEventListener("change", () => { el("tierHelp").textContent = TIER_HELP[tier.value] || ""; });
 function onPresetChange(){ el("customTemp").classList.toggle("hidden", tempPreset.value !== "custom"); }
-tier.addEventListener("change", onTierChange);
 tempPreset.addEventListener("change", onPresetChange);
-onTierChange(); onPresetChange();
+onPresetChange();
 function syncRoute(){
   el("traceFrom").textContent = el("origin").value.trim() || "—";
   el("traceTo").textContent = el("destination").value.trim() || "—";
@@ -182,7 +172,7 @@ form.addEventListener("submit", async (e) => {
 
   const temp = resolveTemp();
   const nd = parseInt(numDevices.value,10);
-  const badDevices = !Number.isInteger(nd) || nd < TIER_MIN[tier.value] || nd > 32;   // MAX_DEVICES on-chain
+  const badDevices = !Number.isInteger(nd) || nd < 1 || nd > 32;   // MAX_DEVICES on-chain
   setError("numDevices", badDevices); if (badDevices) ok = false;
 
   const payload = {
@@ -241,7 +231,7 @@ form.addEventListener("submit", async (e) => {
   if (!ok) return;
 
   submitBtn.disabled = true; const orig = submitBtn.textContent;
-  submitBtn.textContent = "Creating on devnet…";
+  submitBtn.textContent = "Creating on-chain…";
   try {
     const res = await fetch("/api/shipments/create", {
       method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
@@ -261,3 +251,30 @@ form.addEventListener("submit", async (e) => {
     topError.scrollIntoView({ behavior:"smooth", block:"center" });
   }
 });
+
+// ── (i) tooltips: hover or keyboard focus shows one; tap toggles it on touch. ──
+(function(){
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.setAttribute("role", "tooltip"); tip.id = "agTip"; tip.hidden = true;
+  document.body.appendChild(tip);
+  let owner = null;
+  function show(btn){
+    const text = btn.getAttribute("data-tip"); if (!text) return;
+    owner = btn; tip.textContent = text; tip.hidden = false; btn.setAttribute("aria-describedby", "agTip");
+    const r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let top = r.bottom + 8; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
+    tip.style.top = top + "px";
+  }
+  function hide(){ if (owner) owner.removeAttribute("aria-describedby"); owner = null; tip.hidden = true; }
+  document.addEventListener("mouseover", e => { const b = e.target.closest && e.target.closest(".info"); if (b) show(b); });
+  document.addEventListener("mouseout", e => { if (e.target.closest && e.target.closest(".info")) hide(); });
+  document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("info")) show(e.target); });
+  document.addEventListener("focusout", e => { if (e.target === owner) hide(); });
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest(".info");
+    if (b) { e.preventDefault(); owner === b ? hide() : show(b); } else hide();
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+  addEventListener("scroll", hide, { passive:true });
+})();

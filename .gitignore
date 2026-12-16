@@ -18,6 +18,7 @@ yarn-error.log*
 local/.env
 .DS_Store
 .dev.vars
+.prod.vars
 *.zip
 
 

@@ -20,7 +20,7 @@ export function orgOf(auth) {
 
 const SHIPMENT_COLUMNS = `shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
   duration_days, origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
-  authority, config_json, config_version, network, created_at, type, program_id`;
+  authority, config_json, config_version, network, created_at, type, program_id, blockchain_url`;
 
 export async function listShipments(db, auth, limit = 200) {
   const org = orgOf(auth);
@@ -38,23 +38,24 @@ export async function getShipment(db, auth, shipmentId) {
     .bind(String(shipmentId), org).first();
 }
 
-/** Minimal ownership check: { shipment_id, type } or null. */
+/** Minimal ownership check: { shipment_id, type, blockchain_url } or null. */
 export async function ownedShipment(db, auth, shipmentId) {
   const org = orgOf(auth);
-  return db.prepare("SELECT shipment_id, type FROM shipments WHERE shipment_id = ? AND org_id = ?")
+  return db.prepare("SELECT shipment_id, type, blockchain_url FROM shipments WHERE shipment_id = ? AND org_id = ?")
     .bind(String(shipmentId), org).first();
 }
 
-export async function listReadings(db, auth, shipmentId, { order = "DESC", limit = 100 } = {}) {
+export async function listReadings(db, auth, shipmentId, { order = "DESC", limit = 100, afterId = 0 } = {}) {
   const org = orgOf(auth);
   const dir = order === "ASC" ? "ASC" : "DESC";
+  // afterId: only rows newer than one the caller already has (dashboard polling).
   const { results } = await db.prepare(
     `SELECT r.id, r.shipment_id, r.device_id, r.device_serial, r.proof_count, r.timestamp,
             r.temp_c, r.ingest_v, r.sensor_ok, r.received_at
        FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
-      WHERE r.shipment_id = ?
+      WHERE r.shipment_id = ? AND r.id > ?
       ORDER BY r.id ${dir} LIMIT ?`
-  ).bind(org, String(shipmentId), limit).all();
+  ).bind(org, String(shipmentId), afterId, limit).all();
   return results;
 }
 

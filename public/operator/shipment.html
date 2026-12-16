@@ -10,48 +10,48 @@
   <style>
     :root { --mono:'Share Tech Mono',monospace; --display:'Bebas Neue',sans-serif; --body:'DM Sans',sans-serif; }
     *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
-    body { background:var(--bg); color:var(--text); font-family:var(--body); font-weight:300; line-height:1.7; }
+    body { background:var(--bg); color:var(--text); font-family:var(--body); font-weight:400; line-height:1.7; }
     .container { max-width:860px; margin:0 auto; padding:0 2rem; position:relative; z-index:1; }
 
     nav { position:fixed; top:0; left:0; right:0; z-index:100; padding:1.2rem 2rem; display:flex; align-items:center; justify-content:space-between; background:var(--nav-bg); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); }
-    .nav-logo { font-family:var(--mono); font-size:0.85rem; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase; text-decoration:none; }
+    .nav-logo { font-family:var(--mono); font-size:1.22rem; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase; text-decoration:none; }
     .nav-logo span { color:var(--text-dim); margin:0 0.5rem; }
     .nav-mid { display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; }
-    .nav-tag { font-family:var(--mono); font-size:0.7rem; color:var(--nav-fg); letter-spacing:0.1em; border:1px solid var(--border); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; }
+    .nav-tag { font-family:var(--mono); font-size:1.05rem; color:var(--nav-fg); letter-spacing:0.1em; border:1px solid var(--border); padding:0.3rem 0.8rem; border-radius:2px; text-decoration:none; }
     .nav-tag:hover,.nav-tag.active { color:var(--accent); border-color:var(--accent); }
-    .nav-cta { font-family:var(--mono); font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase; background:var(--accent); color:var(--bg); border:1px solid var(--accent); padding:0.42rem 1.05rem; border-radius:2px; text-decoration:none; font-weight:500; }
+    .nav-cta { font-family:var(--mono); font-size:1.08rem; letter-spacing:0.12em; text-transform:uppercase; background:var(--accent); color:var(--bg); border:1px solid var(--accent); padding:0.42rem 1.05rem; border-radius:2px; text-decoration:none; font-weight:500; }
 
     main { padding:8rem 0 4rem; }
-    .crumb { font-family:var(--mono); font-size:0.7rem; color:var(--text-dim); letter-spacing:0.1em; margin-bottom:1rem; }
+    .crumb { font-family:var(--mono); font-size:1.05rem; color:var(--text-dim); letter-spacing:0.1em; margin-bottom:1rem; }
     .crumb a { color:var(--accent); text-decoration:none; }
-    .banner { display:none; background:var(--accent-dim); border:1px solid var(--accent); color:var(--text-bright); font-family:var(--mono); font-size:0.75rem; letter-spacing:0.05em; padding:0.85rem 1.1rem; border-radius:2px; margin-bottom:1.5rem; }
+    .banner { display:none; background:var(--accent-dim); border:1px solid var(--accent); color:var(--text-bright); font-family:var(--mono); font-size:1.13rem; letter-spacing:0.05em; padding:0.85rem 1.1rem; border-radius:2px; margin-bottom:1.5rem; }
     .banner.show { display:block; }
     h1 { font-family:var(--display); font-size:clamp(2.2rem,4vw,3rem); color:var(--text-bright); letter-spacing:0.02em; line-height:1; margin-bottom:0.5rem; }
-    .tier-badge { display:inline-block; font-family:var(--mono); font-size:0.62rem; letter-spacing:0.1em; text-transform:uppercase; padding:0.2rem 0.6rem; border-radius:2px; border:1px solid; margin-bottom:2rem; }
+    .tier-badge { display:inline-block; font-family:var(--mono); font-size:0.93rem; letter-spacing:0.1em; text-transform:uppercase; padding:0.2rem 0.6rem; border-radius:2px; border:1px solid; margin-bottom:2rem; }
     .tier-Essential { color:var(--ink-3); border-color:var(--border-2); }
     .tier-Assured { color:var(--accent); border-color:var(--accent); }
     .tier-Fortified { color:var(--gold); border-color:var(--gold); }
 
     .card { background:var(--surface); border:1px solid var(--border); padding:1.5rem 1.75rem; margin-bottom:1.5rem; }
-    .card h2 { font-family:var(--mono); font-size:0.72rem; color:var(--accent); letter-spacing:0.18em; text-transform:uppercase; margin-bottom:1.25rem; }
+    .card h2 { font-family:var(--mono); font-size:1.08rem; color:var(--accent); letter-spacing:0.18em; text-transform:uppercase; margin-bottom:1.25rem; }
     .row { display:flex; justify-content:space-between; gap:1rem; padding:0.6rem 0; border-bottom:1px solid var(--border); }
     .row:last-child { border-bottom:none; }
-    .row .k { font-family:var(--mono); font-size:0.66rem; color:var(--text-dim); letter-spacing:0.1em; text-transform:uppercase; }
-    .row .v { font-family:var(--mono); font-size:0.85rem; color:var(--text-bright); text-align:right; word-break:break-word; }
+    .row .k { font-family:var(--mono); font-size:0.99rem; color:var(--label); letter-spacing:0.1em; text-transform:uppercase; }
+    .row .v { font-family:var(--mono); font-size:1.22rem; color:var(--text-bright); text-align:right; word-break:break-word; }
     .v a { color:var(--accent); text-decoration:none; }
-    .copy-btn { font-family:var(--mono); font-size:0.6rem; background:transparent; border:1px solid var(--border); color:var(--text-dim); padding:0.1rem 0.45rem; cursor:pointer; border-radius:2px; margin-left:0.5rem; }
+    .copy-btn { font-family:var(--mono); font-size:0.9rem; background:transparent; border:1px solid var(--border); color:var(--text-dim); padding:0.1rem 0.45rem; cursor:pointer; border-radius:2px; margin-left:0.5rem; }
     .copy-btn:hover { color:var(--accent); border-color:var(--accent); }
-    .muted { color:var(--text-dim); font-family:var(--mono); font-size:0.78rem; }
+    .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.17rem; overflow-wrap:anywhere; }
     .actions { display:flex; gap:1rem; flex-wrap:wrap; margin-top:0.5rem; }
-    .btn-primary { display:inline-flex; align-items:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:0.78rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
-    .btn-secondary { display:inline-flex; align-items:center; gap:0.5rem; background:transparent; color:var(--text); font-family:var(--mono); font-size:0.78rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; border:1px solid var(--border); }
+    .btn-primary { display:inline-flex; align-items:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:1.17rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
+    .btn-secondary { display:inline-flex; align-items:center; gap:0.5rem; background:transparent; color:var(--text); font-family:var(--mono); font-size:1.17rem; letter-spacing:0.12em; text-transform:uppercase; padding:0.8rem 1.5rem; text-decoration:none; border:1px solid var(--border); }
     .btn-secondary:hover { border-color:var(--accent); color:var(--accent); }
     .onchain-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:0.5rem; background:var(--text-dim); }
     .onchain-dot.ok { background:var(--accent); }
     .onchain-dot.bad { background:var(--warn); }
     .dev-tablewrap { overflow-x:auto; }
-    .dev-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:0.72rem; }
-    .dev-table th { text-align:left; color:var(--text-dim); font-weight:400; letter-spacing:0.1em; text-transform:uppercase; font-size:0.58rem; padding:0.4rem 0.6rem 0.4rem 0; border-bottom:1px solid var(--border); white-space:nowrap; }
+    .dev-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:1.08rem; }
+    .dev-table th { text-align:left; color:var(--label); font-weight:400; letter-spacing:0.1em; text-transform:uppercase; font-size:0.87rem; padding:0.4rem 0.6rem 0.4rem 0; border-bottom:1px solid var(--border); white-space:nowrap; }
     .dev-table td { padding:0.5rem 0.6rem 0.5rem 0; border-bottom:1px solid var(--border); color:var(--text-bright); white-space:nowrap; }
     .dev-table tr:last-child td { border-bottom:none; }
     .dev-table td.ok { color:var(--accent); }
@@ -82,14 +82,20 @@
   <main>
     <div class="container">
       <div class="crumb"><a href="/operator/">← Operator Portal</a></div>
-      <div class="banner" id="banner">✓ Shipment created on-chain (devnet). Below is its record.</div>
+      <div class="banner" id="banner">✓ Shipment created on-chain. Below is its record.</div>
       <div id="content"><p class="muted">Loading shipment…</p></div>
     </div>
   </main>
 
   <script>
     (function () {
-      var DEVNET_RPC = "https://api.devnet.solana.com";
+      // The shipment's own chain (shipments.blockchain_url), set once its row loads.
+      var CHAINS = {
+        "https://api.devnet.solana.com": { name:"devnet", suffix:"?cluster=devnet" },
+        "https://api.mainnet-beta.solana.com": { name:"mainnet", suffix:"" }
+      };
+      var CHAIN_RPC = "https://api.devnet.solana.com", CHAIN_NAME = "devnet", SUFFIX = "?cluster=devnet";
+      function useChain(url){ var c = CHAINS[url]; if (!url) return; CHAIN_RPC = url; CHAIN_NAME = c ? c.name : url; SUFFIX = c ? c.suffix : ""; }
       // id comes from the path /operator/shipment/<id> (served via _redirects rewrite)
       var parts = location.pathname.replace(/\/+$/,"").split("/");
       var shipmentId = decodeURIComponent(parts[parts.length-1] || "");
@@ -214,7 +220,7 @@
       function i64le(b,o){ var v=0n; for(var i=7;i>=0;i--) v=(v<<8n)|BigInt(b[o+i]); if(v>=1n<<63n) v-=1n<<64n; return Number(v); }
 
       function loadAssignmentsFromChain(){
-        return fetch(DEVNET_RPC, { method:"POST", headers:{"content-type":"application/json"},
+        return fetch(CHAIN_RPC, { method:"POST", headers:{"content-type":"application/json"},
           body: JSON.stringify({ jsonrpc:"2.0", id:1, method:"getProgramAccounts", params:[PROGRAM_ID, {
             encoding:"base64",
             filters:[ { dataSize: DEVICE_ASSIGNMENT_SIZE }, { memcmp:{ offset:40, bytes: shipmentId } } ]
@@ -254,7 +260,7 @@
           .then(function(res){
             if (!res.count) {
               body.outerHTML = '<p class="muted" id="devicesBody">No devices assigned yet. ' +
-                'A device appears here once it calls <code>assign_device</code> against this shipment.</p>';
+                'A device appears here once it is registered to this shipment on Solana.</p>';
               return;
             }
             var rows = res.assignments.map(function(a){
@@ -264,9 +270,9 @@
                   '<button class="copy-btn" onclick="copyId(this,\''+esc(a.device_pubkey)+'\')" title="Copy device address">copy</button></td>' +
                 '<td>'+esc(a.sequence)+'</td>' +
                 '<td>'+esc(a.proof_count)+'</td>' +
-                '<td>'+esc(fmtTs(a.assigned_at))+'</td>' +
-                '<td class="'+(active?"ok":"ended")+'">'+(active?"Active":"Ended "+esc(fmtTs(a.ended_at)))+'</td>' +
-                '<td><a href="https://solscan.io/account/'+esc(a.device_pubkey)+'?cluster=devnet" target="_blank" rel="noopener">Solscan ↗</a></td>' +
+                '<td>'+(a.assigned_at ? esc(fmtTs(a.assigned_at)) : "—")+'</td>' +
+                '<td class="'+(active?"ok":"ended")+'">'+(active?"Active":(a.ended_at > 0 ? "Ended "+esc(fmtTs(a.ended_at)) : "Shipment closed"))+'</td>' +
+                '<td><a href="https://solscan.io/account/'+esc(a.device_pubkey)+SUFFIX+'" target="_blank" rel="noopener">Solscan ↗</a></td>' +
               '</tr>';
             }).join("");
             body.outerHTML =
@@ -289,6 +295,7 @@
         .then(function(r){ return r.json().then(function(j){ return { status:r.status, j:j }; }); })
         .then(function(res){
           var s = res.j.shipment;
+          if (s) useChain(s.blockchain_url);
           var metaHtml, headHtml;
           if (!res.j.ok) {
             headHtml = '<h1>Shipment</h1>';
@@ -307,9 +314,9 @@
                 row("Created", esc(s.created_at)) +
               '</div>' +
               '<div class="card"><h2>On-chain</h2>' +
-                row("Network", esc(s.network||"devnet")) +
-                row("Create transaction", s.create_sig ? '<a href="https://solscan.io/tx/'+esc(s.create_sig)+'?cluster=devnet" target="_blank" rel="noopener">'+esc(s.create_sig.slice(0,10))+'… ↗</a>' : "—") +
-                row("Shipment account", '<a href="https://solscan.io/account/'+esc(s.shipment_id)+'?cluster=devnet" target="_blank" rel="noopener">view on Solscan ↗</a>') +
+                row("Network", esc(CHAIN_NAME)) +
+                row("Create transaction", s.create_sig ? '<a href="https://solscan.io/tx/'+esc(s.create_sig)+SUFFIX+'" target="_blank" rel="noopener">'+esc(s.create_sig.slice(0,10))+'… ↗</a>' : "—") +
+                row("Shipment account", '<a href="https://solscan.io/account/'+esc(s.shipment_id)+SUFFIX+'" target="_blank" rel="noopener">view on Solscan ↗</a>') +
                 '<div class="row"><span class="k">Chain status</span><span class="v" id="chainStatus"><span class="onchain-dot"></span>checking…</span></div>' +
               '</div>' +
               // The exact bytes create_shipment hashed into manifest_commitment.
@@ -320,10 +327,10 @@
                   ? '<p class="muted" style="margin-bottom:0.9rem">Share with verifiers to enable independent ' +
                     'verification. This whole document is hashed into the on-chain commitment; only that ' +
                     'hash is on-chain, never the document itself.</p>' +
-                    '<pre id="manifestJson" style="font-family:var(--mono);font-size:0.7rem;color:var(--text-bright);' +
+                    '<pre id="manifestJson" style="font-family:var(--mono);font-size:1.05rem;color:var(--text-bright);' +
                     'background:var(--bg);border:1px solid var(--border);padding:0.85rem;overflow-x:auto;' +
                     'white-space:pre-wrap;word-break:break-word;margin-bottom:0.8rem;">'+esc(manifestJson(s))+'</pre>' +
-                    '<button class="copy-btn" style="font-size:0.7rem;padding:0.35rem 0.8rem;" ' +
+                    '<button class="copy-btn" style="font-size:1.05rem;padding:0.35rem 0.8rem;" ' +
                     'onclick="copyManifest(this)">Copy JSON</button>'
                   : '<p class="muted">This shipment predates ShipmentConfigV1, so it has no canonical ' +
                     'configuration document. Its on-chain commitment cannot be independently recomputed.</p>') +
@@ -331,7 +338,7 @@
           }
 
           var devicesHtml = '<div class="card" id="devicesCard"><h2>Assigned Devices</h2>' +
-                            '<p class="muted" id="devicesBody">Reading assignments from devnet…</p></div>';
+                            '<p class="muted" id="devicesBody">Reading devices from Solana…</p></div>';
           var setupHtml = (res.j.ok && isMonitor(s))
             ? '<a class="btn-secondary" data-requires="deviceSetup" href="/operator/device-setup?id='+encodeURIComponent(shipmentId)+'">Set up WiFi on device</a>' : '';
           var actionsHtml = '<div class="actions"><a class="btn-primary" href="/operator/dashboard?shipment='+encodeURIComponent(shipmentId)+'">Dashboard →</a>' +
@@ -347,12 +354,12 @@
           // Light on-chain existence check (browser IP is not blocked like CF's).
           var statusEl = document.getElementById("chainStatus");
           if (statusEl) {
-            fetch(DEVNET_RPC, { method:"POST", headers:{"content-type":"application/json"},
+            fetch(CHAIN_RPC, { method:"POST", headers:{"content-type":"application/json"},
               body: JSON.stringify({jsonrpc:"2.0",id:1,method:"getAccountInfo",params:[shipmentId,{encoding:"base64"}]}) })
               .then(function(r){ return r.json(); })
               .then(function(j){
                 var v = j.result && j.result.value;
-                if (v) statusEl.innerHTML = '<span class="onchain-dot ok"></span>confirmed on devnet';
+                if (v) statusEl.innerHTML = '<span class="onchain-dot ok"></span>confirmed on '+esc(CHAIN_NAME);
                 else statusEl.innerHTML = '<span class="onchain-dot bad"></span>not found on-chain yet';
               })
               .catch(function(){ statusEl.innerHTML = '<span class="onchain-dot bad"></span>unable to load chain'; });

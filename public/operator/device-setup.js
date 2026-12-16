@@ -27,7 +27,10 @@ const el = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const shipmentId = params.get("id") || "";
 const MOCK = params.get("mock_device") === "1";
-const RPC = "https://api.devnet.solana.com";   // same public record the verify page reads
+// The monitor's own chain (shipments.blockchain_url), same public record the
+// verify page reads. Only these two public RPCs are allowed by the page's CSP.
+const KNOWN_CHAINS = ["https://api.devnet.solana.com", "https://api.mainnet-beta.solana.com"];
+let RPC = KNOWN_CHAINS[0];
 
 el("themeToggle").addEventListener("click", () => window.toggleTheme && window.toggleTheme());
 
@@ -346,6 +349,7 @@ async function loadLog() {
   if (!meta || !meta.ok) return fail((meta && meta.error) || "Monitor not found.");
   if (meta.shipment.type !== "long_term_monitoring") return fail("WiFi setup is for long term monitors. Shipment devices have no WiFi setup.");
   if (!canon || typeof canon.canonical_config !== "string") return fail("This monitor's configuration couldn't be loaded.");
+  if (meta.shipment.blockchain_url && KNOWN_CHAINS.includes(meta.shipment.blockchain_url)) RPC = meta.shipment.blockchain_url;
 
   // The chain, not the database, decides what this monitor's config is.
   const MISMATCH = new ConfigMismatchError().message;

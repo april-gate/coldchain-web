@@ -163,6 +163,7 @@ const V31_FIELDS = {
 };
 const V31_OPTIONAL = { long_term_monitoring: [] };
 
+
 function coerce(key, kind, raw) {
   if (kind === "num") {
     const n = typeof raw === "string" ? Number(raw) : raw;
@@ -253,4 +254,63 @@ export async function configCommitmentHex(config) {
   return Array.from(await configCommitment(config))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+/* ── Compliance rule ────────────────────────────────────────────────────────
+ * The rule is set by April Gate per tier; it is not a config field. The tier
+ * and the device count are committed in the config, so anyone holding the
+ * config derives the same rule and applies it to each proof's on-chain facts
+ * (NR, NC, integrity flag). No temperatures are involved.
+ *
+ *   Essential   n_min = num_devices: every device must respond and be compliant.
+ * Shipments made before Essential became the only tier (Assured, Fortified)
+ * were run the same way: every device must respond.
+ */
+
+/** The tier new deployments are created with (the only one for now). */
+export const DEFAULT_TIER = "Essential";
+
+/** Minimum number of devices that must respond in a round, as April Gate sets it per tier. */
+export function nMinForTier(tier, numDevices) {
+  return numDevices;   // Essential (and every earlier tier): all devices
+}
+
+/**
+ * The rule for a v3.x config: { tier, nMin, devices }. null for older
+ * configs (legacy program, no per-round counts on-chain).
+ */
+export function complianceRule(config) {
+  if (!config || typeof config !== "object" || !/^v3\./.test(String(config.version))) return null;
+  const devices = Number(config.num_devices);
+  if (!Number.isInteger(devices) || devices < 1) return null;
+  const tier = String(config.tier || DEFAULT_TIER);
+  return { tier, nMin: nMinForTier(tier, devices), devices };
+}
+
+/** One line stating the rule, e.g. "Tier Essential: all 5 devices must respond and be compliant". */
+export function ruleText(rule) {
+  const tier = rule.tier.charAt(0).toUpperCase() + rule.tier.slice(1);
+  const who = rule.nMin >= rule.devices
+    ? (rule.devices === 1 ? "the device" : "all " + rule.devices + " devices")
+    : "at least " + rule.nMin + " of " + rule.devices + " devices";
+  return "Tier " + tier + ": " + who + " must respond and be compliant";
+}
+
+/**
+ * Apply the rule to one proof's on-chain facts.
+ *   reporting  NR, devices that responded
+ *   agreeing   NC, devices compliant
+ *   integrity  0/1 integrity flag (absent on proofs made before the flag existed = 0)
+ * Compliant only when NR >= n_min, NC = NR and the flag is 0.
+ * Returns { verdict, text }; verdict is one of
+ *   "compliant" | "excursion" | "device_missing" | "integrity".
+ */
+export function proofResult({ reporting, agreeing, integrity = 0 }, rule) {
+  const counts = reporting + " of " + rule.devices + " responded";
+  if (integrity) return { verdict: "integrity", text: counts + ", " + agreeing + " compliant — not compliant (integrity event)" };
+  if (reporting < rule.nMin) return { verdict: "device_missing", text: counts + " — not compliant (a device didn't report)" };
+  if (agreeing < reporting) {
+    return { verdict: "excursion", text: counts + ", " + agreeing + " compliant — not compliant (excursion or device fault)" };
+  }
+  return { verdict: "compliant", text: counts + ", " + agreeing + " compliant — compliant" };
 }

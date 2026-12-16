@@ -85,5 +85,5 @@ test("data access refuses to run without an organization", async () => {
 });
 
 test("the public API list is exactly what the device, the verify page and the station need", () => {
-  assert.deepEqual([...PUBLIC_API].sort(), ["/api/chain/history", "/api/devices/identity", "/api/ingest", "/api/monitoring"]);
+  assert.deepEqual([...PUBLIC_API].sort(), ["/api/chain/history", "/api/chain/locate", "/api/devices/identity", "/api/ingest", "/api/monitoring"]);
 });

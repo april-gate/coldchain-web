@@ -12,6 +12,9 @@ Content-Type: application/json
 X-Ingest-Key: <INGEST_KEY>
 ```
 
+The same endpoint also answers on `https://aprilgate.tech` (the primary domain since December 2026). `aprilgatehq.com/api/*` keeps working and is never redirected, because devices don't follow redirects on POST. New firmware can use either domain.
+
+
 One reading per request. `INGEST_KEY` is a shared secret set as a Cloudflare
 Pages secret (`npx wrangler pages secret put INGEST_KEY`). It is never committed.
 

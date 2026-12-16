@@ -73,6 +73,36 @@ export function step(prevChain: Uint8Array, commitment: Uint8Array, sequence: bi
 }
 
 /**
+ * CURRENT program (Option A, APRN34en…) chain step — coldchain-programs
+ * logic.rs `fold_chain_hash`:
+ *   SHA256( prev(32) || commitment(32) || sequence_le(u32) || device_key(32) || timestamp_le(i64) )
+ * `device_key` is the device that submitted the batch; `timestamp` is the
+ * device's own reading time from the ProofEntry.
+ */
+export function stepOptionA(
+  prevChain: Uint8Array,
+  commitment: Uint8Array,
+  sequence: bigint,
+  deviceKey: Uint8Array,
+  timestamp: bigint
+): Uint8Array {
+  return sha256(
+    concat(prevChain, commitment, u64le(sequence, SEQUENCE_BYTES), deviceKey, u64le(BigInt.asUintN(64, timestamp), 8))
+  );
+}
+
+/** Replay an Option A shipment's chain. `proofs` sorted by ascending sequence. */
+export function recomputeChainOptionA(
+  shipmentPda: Uint8Array,
+  createdAt: bigint,
+  proofs: { commitment: Uint8Array; sequence: bigint; deviceKey: Uint8Array; timestamp: bigint }[]
+): Uint8Array {
+  let chain = genesisHash(shipmentPda, createdAt);
+  for (const p of proofs) chain = stepOptionA(chain, p.commitment, p.sequence, p.deviceKey, p.timestamp);
+  return chain;
+}
+
+/**
  * Replay the whole chain from genesis over an ordered list of proofs.
  * `proofs` MUST be sorted by ascending sequence before calling.
  */
