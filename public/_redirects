@@ -8,14 +8,15 @@
 # ── Demo page: every casing anyone might have been given ──
 # Pages asset paths are CASE-SENSITIVE, and an unmatched path silently serves the
 # homepage instead of 404ing — so a link with the wrong capitalisation looks like
-# the demo simply vanished. /WIPdemo is the first (intro) demo; these send every
-# plausible variant of it there. Sent to investors, so
+# the demo simply vanished. /WIPdemo (the retired first demo) and every variant
+# of it now go to /MVPDemo. Sent to investors, so
 # they must not break: add a line rather than assume nobody used that spelling.
-/WIPDemo          /WIPdemo    302
-/WIPDEMO          /WIPdemo    302
-/Wipdemo          /WIPdemo    302
-/wipdemo          /WIPdemo    302
-/wipDemo          /WIPdemo    302
+/WIPdemo          /MVPDemo    302
+/WIPDemo          /MVPDemo    302
+/WIPDEMO          /MVPDemo    302
+/Wipdemo          /MVPDemo    302
+/wipdemo          /MVPDemo    302
+/wipDemo          /MVPDemo    302
 /demo             /MVPDemo    302
 /Demo             /MVPDemo    302
 /DEMO             /MVPDemo    302
