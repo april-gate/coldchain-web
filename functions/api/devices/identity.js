@@ -15,13 +15,19 @@
  *      never from a copy). That is the same key the program requires for
  *      add_devices. No shared secret.
  *
+ *      A device is registered once, whatever network its gateway is later
+ *      provisioned for, so the signature is accepted from the provisioning
+ *      authority of any network this server has an RPC for (mainnet first,
+ *      then devnet), each read through chainFor. A network without its secret
+ *      is skipped; with none configured the route answers 503.
+ *
  *      Same serial + same keys → ok (safe to re-run). Different keys → 409
  *      unless `replace: true` is signed in. TESTING ONLY: replacement exists
  *      while hand-built boards get erase-flashed; it must be removed before
  *      production manufacturing.
  */
 import { PublicKey } from "@solana/web3.js";
-import { CURRENT_PROGRAM_ID } from "../../../public/shared/solana-programs.js";
+import { NETWORKS, chainForNetwork } from "../../../public/shared/solana-programs.js";
 
 const HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
@@ -33,7 +39,6 @@ const HEX64 = /^[0-9a-f]{128}$/;
 const TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 export const MAX_SKEW_MS = 5 * 60 * 1000;
 export const REGISTER_DOMAIN = "AG-REGISTER-V1";
-const DEFAULT_RPC_URL = "https://api.devnet.solana.com";
 const CONFIG_DISCRIMINATOR = [155, 12, 170, 224, 30, 250, 204, 130];
 
 const fromHex = (h) => Uint8Array.from(h.match(/../g).map((b) => parseInt(b, 16)));
@@ -88,9 +93,10 @@ export async function verifyEd25519(pubkey32, sig64, message) {
   } catch { return false; }
 }
 
-/** The provisioning authority from the program's Config account on Solana. */
-export async function provisioningAuthority(rpcUrl) {
-  const programId = new PublicKey(CURRENT_PROGRAM_ID);
+/** The provisioning authority from the program's Config account on one network (a chainFor result). */
+export async function provisioningAuthority(chain) {
+  const rpcUrl = chain.rpcUrl();
+  const programId = new PublicKey(chain.programId);
   const [config] = PublicKey.findProgramAddressSync([new TextEncoder().encode("config")], programId);
   const res = await fetch(rpcUrl, {
     method: "POST",
@@ -121,19 +127,26 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "identity_pub is not a 65-byte uncompressed P-256 point." }, 400);
   }
 
-  let authority;
-  try {
-    authority = await provisioningAuthority((env.SOLANA_RPC_URL || "").trim() || DEFAULT_RPC_URL);
-  } catch (err) {
-    console.error("[register] Config read failed:", err && err.message);
+  // Mainnet first: production devices. Devnet: April Gate's test boards.
+  const networks = [...NETWORKS].sort((a, b) => (a === "mainnet" ? -1 : b === "mainnet" ? 1 : 0));
+  let authority = null, network = null, readable = 0;
+  for (const name of networks) {
+    const chain = chainForNetwork(name, env);
+    if (!chain.configured()) continue;
+    let key;
+    try { key = await provisioningAuthority(chain); readable++; }
+    catch (err) { console.error(`[register] Config read failed on ${name}:`, err && err.message); continue; }
+    if (await verifyEd25519(key, fromHex(r.signature), registrationMessage(r))) { authority = key; network = name; break; }
+  }
+  if (!authority && !readable) {
     return json({ ok: false, error: "Could not read the provisioning authority from Solana. Try again." }, 503);
   }
-  if (!(await verifyEd25519(authority, fromHex(r.signature), registrationMessage(r)))) {
+  if (!authority) {
     return json({ ok: false, error: "Signature is not from April Gate's provisioning authority." }, 401);
   }
 
   if (!env.WAITLIST_DB) return json({ ok: false, error: "Storage not configured." }, 500);
-  const by = "authority:" + toHex(authority).slice(0, 16);
+  const by = "authority:" + network + ":" + toHex(authority).slice(0, 16);
   try {
     const existing = await env.WAITLIST_DB.prepare(
       "SELECT identity_pub, device_key FROM device_identity WHERE serial = ?"

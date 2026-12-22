@@ -2,9 +2,16 @@
  * April Gate — Operator Portal: create a shipment.
  * Cloudflare Pages Function.  Route: POST /api/shipments/create
  *
- * Signs and sends a Solana `create_shipment` transaction with a CUSTODIAL
- * devnet keypair (Wrangler secret), then stores the human-readable metadata in
- * D1 keyed by the on-chain shipment PDA.
+ * Signs and sends a Solana `create_shipment` transaction with the CUSTODIAL
+ * keypair of the shipment's network (Wrangler secret), then stores the
+ * human-readable metadata in D1 keyed by the on-chain shipment PDA.
+ *
+ * Network (decideNetwork): the organization's default_network, unless a
+ * `staff` user sends `network` ("devnet" | "mainnet"). Anyone else who sends
+ * `network` gets 403. Stored once in shipments.blockchain_url, never changed.
+ * Every staff override is written to the audit log. The network is NOT part of
+ * the canonical config: a config anchored on devnet simply won't verify on
+ * mainnet.
  *
  * On-chain (device_registry, CURRENT_PROGRAM_ID in public/shared/solana-programs.js):
  *   create_shipment(nonce: [u8;32], manifest_commitment: [u8;32], expected_device_count: u8)
@@ -25,7 +32,9 @@
  * Bindings / secrets:
  *   D1 binding  WAITLIST_DB               -> shipments table (schema/shipments.sql
  *                                             + schema/shipments_v2.sql + shipments_v3.sql)
- *   secret      APRILGATE_DEVNET_KEYPAIR  -> JSON array of 64 bytes (solana-keygen output)
+ *   secrets     DEVNET_URL / MAINNET_URL  -> RPC for that network (chainFor)
+ *               APRILGATE_DEVNET_KEYPAIR / APRILGATE_MAINNET_KEYPAIR
+ *                                         -> fee payer per network, JSON array of 64 bytes
  *
  * Deployment types (config v3.0): "shipment" and "long_term_monitoring" share
  * this route; type-specific rules live in public/shared/deployment-options.js.
@@ -50,12 +59,10 @@ import {
   validatePrivateProvisioning,
 } from "../../../public/shared/deployment-options.js";
 import {
-  CURRENT_PROGRAM_ID,
   MAX_DEVICES,
   createShipmentData,
-  CREATE_BLOCKCHAIN_URL,
-  chainOf,
-  serverRpcUrl,
+  chainForNetwork,
+  isNetwork,
 } from "../../../public/shared/solana-programs.js";
 import { savePrivateProvisioning } from "../../../server/private-provisioning.js";
 import { orgOf } from "../../../server/org-data.js";
@@ -65,13 +72,11 @@ import {
   parseProvisioningPublicKey,
 } from "../../../public/shared/provisioning.js";
 
-const PROGRAM_ID = new PublicKey(CURRENT_PROGRAM_ID);
 const SYSTEM_PROGRAM_ID = new PublicKey("11111111111111111111111111111111");
-// New shipments go to CREATE_BLOCKCHAIN_URL (public/shared/solana-programs.js).
-// Public RPCs block Cloudflare's edge IPs, so that chain's keyed endpoint
-// (SOLANA_RPC_URL for devnet, SOLANA_MAINNET_RPC_URL for mainnet) is required
-// in prod, with its custodial wallet (APRILGATE_DEVNET_KEYPAIR / _MAINNET_).
-const CHAIN = chainOf(CREATE_BLOCKCHAIN_URL);
+// Public RPCs block Cloudflare's edge IPs, so the network's keyed endpoint
+// (DEVNET_URL / MAINNET_URL) is required, with that network's custodial wallet.
+// Mainnet keys are never used for devnet and vice versa: both come from the
+// same chainFor record.
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const json = (body, status = 200) =>
@@ -93,6 +98,33 @@ async function rpc(rpcUrl, method, params) {
   const j = await res.json();
   if (j.error) throw new Error(`${method}: ${j.error.message || JSON.stringify(j.error)}`);
   return j.result;
+}
+
+/**
+ * The network a new shipment goes to. → { network, override } or { status, error }.
+ *   staff + `network` in the request → that network (must be devnet/mainnet)
+ *   anyone else sending `network`    → 403, never silently ignored
+ *   otherwise                        → the organization's default_network
+ */
+export async function decideNetwork(db, auth, data) {
+  const sent = data && Object.prototype.hasOwnProperty.call(data, "network") && data.network !== undefined;
+  const staff = Array.isArray(auth.roles) && auth.roles.includes("staff");
+  if (sent) {
+    if (!staff) return { status: 403, error: "Only April Gate staff can choose the network." };
+    if (!isNetwork(data.network)) return { status: 400, error: 'network must be "devnet" or "mainnet".' };
+    return { network: data.network, override: true };
+  }
+  let row;
+  try {
+    row = await db.prepare("SELECT default_network FROM organizations WHERE id = ?").bind(orgOf(auth)).first();
+  } catch (err) {
+    console.error("[create] default_network lookup failed:", err && err.message);
+    return { status: 500, error: "Could not read this organization's network." };
+  }
+  if (!row || !isNetwork(row.default_network)) {
+    return { status: 500, error: "This organization has no valid default network." };
+  }
+  return { network: row.default_network, override: false };
 }
 
 export async function onRequestPost({ request, env, data: ctxData }) {
@@ -117,6 +149,20 @@ export async function onRequestPost({ request, env, data: ctxData }) {
   if (containsPrivateKey(raw)) {
     return json({ ok: false, error: "Never send the private provisioning key. Only its public key is needed." }, 200);
   }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return json({ ok: false, error: "Invalid JSON body." }, 200);
+  }
+  if (!env.WAITLIST_DB) {
+    return json({ ok: false, error: "Storage not configured." }, 200);
+  }
+
+  // ── Network: decided by the server before anything is validated or anchored. ──
+  const decided = await decideNetwork(env.WAITLIST_DB, auth, data);
+  // 5xx bodies get replaced by Cloudflare's error page (see below), so those go out as 200.
+  if (decided.error) return json({ ok: false, error: decided.error }, decided.status >= 500 ? 200 : decided.status);
+  const network = decided.network;
+  const CHAIN = chainForNetwork(network, env);
+  const PROGRAM_ID = new PublicKey(CHAIN.programId);
 
   // ── Deployment type (config v3.0). Validation is enforced here, server-side;
   //    the form mirrors it. ──
@@ -195,16 +241,16 @@ export async function onRequestPost({ request, env, data: ctxData }) {
     }
   }
 
-  const keypairJson = env[CHAIN.keypairVar];
-  if (!keypairJson) {
-    return json({ ok: false, error: `Custodial wallet not configured (${CHAIN.keypairVar}).` }, 200);
-  }
-  if (!env.WAITLIST_DB) {
-    return json({ ok: false, error: "Storage not configured." }, 200);
+  // This network's wallet and RPC, both from its chainFor record.
+  let keypairJson, rpcUrl;
+  try {
+    keypairJson = CHAIN.keypairJson();
+    rpcUrl = CHAIN.rpcUrl();
+  } catch (err) {
+    return json({ ok: false, network, error: err.message }, 200);
   }
 
   // ── Build the on-chain shipment ──
-  const rpcUrl = serverRpcUrl(env, CREATE_BLOCKCHAIN_URL);
 
   let shipmentId, signature, nonce, commitment, authorityB58, configJson;
   let step = "start";
@@ -310,7 +356,7 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       ok: false,
       step,
       error: `On-chain create_shipment failed (${step}): ` + (err && err.message ? err.message : String(err)),
-      rpc_url_configured: !!(env.SOLANA_RPC_URL),
+      network,
       shipment: { name, tier, temp_c_min: tempMin, temp_c_max: tempMax, num_devices: numDevices, duration_days: durationDays, origin, destination, notes },
     }, 200);
   }
@@ -328,7 +374,7 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       .bind(
         shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
-        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CURRENT_PROGRAM_ID, orgId, CHAIN.cluster === "mainnet-beta" ? "mainnet" : CHAIN.cluster, CREATE_BLOCKCHAIN_URL
+        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CHAIN.programId, orgId, network, network
       )
       .run();
   } catch (err) {
@@ -337,9 +383,9 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       ok: true,
       warning: "Shipment created on-chain but metadata was not saved: " + (err && err.message),
       shipment_id: shipmentId,
-      solscan_url: `https://solscan.io/tx/${signature}${CHAIN.explorerSuffix}`,
-      network: CHAIN.cluster === "mainnet-beta" ? "mainnet" : CHAIN.cluster,
-      blockchain_url: CREATE_BLOCKCHAIN_URL,
+      solscan_url: CHAIN.solscanTx(signature),
+      network,
+      blockchain_url: network,
     });
   }
 
@@ -354,19 +400,21 @@ export async function onRequestPost({ request, env, data: ctxData }) {
       ok: true,
       warning: "Deployment created on-chain, but its operator info was not saved.",
       shipment_id: shipmentId,
-      solscan_url: `https://solscan.io/tx/${signature}${CHAIN.explorerSuffix}`,
-      network: CHAIN.cluster === "mainnet-beta" ? "mainnet" : CHAIN.cluster,
-      blockchain_url: CREATE_BLOCKCHAIN_URL,
+      solscan_url: CHAIN.solscanTx(signature),
+      network,
+      blockchain_url: network,
     });
   }
 
-  await audit(env, auth, "create_deployment", shipmentId, { type, tier, num_devices: numDevices });
+  await audit(env, auth, "create_deployment", shipmentId, { type, tier, num_devices: numDevices, network, network_override: decided.override });
+  // Staff chose the network explicitly: its own audit entry (who, org, shipment, network).
+  if (decided.override) await audit(env, auth, "network_override", shipmentId, { network });
   return json({
     ok: true,
     shipment_id: shipmentId,
-    solscan_url: `https://solscan.io/tx/${signature}${CHAIN.explorerSuffix}`,
-    network: CHAIN.cluster === "mainnet-beta" ? "mainnet" : CHAIN.cluster,
-      blockchain_url: CREATE_BLOCKCHAIN_URL,
+    solscan_url: CHAIN.solscanTx(signature),
+    network,
+    blockchain_url: network,
   });
 }
 

@@ -24,49 +24,110 @@ export const CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP"
 export const programIdOf = (row) => (row && row.program_id) || LEGACY_PROGRAM_ID;
 
 /**
- * The chain a shipment was created and proved on (shipments.blockchain_url).
- * A public RPC address names the chain; it is never the keyed RPC the server
- * actually calls. Every shipment before the column existed is on Solana devnet
- * (the column default). New shipments are created on CREATE_BLOCKCHAIN_URL:
- * switch it to SOLANA_MAINNET when April Gate moves to mainnet. Room for
- * non-Solana chains later.
+ * The Solana network a shipment lives on: shipments.blockchain_url. Despite the
+ * column's name it holds the network NAME, "devnet" or "mainnet", set once at
+ * creation and never changed (schema/shipments_network.sql). Devnet is April
+ * Gate's test network and the home of every shipment created before the move
+ * to mainnet; mainnet is production.
+ *
+ * This is the ONE mapping from a network name to everything a route needs:
+ * the server's RPC (an environment secret, never sent to the browser), the fee
+ * payer, the programs, the Explorer links. Every route reaches it through
+ * chainFor(shipment, env); none builds an RPC connection or an Explorer link
+ * any other way. A value that isn't a known network is an error, never a
+ * silent default. The database value never names a secret directly.
+ *
+ * `publicRpc` is the network's public endpoint, which browsers read directly
+ * (verify page, dashboard, device setup). It is not a secret and is the only
+ * RPC address ever sent to a browser.
  */
-export const SOLANA_DEVNET = "https://api.devnet.solana.com";
-export const SOLANA_MAINNET = "https://api.mainnet-beta.solana.com";
-export const CREATE_BLOCKCHAIN_URL = SOLANA_DEVNET;
-export const blockchainUrlOf = (row) => (row && row.blockchain_url) || SOLANA_DEVNET;
+export const NETWORKS = Object.freeze(["devnet", "mainnet"]);
+const NETWORK_MAP = Object.freeze({
+  devnet: Object.freeze({
+    label: "Solana devnet", cluster: "devnet", test: true,
+    rpcVar: "DEVNET_URL", keypairVar: "APRILGATE_DEVNET_KEYPAIR",
+    programId: CURRENT_PROGRAM_ID,
+    programIds: Object.freeze([LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID]),
+    publicRpc: "https://api.devnet.solana.com",
+    explorerSuffix: "?cluster=devnet",
+  }),
+  mainnet: Object.freeze({
+    label: "Solana mainnet", cluster: "mainnet-beta", test: false,
+    rpcVar: "MAINNET_URL", keypairVar: "APRILGATE_MAINNET_KEYPAIR",
+    programId: CURRENT_PROGRAM_ID,                    // same program ID as devnet
+    programIds: Object.freeze([CURRENT_PROGRAM_ID]),  // the legacy program was never on mainnet
+    publicRpc: "https://api.mainnet-beta.solana.com",
+    explorerSuffix: "",
+  }),
+});
+/** Where a shipment April Gate has no record of is looked for (verify page). */
+export const UNKNOWN_SHIPMENT_NETWORK = "mainnet";
+
+/** A network that isn't known, or a known one this server has no secret for. */
+export class ChainConfigError extends Error {}
+
+export const isNetwork = (v) => typeof v === "string" && Object.prototype.hasOwnProperty.call(NETWORK_MAP, v);
 
 /**
- * What each chain needs, keyed by blockchain_url. `serverRpcVar` names the
- * Pages secret holding the keyed RPC the server calls for that chain (Helius
- * etc.); `keypairVar` the custodial wallet that creates shipments there.
- * Browsers call the public address itself.
+ * Everything about one shipment's network. `shipment` is its row (or any
+ * object with blockchain_url); `env` holds the secrets. Throws ChainConfigError
+ * for an unknown network. A missing secret only throws when it's used
+ * (rpcUrl() / keypairJson()), so pages that read the public record still work
+ * for a network this server isn't configured for.
  */
-export const CHAINS = {
-  [SOLANA_DEVNET]:  { family: "solana", cluster: "devnet", label: "Solana devnet",
-                      explorerSuffix: "?cluster=devnet", serverRpcVar: "SOLANA_RPC_URL", keypairVar: "APRILGATE_DEVNET_KEYPAIR" },
-  [SOLANA_MAINNET]: { family: "solana", cluster: "mainnet-beta", label: "Solana mainnet",
-                      explorerSuffix: "", serverRpcVar: "SOLANA_MAINNET_RPC_URL", keypairVar: "APRILGATE_MAINNET_KEYPAIR" },
-};
-
-/** The chain record for a blockchain_url (missing → devnet; unknown → null). */
-export function chainOf(blockchainUrl) {
-  return CHAINS[blockchainUrl || SOLANA_DEVNET] || null;
+export function chainFor(shipment, env) {
+  const network = shipment && shipment.blockchain_url;
+  if (!isNetwork(network)) {
+    throw new ChainConfigError(`Unknown Solana network ${JSON.stringify(network ?? null)} on this shipment.`);
+  }
+  const n = NETWORK_MAP[network];
+  const secret = (name) => {
+    const v = env && env[name];
+    if (typeof v !== "string" || !v.trim()) {
+      throw new ChainConfigError(`${n.label} is not configured on this server (${name} is not set).`);
+    }
+    return v.trim();
+  };
+  return Object.freeze({
+    network, label: n.label, cluster: n.cluster, test: n.test,
+    programId: n.programId, programIds: n.programIds,
+    publicRpc: n.publicRpc, explorerSuffix: n.explorerSuffix,
+    rpcVar: n.rpcVar, keypairVar: n.keypairVar,
+    /** The server's RPC for this network (secret). */
+    rpcUrl: () => secret(n.rpcVar),
+    /** True when this server has an RPC secret for the network. */
+    configured: () => { try { secret(n.rpcVar); return true; } catch { return false; } },
+    /** This network's fee payer / custodial signer (secret, JSON array of 64 bytes). */
+    keypairJson: () => secret(n.keypairVar),
+    explorerTx: (sig) => `https://explorer.solana.com/tx/${sig}${n.explorerSuffix}`,
+    explorerAddress: (addr) => `https://explorer.solana.com/address/${addr}${n.explorerSuffix}`,
+    solscanTx: (sig) => `https://solscan.io/tx/${sig}${n.explorerSuffix}`,
+    solscanAccount: (addr) => `https://solscan.io/account/${addr}${n.explorerSuffix}`,
+    /** What a browser may know: no secrets. */
+    public: Object.freeze({
+      network, label: n.label, test: n.test, rpc: n.publicRpc,
+      explorer_suffix: n.explorerSuffix, program_ids: n.programIds,
+    }),
+  });
 }
 
-/** The RPC the server should call for this chain: its keyed secret, else the public address. */
-export function serverRpcUrl(env, blockchainUrl) {
-  const url = blockchainUrl || SOLANA_DEVNET;
-  const c = CHAINS[url];
-  const keyed = c && env && env[c.serverRpcVar];
-  return (typeof keyed === "string" && keyed.trim()) || url;
+/** A network by name (staff choice, org default): chainFor without a row. */
+export const chainForNetwork = (network, env) => chainFor({ blockchain_url: network }, env);
+
+/**
+ * The network of a shipment by its on-chain address. A shipment April Gate has
+ * no row for is looked for on mainnet (`known: false`), never on both.
+ */
+export async function chainForShipmentId(db, shipmentId, env) {
+  const row = db
+    ? await db.prepare("SELECT blockchain_url FROM shipments WHERE shipment_id = ?").bind(String(shipmentId)).first()
+    : null;
+  return { known: !!row, chain: chainFor(row || { blockchain_url: UNKNOWN_SHIPMENT_NETWORK }, env) };
 }
 
-/** The chain of a stored shipment, by its on-chain address (unknown address → devnet). */
-export async function blockchainUrlForShipment(db, shipmentId) {
-  if (!db) return SOLANA_DEVNET;
-  const row = await db.prepare("SELECT blockchain_url FROM shipments WHERE shipment_id = ?").bind(String(shipmentId)).first();
-  return blockchainUrlOf(row);
+/** The browser-safe chain of a row, or null when its network is unknown. */
+export function publicChainOf(row) {
+  try { return chainFor(row).public; } catch { return null; }
 }
 
 /** sha256("global:create_shipment")[0..8]; unchanged between the two programs. */

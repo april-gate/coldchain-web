@@ -1,4 +1,8 @@
 -- April Gate — which chain each shipment was created and proved on.
+--
+-- SUPERSEDED (2026-12): the column now holds the network NAME, 'devnet' or
+-- 'mainnet', converted by scripts/migrate-network.mjs and enforced by
+-- schema/shipments_network.sql. The comment below describes the original form.
 -- Binding: WAITLIST_DB.  Non-destructive: adds one column.
 -- Apply:  npx wrangler d1 execute aprilgate-waitlist --file=./schema/shipments_blockchain_url.sql --local
 --         npx wrangler d1 execute aprilgate-waitlist --file=./schema/shipments_blockchain_url.sql --remote

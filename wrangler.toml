@@ -42,3 +42,22 @@ PUBLIC_BASE_URL = "https://aprilgate.tech"                   # base for magic-li
 # ── Secrets — set these with wrangler, never commit them ──
 #   npx wrangler pages secret put RESEND_API_KEY   # enables Resend email
 #   npx wrangler pages secret put INGEST_KEY       # shared secret for /api/ingest
+#   npx wrangler pages secret put DEVNET_URL   / MAINNET_URL                 # RPC per network (chainFor)
+#   npx wrangler pages secret put APRILGATE_DEVNET_KEYPAIR / _MAINNET_KEYPAIR # fee payer per network
+
+# ── Staging (Pages "preview" environment) ─────────────────────────────────────
+# Every non-production deployment, in particular `--branch=staging`
+# (staging.aprilgate.tech), runs against coldchain-staging, a COPY of the live
+# data refreshed with scripts/refresh-staging-db.sh. It must never be bound to
+# aprilgate-waitlist: staging runs migrations the live code doesn't understand.
+# Secrets for this environment: `wrangler pages secret put NAME --env preview`.
+[env.preview]
+[[env.preview.d1_databases]]
+binding = "WAITLIST_DB"
+database_name = "coldchain-staging"
+database_id = "69c2a20b-77cc-44bb-92ce-de307402e4c8"
+
+[env.preview.vars]
+NOTIFY_TO       = "aprilgatehq@gmail.com"
+NOTIFY_FROM     = "April Gate <waitlist@aprilgatehq.com>"
+PUBLIC_BASE_URL = "https://staging.aprilgate.tech"

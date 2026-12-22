@@ -89,13 +89,11 @@
 
   <script>
     (function () {
-      // The shipment's own chain (shipments.blockchain_url), set once its row loads.
-      var CHAINS = {
-        "https://api.devnet.solana.com": { name:"devnet", suffix:"?cluster=devnet" },
-        "https://api.mainnet-beta.solana.com": { name:"mainnet", suffix:"" }
-      };
-      var CHAIN_RPC = "https://api.devnet.solana.com", CHAIN_NAME = "devnet", SUFFIX = "?cluster=devnet";
-      function useChain(url){ var c = CHAINS[url]; if (!url) return; CHAIN_RPC = url; CHAIN_NAME = c ? c.name : url; SUFFIX = c ? c.suffix : ""; }
+      // The shipment's own network: `chain` on its row (/api/shipments/get, from
+      // chainFor on the server: label, public RPC, Explorer suffix). Nothing
+      // is read from any chain until it arrives; an unknown network reads none.
+      var CHAIN_RPC = null, CHAIN_NAME = "unknown network", SUFFIX = "", CHAIN_TEST = false;
+      function useChain(c){ if (!c) return; CHAIN_RPC = c.rpc; CHAIN_NAME = c.label; SUFFIX = c.explorer_suffix || ""; CHAIN_TEST = !!c.test; }
       // id comes from the path /operator/shipment/<id> (served via _redirects rewrite)
       var parts = location.pathname.replace(/\/+$/,"").split("/");
       var shipmentId = decodeURIComponent(parts[parts.length-1] || "");
@@ -295,13 +293,14 @@
         .then(function(r){ return r.json().then(function(j){ return { status:r.status, j:j }; }); })
         .then(function(res){
           var s = res.j.shipment;
-          if (s) useChain(s.blockchain_url);
+          if (s) useChain(s.chain);
           var metaHtml, headHtml;
           if (!res.j.ok) {
             headHtml = '<h1>Shipment</h1>';
             metaHtml = '<div class="card"><h2>Metadata</h2><p class="muted">Unable to load metadata: '+esc(res.j.error||"not found")+'</p></div>';
           } else {
-            headHtml = '<h1>'+esc(s.name)+'</h1><span class="tier-badge tier-'+esc(s.tier)+'">'+esc(s.tier)+'</span>';
+            headHtml = '<h1>'+esc(s.name)+'</h1><span class="tier-badge tier-'+esc(s.tier)+'">'+esc(s.tier)+'</span>' +
+              (CHAIN_TEST ? '<span class="net-badge">Test network (devnet)</span>' : '');
             var tempR = (s.temp_c_min==null&&s.temp_c_max==null)?"—":(s.temp_c_min+" to "+s.temp_c_max+" °C");
             metaHtml =
               '<div class="card"><h2>'+(isMonitor(s)?"Long term monitor":"Shipment")+'</h2>' +

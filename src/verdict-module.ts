@@ -25,7 +25,9 @@ export interface VerifyOptions {
   rpcUrl?: string;
 }
 
-const DEFAULT_RPC = "https://api.devnet.solana.com";
+// No default RPC: the caller passes the shipment's own network (chainFor on the
+// server, `chain.rpc` in the browser). Guessing a network could verify against
+// the wrong one.
 
 /**
  * Verify a shipment by its PDA (base58). The trust story: we recompute the
@@ -37,7 +39,8 @@ export async function verifyShipment(
   shipmentAddress: string,
   opts: VerifyOptions = {}
 ): Promise<Verdict> {
-  const rpcUrl = opts.rpcUrl ?? DEFAULT_RPC;
+  const rpcUrl = opts.rpcUrl;
+  if (!rpcUrl) throw new Error("rpcUrl is required: the shipment's own network RPC.");
   let pda: PublicKey;
   try {
     pda = new PublicKey(shipmentAddress);

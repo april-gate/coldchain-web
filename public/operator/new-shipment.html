@@ -165,6 +165,17 @@
           <div class="tier-help tier-soon">Assured and Fortified (coming soon): multi-device redundancy for high-value shipments, so one faulty device doesn't cost you the record.</div>
         </div>
 
+        <!-- April Gate staff only (shown from /api/me). The server decides the
+             network for everyone else and refuses a network sent by anyone else. -->
+        <div class="field hidden" id="networkField">
+          <label for="network">Network <span class="req">*</span></label>
+          <select id="network">
+            <option value="mainnet">Mainnet</option>
+            <option value="devnet">Devnet (test network)</option>
+          </select>
+          <div class="helper">Staff only. Preselected from this organization's default. Fixed once the shipment is created.</div>
+        </div>
+
         <div class="field">
           <label for="tempPreset">Temperature range <span class="req">*</span></label>
           <select id="tempPreset">
@@ -347,6 +358,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-KfuB8wstK1Zxly6eYCoIf52S6mV8YDJA7q/LXhtLoRXO7lfoskPiGAtL4jH/tNZd"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-NxeK3yl4WPuGeHiWaOAaNnh4U2+uLNB7HD9oY6UErfp24/qPvT3izEC8fGp5dl/D"></script>
 </body>
 </html>

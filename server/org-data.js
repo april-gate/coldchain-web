@@ -26,7 +26,8 @@ export async function listShipments(db, auth, limit = 200) {
   const org = orgOf(auth);
   const { results } = await db.prepare(
     `SELECT shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
-            duration_days, origin, destination, create_sig, network, created_at, type, config_version, program_id
+            duration_days, origin, destination, create_sig, network, created_at, type, config_version, program_id,
+            blockchain_url
        FROM shipments WHERE org_id = ? ORDER BY created_at DESC LIMIT ?`
   ).bind(org, limit).all();
   return results;

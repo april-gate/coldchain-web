@@ -20,18 +20,16 @@
  *   124..127 proof_count u32  LE
  *   128      bump        u8
  *
- * NOTE ON RPC: public devnet blocks Cloudflare's edge IPs (see
- * functions/api/shipments/create.js), so env.SOLANA_RPC_URL should point at a
- * dedicated endpoint in production. The public URL is kept only as the same
- * last-resort default the create route uses.
+ * RPC: the shipment's own network, through chainFor (DEVNET_URL / MAINNET_URL).
+ * Public RPCs block Cloudflare's edge IPs, so there is no public fallback: a
+ * network whose secret is missing answers 503 with a clear message.
  */
 
 import { PublicKey } from "@solana/web3.js";
 import { ownedShipment } from "../../../../server/org-data.js";
-import { blockchainUrlOf, serverRpcUrl } from "../../../../public/shared/solana-programs.js";
+import { chainFor, LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID } from "../../../../public/shared/solana-programs.js";
 
-const PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";          // legacy
-const CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP";  // Option A
+const PROGRAM_ID = LEGACY_PROGRAM_ID;  // DeviceAssignment PDAs live on the legacy program only
 export const DEVICE_ASSIGNMENT_SIZE = 129;
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
@@ -71,9 +69,15 @@ export async function onRequestGet({ params, env, data }) {
     return json({ error: "Not a valid Solana address." }, 400);
   }
 
-  // The chain this shipment was created on (never the current default).
-  const blockchainUrl = blockchainUrlOf(owned);
-  const rpcUrl = serverRpcUrl(env, blockchainUrl);
+  // The network this shipment was created on, through chainFor only.
+  let chain, rpcUrl;
+  try {
+    chain = chainFor(owned, env);
+    rpcUrl = chain.rpcUrl();
+  } catch (err) {
+    return json({ error: err && err.message ? err.message : String(err) }, 503);
+  }
+  const blockchainUrl = chain.network;
 
   // Option A shipments hold their devices inside the Shipment account
   // (add_devices), not in DeviceAssignment PDAs. Read the shipment first.
@@ -83,6 +87,11 @@ export async function onRequestGet({ params, env, data }) {
   } catch (err) {
     console.error("getAccountInfo (shipment) failed:", err && err.message);
     return json({ error: "Could not read the shipment from Solana: " + (err && err.message ? err.message : String(err)) }, 502);
+  }
+
+  // Legacy DeviceAssignment accounts exist only where the legacy program does (devnet).
+  if (!chain.programIds.includes(PROGRAM_ID)) {
+    return json({ shipment_id: shipmentId, blockchain_url: blockchainUrl, count: 0, assignments: [] });
   }
 
   let accounts;

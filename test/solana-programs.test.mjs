@@ -43,9 +43,9 @@ test("matches the published IDL (address, args, MAX_DEVICES)", { skip: !existsSy
   if (max) assert.equal(Number(max.value), MAX_DEVICES);
 });
 
-test("rows without a blockchain_url are on Solana devnet; new shipments name their chain", async () => {
-  const { blockchainUrlOf, SOLANA_DEVNET, CREATE_BLOCKCHAIN_URL } = await import("../public/shared/solana-programs.js");
-  assert.equal(blockchainUrlOf({}), SOLANA_DEVNET);
-  assert.equal(blockchainUrlOf({ blockchain_url: "https://api.mainnet-beta.solana.com" }), "https://api.mainnet-beta.solana.com");
-  assert.match(CREATE_BLOCKCHAIN_URL, /^https:\/\/api\.(devnet|mainnet-beta)\.solana\.com$/);
+test("a row's network must be named: no default, no URL, no guess", async () => {
+  const { chainFor, ChainConfigError } = await import("../public/shared/solana-programs.js");
+  assert.throws(() => chainFor({}), ChainConfigError);
+  assert.throws(() => chainFor({ blockchain_url: "https://api.devnet.solana.com" }), ChainConfigError);
+  assert.equal(chainFor({ blockchain_url: "mainnet" }).network, "mainnet");
 });

@@ -123,7 +123,8 @@
       function card(s){
         var mon = s.type === "long_term_monitoring";
         return '<div class="ship-card">' +
-          '<div><div class="sc-name">'+esc(s.name)+(mon?' <span class="type-tag">Monitor</span>':'')+'</div>' +
+          '<div><div class="sc-name">'+esc(s.name)+(mon?' <span class="type-tag">Monitor</span>':'')+
+            (s.chain && s.chain.test ? ' <span class="net-badge">Test network (devnet)</span>' : '')+'</div>' +
             '<div class="sc-sub"><span title="'+esc(s.shipment_id)+'">'+esc(trunc(s.shipment_id))+'</span>' +
             '<button class="copy-btn" onclick="copyId(this,\''+esc(s.shipment_id)+'\')" title="Copy shipment ID">copy</button></div></div>' +
           '<div><div class="sc-k">Tier</div><span class="tier-badge tier-'+esc(s.tier)+'">'+esc(s.tier)+'</span></div>' +
