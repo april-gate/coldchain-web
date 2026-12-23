@@ -493,6 +493,17 @@
     return true;
   }
   function rangeText() { return hasRange() ? meta.temp_c_min + "–" + meta.temp_c_max + " °C" : "not set"; }
+  // Empty state names the cadence from the anchored config, so "no proofs yet" reads as expected, not as a fault.
+  var CADENCE_TEXT = { hourly: "hourly", six_hour: "every 6 hours", daily: "daily", weekly: "weekly" };
+  function noProofsText() {
+    var c = null;
+    try { c = meta && meta.config_json ? JSON.parse(meta.config_json) : null; } catch (e) { c = null; }
+    var cad = c && c.anchor_cadence;
+    var phrase = cad === "per_reading"
+      ? "per reading" + (c.reading_interval_min ? " (every " + c.reading_interval_min + " min)" : "")
+      : CADENCE_TEXT[cad];
+    return "No proofs have been submitted yet." + (phrase ? " Proof submission is " + phrase + "." : "");
+  }
   function devices() { return (chain && chain.devices) || []; }
   function expectedN() {
     if (chain && chain.shipment.program === "current") return chain.shipment.expectedDevices;
@@ -606,7 +617,7 @@
       var s = chain.shipment;
       var integrity = !proofsLoaded ? "checking…"
         : proofsError ? esc(proofsError)
-        : !s.proofCount && !verdict.proofCount ? "No proofs yet — nothing to replay. The first appears after the first proof interval."
+        : !s.proofCount && !verdict.proofCount ? noProofsText()
         : verdict.recomputedChainHash
           ? (verdict.status === "VALID" ? "Replayed — matches the on-chain hash" : "DOES NOT MATCH — record altered or incomplete")
           : "Replay unavailable (proof history not readable)";
@@ -768,7 +779,7 @@
     var strip = ps.length
       ? '<div class="strip-head">Proofs on Solana · one per interval' + (iv ? " (every " + fmtDur(iv) + ")" : "") +
         " · verdict from the devices</div>" + stripSvg(dom)
-      : (proofsLoaded ? '<div class="strip-head">' + esc(proofsError || "No proofs on Solana yet.") + "</div>"
+      : (proofsLoaded ? '<div class="strip-head">' + esc(proofsError || noProofsText()) + "</div>"
                       : '<div class="strip-head">Reading proofs from Solana…</div>');
     var counted = ps.length && ps[0].verdict !== "anchored";
     var key = '<div class="vkey">' +
@@ -835,7 +846,7 @@
         !proofsLoaded ? "Reading proofs from Solana…"
         : proofsError ? esc(proofsError)
         : ps.length ? "This shipment is on the legacy program: its devices anchored compliant readings only, so every proof above is a compliant reading."
-        : "No proofs on Solana yet. Once the devices start submitting, each interval's verdict appears here.") + "</p>";
+        : esc(noProofsText())) + "</p>";
       return;
     }
     var iv = intervalSec() || 60, N = expectedN();
