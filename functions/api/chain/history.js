@@ -9,7 +9,7 @@
  *
  * Helius' getTransactionsForAddress returns up to 1,000 FULL transactions per
  * call, oldest first, so a shipment's history is ceil(n / 1000) requests. The
- * Helius key lives in env.SOLANA_RPC_URL and must never reach the browser —
+ * Helius keys live in env.DEVNET_URL / env.MAINNET_URL and must never reach the browser —
  * hence this proxy.
  *
  * This is a convenience, not a trust anchor: the browser still replays the hash
@@ -24,15 +24,14 @@
  * successful txs only. `logs` holds only "Program data:" lines (Anchor events) —
  * all the verifier decodes.
  *
- * Secret: SOLANA_RPC_URL -> Helius devnet URL (https://devnet.helius-rpc.com/?api-key=…).
- *         SOLANA_MAINNET_RPC_URL -> Helius mainnet URL, for shipments whose blockchain_url is mainnet.
- * The chain is the shipment's own (shipments.blockchain_url), never the current default.
- * Any other provider returns 502 here and the browser falls back to public RPC.
+ * Secrets: DEVNET_URL / MAINNET_URL -> Helius URL for that network, via chainFor.
+ * The network is the shipment's own (shipments.blockchain_url); an address with
+ * no row is looked for on mainnet. A network whose secret is missing returns
+ * 503 and the browser falls back to that network's public RPC. Any provider
+ * without getTransactionsForAddress returns 502, with the same fallback.
  */
 
-import { LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID, blockchainUrlForShipment, serverRpcUrl } from "../../../public/shared/solana-programs.js";
-// Shipments live on either device_registry program (legacy demos, or Option A).
-const PROGRAM_IDS = new Set([LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID]);
+import { chainForShipmentId, ChainConfigError } from "../../../public/shared/solana-programs.js";
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const PAGE_LIMIT = 1000;
 // 40 pages = 40,000 txs, well under the Workers subrequest limit. A shipment
@@ -60,16 +59,22 @@ async function rpc(rpcUrl, method, params) {
 export async function onRequestGet({ request, env }) {
   const address = new URL(request.url).searchParams.get("address") || "";
   if (!BASE58_ADDRESS.test(address)) return json({ ok: false, error: "Not a valid address." }, 400);
-  // Read the chain this shipment was created on, not whatever is current.
-  let rpcUrl;
+  // Read the network this shipment was created on, through chainFor only.
+  let chain, rpcUrl;
   try {
-    rpcUrl = serverRpcUrl(env, await blockchainUrlForShipment(env.WAITLIST_DB, address));
+    ({ chain } = await chainForShipmentId(env.WAITLIST_DB, address, env));
   } catch (err) {
-    return json({ ok: false, error: "Could not look up the shipment's chain." }, 502);
+    console.error("chain history lookup failed:", err && err.message);
+    return json({ ok: false, error: "Could not look up the shipment's network." }, 502);
   }
-  if (!rpcUrl || /api\.(devnet|mainnet-beta)\.solana\.com/.test(rpcUrl)) {
-    return json({ ok: false, error: "History source not configured." }, 503);
+  try {
+    rpcUrl = chain.rpcUrl();
+  } catch (err) {
+    if (err instanceof ChainConfigError) return json({ ok: false, network: chain.network, error: err.message }, 503);
+    throw err;
   }
+  // Shipments live on that network's device_registry programs (legacy demos on devnet, or Option A).
+  const PROGRAM_IDS = new Set(chain.programIds);
 
   try {
     const info = await rpc(rpcUrl, "getAccountInfo", [

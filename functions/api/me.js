@@ -29,10 +29,20 @@ export async function onRequestGet({ env, data }) {
   } catch (err) {
     console.error("[auth] memberships lookup failed:", err && err.message);
   }
+  // The New Deployment form preselects this for staff (the only ones who see
+  // the network control). Read apart from the session so a missing column
+  // can only blank this field, never break sign-in.
+  let defaultNetwork = null;
+  try {
+    const row = await env.WAITLIST_DB.prepare("SELECT default_network FROM organizations WHERE id = ?").bind(a.orgId).first();
+    defaultNetwork = (row && row.default_network) || null;
+  } catch (err) {
+    console.error("[auth] default_network lookup failed:", err && err.message);
+  }
   return json({
     ok: true,
     user: { id: a.userId, email: a.email },
-    organization: { id: a.workosOrgId, name: a.orgName, status: a.orgStatus },
+    organization: { id: a.workosOrgId, name: a.orgName, status: a.orgStatus, default_network: defaultNetwork },
     role: a.role,
     roles: a.roles,
     can: a.can,

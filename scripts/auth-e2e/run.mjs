@@ -68,6 +68,19 @@ try {
        ('${PDA.ss}', 'Space Shack load', 'Essential', 1, 7, 'shipment', ${orgId(ORG.ss)})`);
   sql(`INSERT INTO readings (shipment_id, device_id, temp_c, ingest_v) VALUES ('${PDA.ss}', 'ss-1', 4.0, 2), ('${PDA.arc}', 'arc-1', -18.0, 2)`);
 
+  // Network per shipment: every row above holds the old devnet address (column default).
+  const TEST_ORG = "org_01E2ETEST0000000000000000";
+  const migrateNet = () => execFileSync("node", ["scripts/migrate-network.mjs", "--db", "aprilgate-waitlist", "--local", "--persist-to", state, "--test", TEST_ORG],
+    { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const net1 = migrateNet(), net2 = migrateNet();
+  ok(/devnet address → 'devnet': 4 row/.test(net1), "network migration: the 4 devnet addresses became 'devnet'", net1);
+  ok(/0 change\(s\) this run/.test(net2), "network migration: re-running changes nothing", net2);
+  ok(/4\/4 unchanged/.test(net1), "network migration: configs and commitments unchanged");
+  const nets = sql(`SELECT name, default_network FROM organizations ORDER BY id`);
+  ok(nets.find((o) => o.name === "April Gate Test")?.default_network === "devnet" &&
+     nets.filter((o) => o.name !== "April Gate Test").every((o) => o.default_network === "mainnet"),
+     "network migration: April Gate Test → devnet, every other organization → mainnet", JSON.stringify(nets));
+
   section("Servers");
   mock = await startMock(MOCK_PORT);
   const COOKIE_PASSWORD = "e2e-cookie-password-0123456789-abcdefghij";

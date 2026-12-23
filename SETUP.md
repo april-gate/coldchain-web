@@ -1,7 +1,15 @@
 # Operator Portal — setup (maintainer)
 
-The Operator Portal signs a real Solana `create_shipment` transaction on **devnet**
-using a **custodial wallet** and stores human-readable metadata in **D1**.
+The Operator Portal signs a real Solana `create_shipment` transaction on the
+shipment's network (**mainnet**, or **devnet** for April Gate's own testing)
+using that network's **custodial wallet** and stores human-readable metadata in **D1**.
+
+Each shipment's network is stored once in `shipments.blockchain_url` (`devnet` or
+`mainnet`, despite the column's name) and mapped in code by `chainFor()` in
+`public/shared/solana-programs.js`: RPC secret, fee payer, program, Explorer links.
+New shipments go to the organization's `default_network`; only `staff` can choose
+another. Migration: `scripts/migrate-network.mjs` (staging first, see
+`docs/RELEASE_NETWORK_PER_SHIPMENT.md`).
 
 Stack: Cloudflare Pages (static HTML) + Pages Functions (the "Worker routes") + D1.
 No auth, no framework — the "Sign In" button is intentionally disabled.
@@ -14,19 +22,24 @@ solana-keygen new -o /tmp/aprilgate-devnet.json --no-bip39-passphrase
 solana airdrop 5 <pubkey> --url devnet          # repeat until ~10 SOL
 cat /tmp/aprilgate-devnet.json | npx wrangler pages secret put APRILGATE_DEVNET_KEYPAIR --project-name aprilgate
 
-# 2. Dedicated devnet RPC  ← REQUIRED. The public RPC (api.devnet.solana.com)
-#    BLOCKS Cloudflare's edge IPs, so create_shipment fails without this.
-#    Get a free devnet URL from Helius / QuickNode / Alchemy, then:
-npx wrangler pages secret put SOLANA_RPC_URL --project-name aprilgate
-#    (paste e.g. https://devnet.helius-rpc.com/?api-key=...)
+#    Mainnet fee payer, same way (funded with real SOL; never used for devnet):
+cat /tmp/aprilgate-mainnet.json | npx wrangler pages secret put APRILGATE_MAINNET_KEYPAIR --project-name aprilgate
+
+# 2. One RPC per network  ← REQUIRED. Public RPCs BLOCK Cloudflare's edge IPs,
+#    so a network without its secret answers a clear "not configured" error
+#    (the other network keeps working). From Helius / QuickNode / Alchemy:
+npx wrangler pages secret put DEVNET_URL  --project-name aprilgate   # https://devnet.helius-rpc.com/?api-key=...
+npx wrangler pages secret put MAINNET_URL --project-name aprilgate   # https://mainnet.helius-rpc.com/?api-key=...
+#    Same for the staging deployment: add --env preview.
+#    SOLANA_RPC_URL / SOLANA_MAINNET_RPC_URL are no longer read.
 #    Use Helius specifically if you want a fast Verify page: /api/chain/history
 #    (functions/api/chain/history.js) calls the Helius-only
 #    getTransactionsForAddress. With any other provider it returns 502 and the
 #    page falls back to public RPC, which rate-limits large shipments.
 ```
 
-- Never log the keypair, never expose it via any endpoint. It is read only inside
-  `functions/api/shipments/create.js`.
+- Never log the keypairs, never expose them via any endpoint. They are read only
+  inside `functions/api/shipments/create.js`, through `chainFor()`.
 - The custodial wallet is the shipment `authority`/fee-payer (the program's
   `create_shipment` is permissionless — any signer may create a shipment).
 

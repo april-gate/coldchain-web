@@ -27,10 +27,10 @@ const el = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const shipmentId = params.get("id") || "";
 const MOCK = params.get("mock_device") === "1";
-// The monitor's own chain (shipments.blockchain_url), same public record the
-// verify page reads. Only these two public RPCs are allowed by the page's CSP.
-const KNOWN_CHAINS = ["https://api.devnet.solana.com", "https://api.mainnet-beta.solana.com"];
-let RPC = KNOWN_CHAINS[0];
+// The monitor's own network: `chain.rpc` on its row (/api/shipments/get, from
+// chainFor on the server), the same public record the verify page reads. The
+// page's CSP allows only the two public Solana RPCs. No network → nothing read.
+let RPC = null;
 
 el("themeToggle").addEventListener("click", () => window.toggleTheme && window.toggleTheme());
 
@@ -349,7 +349,8 @@ async function loadLog() {
   if (!meta || !meta.ok) return fail((meta && meta.error) || "Monitor not found.");
   if (meta.shipment.type !== "long_term_monitoring") return fail("WiFi setup is for long term monitors. Shipment devices have no WiFi setup.");
   if (!canon || typeof canon.canonical_config !== "string") return fail("This monitor's configuration couldn't be loaded.");
-  if (meta.shipment.blockchain_url && KNOWN_CHAINS.includes(meta.shipment.blockchain_url)) RPC = meta.shipment.blockchain_url;
+  if (!meta.shipment.chain || !meta.shipment.chain.rpc) return fail("This monitor's network is unknown, so its record can't be checked.");
+  RPC = meta.shipment.chain.rpc;
 
   // The chain, not the database, decides what this monitor's config is.
   const MISMATCH = new ConfigMismatchError().message;

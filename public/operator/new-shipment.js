@@ -12,6 +12,20 @@ const tempPreset = el("tempPreset"), numDevices = el("numDevices"),
       form = el("shipForm"), submitBtn = el("submitBtn"), topError = el("topError");
 let type = new URLSearchParams(location.search).get("type") === "monitoring" ? "long_term_monitoring" : "shipment";
 
+// ── Network: April Gate staff only. Everyone else never sees it, never sends
+//    it (the server answers 403 if they do) and gets the organization's default.
+let staffNetwork = false;
+fetch("/api/me", { cache:"no-store", credentials:"same-origin" })
+  .then((r) => r.json())
+  .then((me) => {
+    if (!me || !me.ok || !Array.isArray(me.roles) || !me.roles.includes("staff")) return;
+    const def = me.organization && me.organization.default_network;
+    if (def === "devnet" || def === "mainnet") el("network").value = def;
+    staffNetwork = true;
+    el("networkField").classList.remove("hidden");
+  })
+  .catch(() => {});
+
 const fillSelect = (sel, opts, def) => {
   sel.innerHTML = opts.map(o => '<option value="' + o.value + '"' + (o.value === def ? " selected" : "") + ">" + o.label + "</option>").join("");
 };
@@ -180,6 +194,7 @@ form.addEventListener("submit", async (e) => {
     temp_c_min: temp ? temp.min : null, temp_c_max: temp ? temp.max : null,
     num_devices: nd,
     reading_interval_min: Number(el("interval").value),
+    ...(staffNetwork && { network: el("network").value }),
     anchor_cadence: el("cadence").value,
     notes: el("notes").value.trim(),
   };

@@ -19,6 +19,7 @@ local/.env
 .DS_Store
 .dev.vars
 .prod.vars
+.staging.vars
 *.zip
 
 
@@ -32,3 +33,7 @@ local/.env
 /CLAUDE_INSTRUCTIONS
 
 __pycache__/
+
+# Production database snapshots (customer data)
+prod-snapshot*.sql
+*-snapshot-*.sql

@@ -172,6 +172,11 @@
       ol.windows .t { flex-basis: calc(100% - 3.8rem); }
       ol.windows .n { margin-left: 1.8rem; flex: 1; }
     }
+    .checked-on { margin-top: 0.5rem; font-size: 1.05rem; }
+    /* Shipments on devnet: so nobody takes them for production records. */
+    .net-badge { display: inline-block; vertical-align: middle; margin-left: 0.4rem; font-size: 0.95rem;
+      letter-spacing: 0.03em; color: #f5b041; border: 1px solid #f5b041; background: rgba(245, 176, 65, 0.12);
+      padding: 0.1rem 0.5rem; border-radius: 2px; white-space: nowrap; font-weight: 600; }
   </style>
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
@@ -234,6 +239,7 @@
           <h2><span id="resultHeadline">Verified</span>
             <button type="button" class="info" id="resultInfo" aria-label="About this result" data-tip="">i</button></h2>
           <p id="resultSubline"></p>
+          <p class="checked-on" id="rCheckedOn" hidden></p>
         </div>
       </div>
 
@@ -259,7 +265,7 @@
           <dt>Shipment</dt><dd id="rShipmentId">—</dd>
           <dt>Result</dt><dd id="rResult">—</dd>
           <dt>Proofs on chain</dt><dd id="rProofs">—</dd>
-          <dt>Network</dt><dd id="rNetwork">Solana devnet</dd>
+          <dt>Network</dt><dd id="rNetwork">—</dd>
           <dt>Chain hash</dt><dd id="rChainHash">—</dd>
           <dt>Recomputed</dt><dd id="rRecomputed">—</dd>
           <dt>Checked</dt><dd id="rTime">—</dd>
@@ -354,21 +360,27 @@
       (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     const info = (text) => '<button type="button" class="info" aria-label="More" data-tip="' + esc(text) + '">i</button>';
 
-    // The chain is the shipment's own (where it was created), looked up per
-    // shipment, so devnet demos keep verifying after new shipments go to mainnet.
-    const DEVNET = { url: 'https://api.devnet.solana.com', label: 'Solana devnet', suffix: '?cluster=devnet' };
-    let chain = DEVNET;
+    // The network is the shipment's own (where it was created), looked up per
+    // shipment ID by the server (chainFor): a shipment April Gate knows is read
+    // on its recorded network, any other on mainnet. Never both: a shipment
+    // that isn't on its network is reported missing there, not looked for on
+    // the other one. If the lookup itself fails, nothing is read.
+    let chain = null;
     const chainCache = {};
     async function locate(pda) {
       if (!chainCache[pda]) {
         chainCache[pda] = fetch('/api/chain/locate?address=' + encodeURIComponent(pda), { cache: 'no-store' })
           .then(r => r.json())
-          .then(j => j.ok ? { url: j.blockchain_url, label: j.label, suffix: j.explorer_suffix || '' } : DEVNET)
-          .catch(() => DEVNET);
+          .then(j => {
+            if (!j.ok || !j.chain) throw new Error(j.error || 'Could not look up the shipment\'s network.');
+            return { url: j.chain.rpc, label: j.chain.label, suffix: j.chain.explorer_suffix || '', test: !!j.chain.test };
+          });
+        chainCache[pda].catch(() => { delete chainCache[pda]; });   // retry on the next click
       }
       chain = await chainCache[pda];
       return chain;
     }
+    const TEST_BADGE = '<span class="net-badge">Test network (devnet)</span>';
     const EXPLORER = (addr) => `https://explorer.solana.com/address/${addr}${chain.suffix}`;
 
     // Pre-fill from URL: aprilgate.tech/verify?shipment=<PDA>  OR  /verify/<PDA>
@@ -435,7 +447,7 @@
 
       let verdict;
       try {
-        await locate(input);
+        await locate(input);   // throws if the network can't be looked up: never guessed
         verdict = await verifyShipment(input, { historyUrl: '/api/chain/history', rpcUrl: chain.url,
                                                 ...(validatedRule && { nMin: validatedRule.nMin }) });
       } catch (e) {
@@ -502,10 +514,14 @@
 
       btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Checking';
       try {
-        await locate(pda);
+        try { await locate(pda); }
+        catch (e) {
+          out.innerHTML = '<div class="check fail">✕ Can\'t check this ID right now ' + info(e?.message || String(e)) + '</div>';
+          return;
+        }
         const chainHex = await onChainManifest(pda);
         if (!chainHex) {
-          out.innerHTML = '<div class="check fail">✕ No shipment found at this ID ' +
+          out.innerHTML = '<div class="check fail">✕ No shipment with this ID on ' + esc(chain.label) + ' ' +
             info('Nothing exists at this address on ' + chain.label + '. Check the ID.') + '</div>';
           return;
         }
@@ -540,6 +556,7 @@
                 info('This document does not produce the commitment stored on the blockchain. A term was changed after the shipment was created, or it belongs to another shipment. Reformatting or reordering cannot cause this.') + '</div>';
 
         out.innerHTML = verdictLine +
+          '<p class="checked-on">Checked on ' + esc(chain.label) + (chain.test ? ' ' + TEST_BADGE : '') + '</p>' +
           (rows.length ? '<dl class="kv">' + rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>' : '') +
           '<details class="more"><summary>Hashes</summary><dl class="kv">' +
             '<dt>On-chain</dt><dd>' + chainHex + '</dd>' +
@@ -707,14 +724,14 @@
     function renderResult(v) {
       const M = {
         VALID: { cls: '', ic: '✓', head: 'Verified',
-          sub: v.proofCount + ' proof' + (v.proofCount === 1 ? '' : 's') + ' on Solana · record unaltered',
+          sub: v.proofCount + ' proof' + (v.proofCount === 1 ? '' : 's') + ' on ' + (chain ? chain.label : 'Solana') + ' · record unaltered',
           tip: 'The full proof history was replayed from the start and matches what the blockchain stored. Nothing was altered, reordered or removed. Anyone can re-run this check.' },
         TAMPERED: { cls: 'fail', ic: '✕', head: 'Does not verify',
           sub: 'The proof history does not match the blockchain',
           tip: 'Replaying the proof history from the start does not give the value stored on the blockchain. The record may have been altered, reordered or is incomplete. Treat it as unverified.' },
         NOT_FOUND: { cls: 'warn', ic: '!', head: 'Not found',
-          sub: 'No shipment at this ID',
-          tip: 'No shipment record exists at this address. Check the ID.' },
+          sub: 'No shipment with this ID on ' + (chain ? chain.label : 'Solana'),
+          tip: 'No shipment record exists at this address on ' + (chain ? chain.label : 'Solana') + '. Check the ID.' },
         ERROR: { cls: 'warn', ic: '!', head: 'Could not verify',
           sub: 'Network or input problem, not a tamper result',
           tip: v.detail || 'The check could not complete. Try again.' }
@@ -735,7 +752,9 @@
       $('rTime').textContent = fmtMin(Math.floor(Date.now() / 1000));
       const showLink = !!(v.shipment && v.status !== 'ERROR');
       if (showLink) $('rTxLink').href = EXPLORER(v.shipment);
-      $('rNetwork').textContent = chain.label;
+      $('rNetwork').textContent = chain ? chain.label : '—';
+      $('rCheckedOn').innerHTML = chain ? 'Checked on ' + esc(chain.label) + (chain.test ? ' ' + TEST_BADGE : '') : '';
+      $('rCheckedOn').hidden = !chain;
       $('rTxLabel').hidden = !showLink; $('rTxCell').hidden = !showLink;
 
       $('verifyResult').hidden = false;

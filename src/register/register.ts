@@ -19,7 +19,9 @@ import { devicePda } from "../verifier/pdas";
  * └────────────────────────────────────────────────────────────────────────┘
  */
 
-const DEFAULT_RPC = "https://api.devnet.solana.com";
+// No default RPC: the caller passes the shipment's own network (chainFor on the
+// server, `chain.rpc` in the browser). Guessing a network could verify against
+// the wrong one.
 const SYSTEM_PROGRAM = new PublicKey("11111111111111111111111111111111");
 
 interface WalletProvider {
@@ -53,7 +55,8 @@ export async function registerDevice(
   devicePubkey: Uint8Array,
   opts: { rpcUrl?: string } = {}
 ): Promise<RegisterResult> {
-  const rpcUrl = opts.rpcUrl ?? DEFAULT_RPC;
+  const rpcUrl = opts.rpcUrl;
+  if (!rpcUrl) throw new Error("rpcUrl is required: the shipment's own network RPC.");
   const wallet = getWallet();
 
   // Operator authenticates by connecting. Their pubkey becomes the authority.

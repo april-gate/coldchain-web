@@ -146,7 +146,7 @@
  * April Gate — per-shipment operator dashboard.
  *
  * Every number on this page comes from one of exactly two real sources:
- *   • Solana devnet, read straight from the browser: the shipment account, its
+ *   • the shipment's Solana network (devnet or mainnet), read straight from the browser: the shipment account, its
  *     devices, and every proof the DEVICES submitted. The devices reach
  *     consensus and send each interval's proof to Solana themselves, with
  *     the round's facts (NR devices responded, NC compliant, integrity flag),
@@ -171,17 +171,14 @@
 (function () {
   "use strict";
 
-  // The shipment's own chain (shipments.blockchain_url), set once its row loads,
-  // so devnet demos keep reading devnet after new shipments go to mainnet.
-  var CHAINS = {
-    "https://api.devnet.solana.com": { name: "devnet", suffix: "?cluster=devnet" },
-    "https://api.mainnet-beta.solana.com": { name: "mainnet", suffix: "" }
-  };
-  var RPC = "https://api.devnet.solana.com", CHAIN_NAME = "devnet", EXPLORER_SUFFIX = "?cluster=devnet";
-  function useChain(url) {
-    var c = CHAINS[url];
-    if (!url) return;
-    RPC = url; CHAIN_NAME = c ? c.name : url; EXPLORER_SUFFIX = c ? c.suffix : "";
+  // The shipment's own network: `chain` on its row (/api/shipments/get, from
+  // chainFor on the server: label, public RPC, Explorer suffix), so devnet
+  // demos keep reading devnet while new shipments are on mainnet. Nothing is
+  // read from any chain without it; an unknown network is never guessed.
+  var RPC = null, CHAIN_NAME = "an unknown network", EXPLORER_SUFFIX = "", CHAIN_TEST = false;
+  function useChain(c) {
+    if (!c) return;
+    RPC = c.rpc; CHAIN_NAME = c.label; EXPLORER_SUFFIX = c.explorer_suffix || ""; CHAIN_TEST = !!c.test;
   }
   var LEGACY_PROGRAM_ID = "APRBVwwJJeStD5wShyg4HivneDYj4TCPYKtSFX5F4jez";
   var CURRENT_PROGRAM_ID = "APRN34enDv9Z92qYjqJTcPfeURxTDQ1hjAZdn5oC6iUP";
@@ -285,6 +282,7 @@
   function isFault(r) { return r.sensor_ok === 0; }
 
   async function rpc(method, params) {
+    if (!RPC) throw new Error("this shipment's network is unknown");
     var res = await fetch(RPC, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -366,7 +364,7 @@
       var r = await fetch("/api/shipments/get?id=" + encodeURIComponent(shipmentId), { cache: "no-store" });
       var j = await r.json();
       meta = j.ok ? j.shipment : null;
-      if (meta) useChain(meta.blockchain_url);
+      if (meta) useChain(meta.chain);
     } catch (e) { meta = null; }
   }
 
@@ -938,6 +936,7 @@
         '<a href="/operator/shipment/' + encodeURIComponent(shipmentId) + '">Shipment record</a></div>' +
       '<div class="head-row"><h1>' + esc(name) + '</h1><div class="live" id="live"><span class="dot"></span>connecting…</div></div>' +
       (tier ? '<span class="tier-badge tier-' + esc(tier) + '">' + esc(tier) + "</span>" : "") +
+      (CHAIN_TEST ? '<span class="net-badge">Test network (devnet)</span>' : "") +
       (route ? '<div class="sub">' + route + "</div>" : "") +
       '<div class="sub">' + esc(shipmentId) + "</div>" +
       (meta ? "" : '<div class="warnbox">No off-chain metadata found for this shipment id. ' +
