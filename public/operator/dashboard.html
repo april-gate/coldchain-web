@@ -606,6 +606,7 @@
       var s = chain.shipment;
       var integrity = !proofsLoaded ? "checking…"
         : proofsError ? esc(proofsError)
+        : !s.proofCount && !verdict.proofCount ? "No proofs yet — nothing to replay. The first appears after the first proof interval."
         : verdict.recomputedChainHash
           ? (verdict.status === "VALID" ? "Replayed — matches the on-chain hash" : "DOES NOT MATCH — record altered or incomplete")
           : "Replay unavailable (proof history not readable)";
