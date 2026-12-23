@@ -47,7 +47,7 @@ PUBLIC_BASE_URL = "https://aprilgate.tech"                   # base for magic-li
 
 # ── Staging (Pages "preview" environment) ─────────────────────────────────────
 # Every non-production deployment, in particular `--branch=staging`
-# (staging.aprilgate.tech), runs against coldchain-staging, a COPY of the live
+# (https://staging.aprilgate.pages.dev, the branch alias), runs against coldchain-staging, a COPY of the live
 # data refreshed with scripts/refresh-staging-db.sh. It must never be bound to
 # aprilgate-waitlist: staging runs migrations the live code doesn't understand.
 # Secrets for this environment: `wrangler pages secret put NAME --env preview`.
@@ -60,4 +60,4 @@ database_id = "69c2a20b-77cc-44bb-92ce-de307402e4c8"
 [env.preview.vars]
 NOTIFY_TO       = "aprilgatehq@gmail.com"
 NOTIFY_FROM     = "April Gate <waitlist@aprilgatehq.com>"
-PUBLIC_BASE_URL = "https://staging.aprilgate.tech"
+PUBLIC_BASE_URL = "https://staging.aprilgate.pages.dev"

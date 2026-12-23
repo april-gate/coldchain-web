@@ -24,10 +24,10 @@ staging checklist (§8.3) has passed.
 |---|---|
 | Database | `coldchain-staging` (`69c2a20b-77cc-44bb-92ce-de307402e4c8`), bound to the Pages **preview** environment in `wrangler.toml` |
 | Deployment | `npx wrangler pages deploy public --project-name aprilgate --branch=staging` (preview environment) |
-| Address | `staging.aprilgate.tech` → custom domain on the `staging` branch alias (dashboard) |
-| Private | Cloudflare Access on `staging.aprilgate.tech` (and the preview `*.aprilgate.pages.dev`), Irina's and Nina's emails only |
-| Secrets (`--env preview`) | `DEVNET_URL`, `MAINNET_URL` (set), `APRILGATE_DEVNET_KEYPAIR`, `APRILGATE_MAINNET_KEYPAIR`, `INGEST_KEY`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI=https://staging.aprilgate.tech/auth/callback` |
-| WorkOS | add `https://staging.aprilgate.tech/auth/callback` (and sign-in/sign-out addresses) to the application's redirects; create **April Gate Test**, Irina and Nina as `staff` |
+| Address | `https://staging.aprilgate.pages.dev`, the `staging` branch alias. No custom domain: aprilgate.tech's DNS isn't on Cloudflare, so one would serve production |
+| Private | Cloudflare Access on `*.aprilgate.pages.dev`, Irina's and Nina's emails only |
+| Secrets (`--env preview`) | `DEVNET_URL`, `MAINNET_URL` (set), `APRILGATE_DEVNET_KEYPAIR`, `APRILGATE_MAINNET_KEYPAIR`, `INGEST_KEY`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI=https://staging.aprilgate.pages.dev/auth/callback`. Staging has its own fee-payer wallets, `INGEST_KEY`, cookie password and WorkOS API key; `RESEND_API_KEY` is deliberately not set |
+| WorkOS | Production environment for both sites; `https://staging.aprilgate.pages.dev/auth/callback` (and sign-in/sign-out addresses) in the application's redirects; create **April Gate Test**, Irina and Nina as `staff` |
 
 ## Release steps
 
@@ -38,7 +38,7 @@ staging checklist (§8.3) has passed.
    npx wrangler pages deploy public --project-name aprilgate --branch=staging
    node scripts/migrate-network.mjs --db coldchain-staging --remote --env preview --test org_<April Gate Test>
    ```
-2. Irina runs the §8.3 checklist on `staging.aprilgate.tech`. Fix, redeploy, repeat.
+2. Irina runs the §8.3 checklist on `https://staging.aprilgate.pages.dev`. Fix, redeploy, repeat.
 3. **Before production**: `npx wrangler d1 time-travel info aprilgate-waitlist` (record the
    bookmark here) and a fresh `wrangler d1 export … --output=prod-snapshot-….sql`.
 4. **Production**, back to back in a quiet hour (code first; until the migration
