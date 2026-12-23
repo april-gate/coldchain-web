@@ -1,5 +1,5 @@
 import { Connection, PublicKey, Transaction } from "@solana/web3.js";
-import { makeReadOnlyProgram } from "../verifier/solana";
+import { makeReadOnlyProgram, absoluteRpc } from "../verifier/solana";
 import { devicePda } from "../verifier/pdas";
 
 /**
@@ -55,8 +55,8 @@ export async function registerDevice(
   devicePubkey: Uint8Array,
   opts: { rpcUrl?: string } = {}
 ): Promise<RegisterResult> {
-  const rpcUrl = opts.rpcUrl;
-  if (!rpcUrl) throw new Error("rpcUrl is required: the shipment's own network RPC.");
+  if (!opts.rpcUrl) throw new Error("rpcUrl is required: the shipment's own network RPC.");
+  const rpcUrl = absoluteRpc(opts.rpcUrl);
   const wallet = getWallet();
 
   // Operator authenticates by connecting. Their pubkey becomes the authority.

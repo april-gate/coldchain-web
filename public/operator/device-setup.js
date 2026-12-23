@@ -64,6 +64,8 @@ async function onChainManifest(pda) {
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [pda, { encoding: "base64" }] }),
   });
   const j = await r.json();
+  // An RPC error isn't "no record": let the caller say it couldn't reach the chain.
+  if (j.error) throw new Error(j.error.message || "RPC error");
   if (!j.result || !j.result.value) return null;
   // Shipment account: 8 discriminator + 32 authority + 32 nonce, then the 32-byte commitment.
   return hex(b64u.dec(j.result.value.data[0].replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")).slice(72, 104));

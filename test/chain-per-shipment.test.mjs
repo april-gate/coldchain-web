@@ -130,8 +130,8 @@ test("the browser view holds no secret; the devnet badge flag is devnet only", (
   assert.ok(!JSON.stringify([d, m]).includes("rpc.example"));
   assert.equal(d.test, true);
   assert.equal(m.test, false);
-  assert.equal(d.rpc, "https://api.devnet.solana.com");
-  assert.equal(m.rpc, "https://api.mainnet-beta.solana.com");
+  assert.equal(d.rpc, "/api/chain/rpc/devnet");
+  assert.equal(m.rpc, "/api/chain/rpc/mainnet");
 });
 
 test("a shipment's network comes from its own row; an unknown address is mainnet", async () => {

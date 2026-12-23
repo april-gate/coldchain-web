@@ -55,4 +55,4 @@ staging checklist (§8.3) has passed.
 ## Release notes
 
 - Staging distinct values (2026-12-22, copy of the 2026-12-22 export): `https://api.devnet.solana.com` × 41.
-- Production bookmark: _(fill in at step 3)_
+- Production bookmark (2026-12-23 06:30 UTC, before deploy + migration): `0000079c-00000000-0000514a-2ee306237cf5aa3b774124909db185ea`; snapshot `prod-snapshot-2026-12-23.sql` (local, not committed). Production distinct values: `https://api.devnet.solana.com` × 42 → `devnet` × 42; organizations April Gate Demo and Space Shack → mainnet, April Gate Test (id 3) → devnet; 42/42 configs and commitments unchanged.

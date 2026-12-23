@@ -373,7 +373,7 @@
           .then(r => r.json())
           .then(j => {
             if (!j.ok || !j.chain) throw new Error(j.error || 'Could not look up the shipment\'s network.');
-            return { url: j.chain.rpc, label: j.chain.label, suffix: j.chain.explorer_suffix || '', test: !!j.chain.test };
+            return { url: new URL(j.chain.rpc, location.origin).href, label: j.chain.label, suffix: j.chain.explorer_suffix || '', test: !!j.chain.test };
           });
         chainCache[pda].catch(() => { delete chainCache[pda]; });   // retry on the next click
       }
