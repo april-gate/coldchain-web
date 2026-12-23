@@ -52,6 +52,8 @@
     .row:last-child { border-bottom:none; }
     .row .k { font-family:var(--mono); font-size:0.99rem; color:var(--label); letter-spacing:0.1em; text-transform:uppercase; }
     .row .v { font-family:var(--mono); font-size:1.21rem; color:var(--text-bright); text-align:right; word-break:break-all; }
+    /* Sentences in a value column wrap between words; break-all is for hashes and addresses. */
+    .row .v .prose { font-family:inherit; word-break:normal; overflow-wrap:break-word; }
     .row .v a { color:var(--accent); text-decoration:none; }
 
     .devices { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:0.9rem; }
@@ -470,7 +472,7 @@
   /** Every proof with the devices' verdict, decoded and chain-replayed by the shared verifier. */
   async function loadProofs() {
     try {
-      var mod = await import("/assets/aprilgate.js");
+      var mod = await import("/assets/aprilgate.js?v=2026-12-23");
       // n_min defaults to every device on the shipment: the Essential rule.
       var v = await mod.verifyShipment(shipmentId, { historyUrl: "/api/chain/history", rpcUrl: RPC });
       if (v.status === "ERROR") throw new Error(v.detail);
@@ -611,7 +613,7 @@
         row("Status", s.closed ? "Closed" : (s.program === "current" && !s.sealed ? "Open — waiting for all devices" : "Open — accepting proofs")) +
         (s.program === "current" ? row("Devices on shipment", esc(s.devices.length + " of " + s.expectedDevices)) : "") +
         row("Proof count", String(s.proofCount)) +
-        row("Chain integrity", integrity) +
+        row("Chain integrity", '<span class="prose">' + integrity + '</span>') +
         row("Chain hash", '<span title="' + esc(s.chainHash) + '">' + esc(shortHex(s.chainHash)) + "</span>") +
         row("Manifest commitment", '<span title="' + esc(s.manifestCommitment) + '">' + esc(shortHex(s.manifestCommitment)) + "</span>") +
         row("Created on-chain", esc(fmtDateTime(s.createdAt))) +
