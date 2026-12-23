@@ -307,10 +307,10 @@ export function ruleText(rule) {
  */
 export function proofResult({ reporting, agreeing, integrity = 0 }, rule) {
   const counts = reporting + " of " + rule.devices + " responded";
-  if (integrity) return { verdict: "integrity", text: counts + ", " + agreeing + " compliant — not compliant (integrity event)" };
-  if (reporting < rule.nMin) return { verdict: "device_missing", text: counts + " — not compliant (a device didn't report)" };
+  if (integrity) return { verdict: "integrity", text: counts + ", " + agreeing + " compliant: not compliant (integrity event)" };
+  if (reporting < rule.nMin) return { verdict: "device_missing", text: counts + ": not compliant (a device didn't report)" };
   if (agreeing < reporting) {
-    return { verdict: "excursion", text: counts + ", " + agreeing + " compliant — not compliant (excursion or device fault)" };
+    return { verdict: "excursion", text: counts + ", " + agreeing + " compliant: not compliant (excursion or device fault)" };
   }
-  return { verdict: "compliant", text: counts + ", " + agreeing + " compliant — compliant" };
+  return { verdict: "compliant", text: counts + ", " + agreeing + " compliant: compliant" };
 }

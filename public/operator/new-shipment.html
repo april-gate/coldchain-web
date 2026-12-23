@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>April Gate — New Deployment</title>
+  <title>April Gate | New Deployment</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
@@ -150,7 +150,7 @@
       <form id="shipForm" novalidate>
         <div class="field">
           <label for="name"><span id="nameLabel">Shipment name</span> <span class="req">*</span></label>
-          <input type="text" id="name" maxlength="100" placeholder="e.g., Osetra caviar lot #4471 — BOS→DEN" required />
+          <input type="text" id="name" maxlength="100" placeholder="e.g., Osetra caviar lot #4471, BOS→DEN" required />
           <span class="field-error" id="err-name">Please enter a name.</span>
         </div>
 
@@ -158,8 +158,8 @@
           <label for="tier">Tier <span class="req">*</span></label>
           <select id="tier">
             <option value="Essential" selected>Essential</option>
-            <option value="Assured" disabled>Assured — coming soon</option>
-            <option value="Fortified" disabled>Fortified — coming soon</option>
+            <option value="Assured" disabled>Assured (coming soon)</option>
+            <option value="Fortified" disabled>Fortified (coming soon)</option>
           </select>
           <div class="tier-help" id="tierHelp">Essential: every device must report compliant in each round.</div>
           <div class="tier-help tier-soon">Assured and Fortified (coming soon): multi-device redundancy for high-value shipments, so one faulty device doesn't cost you the record.</div>
@@ -215,7 +215,7 @@
           <div class="helper" id="cadenceHelp"></div>
           <details class="why" data-for="long_term_monitoring">
             <summary>Why does this matter?</summary>
-            <p>Every temperature reading is signed by the device the moment it's captured — that part is always tamper-evident. This setting controls how often the device batches those signed readings and anchors them to the public blockchain.</p>
+            <p>Every temperature reading is signed by the device the moment it's captured, so that part is always tamper-evident. This setting controls how often the device batches those signed readings and anchors them to the public blockchain.</p>
             <p>Daily anchoring is enough for most internal monitoring and routine audits. Shorter intervals (hourly, real-time) are useful if you need faster dispute resolution, regulatory compliance with specific attestation deadlines, or insurance policies that trigger on verified excursions.</p>
             <p>Readings during an offline period are still captured locally and anchored when connectivity returns, regardless of this setting. This cadence is the maximum time between chain anchors while the device has connectivity, not a blackout window.</p>
           </details>
@@ -237,7 +237,7 @@
         <!-- Monitoring: location + mobility -->
         <div class="field" data-for="long_term_monitoring">
           <label for="location">Deployment location <span class="req">*</span></label>
-          <input type="text" id="location" maxlength="200" placeholder="e.g., 1200 W Fulton St, Chicago — NE corner cold room" />
+          <input type="text" id="location" maxlength="200" placeholder="e.g., 1200 W Fulton St, Chicago, NE corner cold room" />
           <span class="field-error" id="err-location">Please enter where the monitor is deployed.</span>
         </div>
         <div class="field" data-for="long_term_monitoring">
@@ -358,6 +358,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-NxeK3yl4WPuGeHiWaOAaNnh4U2+uLNB7HD9oY6UErfp24/qPvT3izEC8fGp5dl/D"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-Jw3R588hMUJyx7G2OtrwNie9w21BM3RA6T24cSHo799K1RMwLifN2rfnGVgK/U68"></script>
 </body>
 </html>

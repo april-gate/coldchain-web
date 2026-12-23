@@ -259,10 +259,10 @@ export async function verifyShipment(
         activityTimes,
         historySource,
         detail: isOptionA
-          ? `${onChainCount} proof(s) recorded on-chain — count verified from the ` +
+          ? `${onChainCount} proof(s) recorded on-chain; count verified from the ` +
             `program-owned shipment account. The proof events could not be read ` +
             `from transaction history, so the chain could not be replayed.`
-          : `${onChainCount} proof(s) recorded on-chain — count verified from the ` +
+          : `${onChainCount} proof(s) recorded on-chain; count verified from the ` +
             `program-owned shipment account. Full integrity replay was unavailable ` +
             `(the proof events could not be read from transaction history; an ` +
             `archival RPC is needed to replay the hash chain).`,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>April Gate — Shipment Dashboard</title>
+  <title>April Gate | Shipment Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
@@ -495,13 +495,14 @@
   function rangeText() { return hasRange() ? meta.temp_c_min + "–" + meta.temp_c_max + " °C" : "not set"; }
   // Empty state names the cadence from the anchored config, so "no proofs yet" reads as expected, not as a fault.
   var CADENCE_TEXT = { hourly: "hourly", six_hour: "every 6 hours", daily: "daily", weekly: "weekly" };
-  function noProofsText() {
+  function noProofsText(short) {
     var c = null;
     try { c = meta && meta.config_json ? JSON.parse(meta.config_json) : null; } catch (e) { c = null; }
     var cad = c && c.anchor_cadence;
     var phrase = cad === "per_reading"
       ? "per reading" + (c.reading_interval_min ? " (every " + c.reading_interval_min + " min)" : "")
       : CADENCE_TEXT[cad];
+    if (short) return "Waiting for first proof." + (phrase ? " Submission is " + phrase + "." : "");
     return "No proofs have been submitted yet." + (phrase ? " Proof submission is " + phrase + "." : "");
   }
   function devices() { return (chain && chain.devices) || []; }
@@ -617,12 +618,12 @@
       var s = chain.shipment;
       var integrity = !proofsLoaded ? "checking…"
         : proofsError ? esc(proofsError)
-        : !s.proofCount && !verdict.proofCount ? noProofsText()
+        : !s.proofCount && !verdict.proofCount ? noProofsText(true)
         : verdict.recomputedChainHash
-          ? (verdict.status === "VALID" ? "Replayed — matches the on-chain hash" : "DOES NOT MATCH — record altered or incomplete")
+          ? (verdict.status === "VALID" ? "Replayed: matches the on-chain hash" : "DOES NOT MATCH: record altered or incomplete")
           : "Replay unavailable (proof history not readable)";
       body =
-        row("Status", s.closed ? "Closed" : (s.program === "current" && !s.sealed ? "Open — waiting for all devices" : "Open — accepting proofs")) +
+        row("Status", s.closed ? "Closed" : (s.program === "current" && !s.sealed ? "Open, waiting for all devices" : "Open, accepting proofs")) +
         (s.program === "current" ? row("Devices on shipment", esc(s.devices.length + " of " + s.expectedDevices)) : "") +
         row("Proof count", String(s.proofCount)) +
         row("Chain integrity", '<span class="prose">' + integrity + '</span>') +

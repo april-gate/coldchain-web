@@ -153,7 +153,7 @@ export async function onRequestPost(context) {
       `Hi ${row.name},\n\n` +
       `Thanks for your interest in April Gate. Please confirm your email by opening this link within 30 minutes:\n\n` +
       `${verifyUrl}\n\n` +
-      `If you didn't request this, you can ignore this message.\n\n— April Gate`,
+      `If you didn't request this, you can ignore this message.\n\nApril Gate`,
     html:
       `<p>Hi ${esc(row.name)},</p>` +
       `<p>Thanks for your interest in April Gate. Please confirm your email within 30 minutes:</p>` +

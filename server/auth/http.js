@@ -18,7 +18,7 @@ export function page(title, message, status = 200, cookies = [], signOutHref = "
   const h = new Headers({ "Content-Type": "text/html; charset=utf-8", ...NO_STORE });
   for (const c of cookies) if (c) h.append("Set-Cookie", c);
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} — April Gate</title><link rel="stylesheet" href="/theme.css"><script src="/theme.js"></script>
+<title>${esc(title)} | April Gate</title><link rel="stylesheet" href="/theme.css"><script src="/theme.js"></script>
 <style>body{background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:1rem}
 main{max-width:34rem;background:var(--surface);border:1px solid var(--border);padding:2rem;border-radius:4px}h1{font-size:1.4rem;margin:0 0 .75rem}p{line-height:1.6;color:var(--ink-2)}
 a{color:var(--accent)}</style></head><body><main><h1>${esc(title)}</h1><p>${esc(message)}</p>
