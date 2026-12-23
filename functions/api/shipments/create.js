@@ -95,7 +95,13 @@ async function rpc(rpcUrl, method, params) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
-  const j = await res.json();
+  const text = await res.text();
+  let j;
+  try { j = JSON.parse(text); } catch {
+    // Name the host (never the query: it may carry the provider's API key).
+    let host = "?"; try { host = new URL(rpcUrl).host; } catch {}
+    throw new Error(`${method}: RPC ${host} answered HTTP ${res.status}, not JSON: ${text.slice(0, 80).trim()}`);
+  }
   if (j.error) throw new Error(`${method}: ${j.error.message || JSON.stringify(j.error)}`);
   return j.result;
 }
