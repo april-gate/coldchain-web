@@ -56,8 +56,19 @@ export interface ProofAccount {
   integrityFlag?: number; // 0/1; absent on proofs made before the flag existed
 }
 
+/**
+ * Pages pass the relay path ("/api/chain/rpc/mainnet"); web3.js's Connection
+ * needs an absolute http(s) URL, so resolve it against the page's own address.
+ */
+export function absoluteRpc(rpcUrl: string): string {
+  if (/^https?:/i.test(rpcUrl)) return rpcUrl;
+  const base = (globalThis as { location?: { href?: string } }).location?.href;
+  if (!base) throw new Error(`rpcUrl must be absolute outside a browser: ${rpcUrl}`);
+  return new URL(rpcUrl, base).href;
+}
+
 export function makeReadOnlyProgram(rpcUrl: string, programId: string = LEGACY_PROGRAM_ID): Program {
-  const connection = new Connection(rpcUrl, "confirmed");
+  const connection = new Connection(absoluteRpc(rpcUrl), "confirmed");
   // Read-only: a throwaway provider with a dummy wallet. We never sign anything.
   const provider = new AnchorProvider(
     connection,

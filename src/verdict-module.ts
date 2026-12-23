@@ -1,5 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
-import { makeReadOnlyProgram, fetchShipment, fetchProofs } from "./verifier/solana";
+import { makeReadOnlyProgram, fetchShipment, fetchProofs, absoluteRpc } from "./verifier/solana";
 import { recomputeChain, bytesEqual, toHex } from "./verifier/chainHash";
 import { shipmentPda } from "./verifier/pdas";
 
@@ -39,8 +39,8 @@ export async function verifyShipment(
   shipmentAddress: string,
   opts: VerifyOptions = {}
 ): Promise<Verdict> {
-  const rpcUrl = opts.rpcUrl;
-  if (!rpcUrl) throw new Error("rpcUrl is required: the shipment's own network RPC.");
+  if (!opts.rpcUrl) throw new Error("rpcUrl is required: the shipment's own network RPC.");
+  const rpcUrl = absoluteRpc(opts.rpcUrl);
   let pda: PublicKey;
   try {
     pda = new PublicKey(shipmentAddress);
