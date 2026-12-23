@@ -19,6 +19,7 @@ local/.env
 .DS_Store
 .dev.vars
 .prod.vars
+.staging.vars
 *.zip
 
 
