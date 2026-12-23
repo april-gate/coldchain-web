@@ -37,9 +37,12 @@ export const programIdOf = (row) => (row && row.program_id) || LEGACY_PROGRAM_ID
  * any other way. A value that isn't a known network is an error, never a
  * silent default. The database value never names a secret directly.
  *
- * `publicRpc` is the network's public endpoint, which browsers read directly
- * (verify page, dashboard, device setup). It is not a secret and is the only
- * RPC address ever sent to a browser.
+ * Browsers (verify page, dashboard, record page, device setup) read the chain
+ * through `browserRpc`, our read-only relay /api/chain/rpc/<network>, which
+ * forwards to the network's own RPC: Solana's public mainnet RPC refuses
+ * requests from web pages on our origin ("Access forbidden"). The relay path
+ * is the only RPC address ever sent to a browser; `publicRpc` stays as
+ * documentation of each network's public endpoint and is never served.
  */
 export const NETWORKS = Object.freeze(["devnet", "mainnet"]);
 const NETWORK_MAP = Object.freeze({
@@ -49,6 +52,7 @@ const NETWORK_MAP = Object.freeze({
     programId: CURRENT_PROGRAM_ID,
     programIds: Object.freeze([LEGACY_PROGRAM_ID, CURRENT_PROGRAM_ID]),
     publicRpc: "https://api.devnet.solana.com",
+    browserRpc: "/api/chain/rpc/devnet",
     explorerSuffix: "?cluster=devnet",
   }),
   mainnet: Object.freeze({
@@ -57,6 +61,7 @@ const NETWORK_MAP = Object.freeze({
     programId: CURRENT_PROGRAM_ID,                    // same program ID as devnet
     programIds: Object.freeze([CURRENT_PROGRAM_ID]),  // the legacy program was never on mainnet
     publicRpc: "https://api.mainnet-beta.solana.com",
+    browserRpc: "/api/chain/rpc/mainnet",
     explorerSuffix: "",
   }),
 });
@@ -105,7 +110,7 @@ export function chainFor(shipment, env) {
     solscanAccount: (addr) => `https://solscan.io/account/${addr}${n.explorerSuffix}`,
     /** What a browser may know: no secrets. */
     public: Object.freeze({
-      network, label: n.label, test: n.test, rpc: n.publicRpc,
+      network, label: n.label, test: n.test, rpc: n.browserRpc,
       explorer_suffix: n.explorerSuffix, program_ids: n.programIds,
     }),
   });

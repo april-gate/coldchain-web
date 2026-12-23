@@ -6,6 +6,8 @@
  *   /api/ingest            devices, authenticated by X-Ingest-Key (no session)
  *   /api/chain/history     public Solana transaction history (verify page)
  *   /api/chain/locate      public: which chain a shipment is on (verify page)
+ *   /api/chain/rpc/devnet, /api/chain/rpc/mainnet
+ *                          public read-only RPC relay (verify page, record page)
  *   /api/monitoring        first/last reading time only (verify page)
  *   /api/devices/identity  GET public identity keys; POST signed by the provisioning authority
  *
@@ -16,7 +18,8 @@
 import { loadSession } from "../../server/auth/session.js";
 import { json } from "../../server/auth/http.js";
 
-export const PUBLIC_API = new Set(["/api/ingest", "/api/chain/history", "/api/chain/locate", "/api/monitoring", "/api/devices/identity"]);
+export const PUBLIC_API = new Set(["/api/ingest", "/api/chain/history", "/api/chain/locate", "/api/monitoring", "/api/devices/identity",
+  "/api/chain/rpc/devnet", "/api/chain/rpc/mainnet"]);
 
 export async function onRequest(context) {
   const path = new URL(context.request.url).pathname.replace(/\/+$/, "");
