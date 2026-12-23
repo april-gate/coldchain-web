@@ -144,7 +144,8 @@ console.log(`6. default_network: ${toDevnet} → devnet (${TEST_ORG}), ${toMainn
 
 // ── 7. triggers ──
 const trigBefore = rows("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'shipments_network_%'").length;
-d1(["--yes", "--file", TRIGGERS]);
+// Remote --file prints upload progress before its JSON: don't parse it; the count below is the check.
+execFileSync("npx", [...base, "--yes", "--file", TRIGGERS], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 const trigAfter = rows("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'shipments_network_%'").length;
 console.log(`7. triggers: ${trigAfter - trigBefore} added, ${trigAfter} present`);
 if (trigAfter !== 2) die("Expected 2 shipments_network_* triggers.");
