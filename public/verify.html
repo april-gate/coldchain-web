@@ -702,31 +702,19 @@
         'The result applies the rule committed in this shipment\'s configuration.');
     }
 
-    /** Monitoring window from April Gate telemetry (off-chain): first/last reading. */
     const isAddress = (v) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v);
-    const rxTime = (s) => {
-      const t = s ? Date.parse(String(s).replace(' ', 'T') + 'Z') : NaN;
-      return Number.isFinite(t) ? Math.floor(t / 1000) : null;
-    };
-    async function monitoringWindow(pda) {
-      const r = await fetch('/api/monitoring?shipment_id=' + encodeURIComponent(pda), { cache: 'no-store' });
-      const j = await r.json();
-      return j && j.ok ? [rxTime(j.first_received_at), rxTime(j.last_received_at)] : [null, null];
-    }
     let monSeq = 0, strip = null;
     /**
      * The proof bar, as on the dashboard: one bar per proof, coloured by the
-     * verdict the committed rule gives the devices' facts. The axis runs from
-     * the first to the last reading received (or proof, if later/earlier).
+     * verdict the committed rule gives the devices' facts. Solana only: this
+     * public page reads nothing from April Gate's database (no readings, no
+     * temperatures). The axis runs from the first proof to the last.
      */
-    async function loadMonitoring(pda, verdict) {
+    function loadMonitoring(pda, verdict) {
       const box = $('monitoring');
       const seq = ++monSeq;
       if (!isAddress(pda) || !isValidated()) { box.hidden = true; return; }
-      let first = null, last = null;
-      try { [first, last] = await monitoringWindow(pda); }
-      catch { /* telemetry unavailable: proofs only */ }
-      if (seq !== monSeq || !isValidated()) return;
+      if (seq !== monSeq) return;
 
       const counted = !!(verdict.proofs && verdict.proofs.length &&
                          verdict.proofs.every(p => p.reporting != null && p.time != null));
@@ -740,22 +728,21 @@
         : (verdict.proofTimes || []).map(t => ({ time: t, verdict: 'anchored', text: 'Compliant reading' }));
       ps.sort((a, b) => a.time - b.time);
 
-      const times = ps.map(p => p.time).concat([first, last].filter(t => t != null));
+      const times = ps.map(p => p.time);
       if (!times.length) {
-        $('stripHead').textContent = 'No readings or proofs yet.';
+        $('stripHead').textContent = 'No proofs yet.';
         $('stripBox').innerHTML = ''; $('axStart').textContent = ''; $('axEnd').textContent = ''; $('stripKey').innerHTML = '';
         strip = null; box.hidden = false; return;
       }
       const t0 = Math.min(...times), t1 = Math.max(...times);
       const iv = PS.medianInterval(ps);
       const ax = PS.axis({ t0: t0 * 1000, t1: t1 * 1000 });
-      $('stripHead').textContent = !ps.length ? 'No proofs yet.'
-        : counted ? 'Proofs on Solana' + (iv ? ' · ' + fmtEvery(iv) : '') + ' · verdict from the devices'
+      $('stripHead').textContent = counted ? 'Proofs on Solana' + (iv ? ' · ' + fmtEvery(iv) : '') + ' · verdict from the devices'
                   : 'Compliant readings anchored on Solana';
-      $('stripBox').innerHTML = ps.length ? PS.stripSvg(ps, ax, iv) : '';
+      $('stripBox').innerHTML = PS.stripSvg(ps, ax, iv);
       $('axStart').textContent = fmtMin(t0);
       $('axEnd').textContent = fmtMin(t1);
-      $('stripKey').innerHTML = ps.length ? PS.proofKey(counted) : '';
+      $('stripKey').innerHTML = PS.proofKey(counted);
       strip = { ps, ax, iv };
       box.hidden = false;
     }
