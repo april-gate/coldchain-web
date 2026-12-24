@@ -306,11 +306,10 @@ export function ruleText(rule) {
  *   "compliant" | "excursion" | "device_missing" | "integrity".
  */
 export function proofResult({ reporting, agreeing, integrity = 0 }, rule) {
-  const counts = reporting + " of " + rule.devices + " responded";
-  if (integrity) return { verdict: "integrity", text: counts + ", " + agreeing + " compliant: not compliant (integrity event)" };
-  if (reporting < rule.nMin) return { verdict: "device_missing", text: counts + ": not compliant (a device didn't report)" };
-  if (agreeing < reporting) {
-    return { verdict: "excursion", text: counts + ", " + agreeing + " compliant: not compliant (excursion or device fault)" };
-  }
-  return { verdict: "compliant", text: counts + ", " + agreeing + " compliant: compliant" };
+  // Short on purpose: the row colour already says compliant or not.
+  const counts = reporting + " of " + rule.devices + " responded, " + agreeing + " compliant";
+  if (integrity) return { verdict: "integrity", text: counts + ": Integrity event" };
+  if (reporting < rule.nMin) return { verdict: "device_missing", text: counts + ": Device fault" };
+  if (agreeing < reporting) return { verdict: "excursion", text: counts + ": Excursion" };
+  return { verdict: "compliant", text: counts };
 }

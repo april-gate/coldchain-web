@@ -169,3 +169,59 @@ test("card colour and battery line", () => {
     lastReadingMs: nowMs - 60e3, intervalSec: iv, nowMs });
   assert.deepEqual(oldBatt, { state: "crit", text: "Battery 10% · 3 h ago" });
 });
+
+test("no device_status (gateway without the chain clock): its top-level battery is stored at once, timed at receipt", async () => {
+  const { db, env } = setup();
+  const before = now();
+  const r = await ingest(env, { battery_pct: 72, battery_mv: 3950, charging: true, battery_low: false, charge_inhibited: false });
+  assert.deepEqual(r.json.device_status, { accepted: 1, dropped: 0 });
+  const st = statusOf(db, GW);
+  assert.equal(st.battery_pct, 72);
+  assert.equal(st.battery_mv, 3950);
+  assert.equal(st.charging, 1);
+  assert.ok(st.battery_at >= before && st.battery_at <= now());
+});
+
+test("a device_status entry for the uploading device wins over its top-level fields; unknowns are left out", async () => {
+  const { db, env } = setup();
+  const t = now() - 30;
+  await ingest(env, { battery_pct: 10, device_status: [{ device_serial: GW, battery_pct: 64, status_at: t }] });
+  assert.equal(statusOf(db, GW).battery_pct, 64);
+  assert.equal(statusOf(db, GW).battery_at, t);
+  const { db: db2, env: env2 } = setup();
+  await ingest(env2, { battery_pct: 255, battery_mv: 0 });              // nothing known: nothing stored
+  assert.equal(statusOf(db2, GW), undefined);
+  await ingest(env2, { battery_pct: 255, battery_mv: 3800 });           // voltage only
+  assert.deepEqual({ ...statusOf(db2, GW), battery_at: 0 }, { battery_pct: null, battery_mv: 3800, charging: null, battery_at: 0 });
+});
+
+// ── latest GPS per gateway (same route, allowed roles only) ──────────────────
+test("/api/readings: latest GPS per gateway for admin/operator/staff, never the viewer or another organization", async () => {
+  const { db, env } = setup();
+  const ins = (ship, serial, gps, at) => db.prepare(
+    "INSERT INTO readings (shipment_id, device_serial, temp_c, ingest_v, sensor_ok, gps_json, timestamp) VALUES (?, ?, -18, 2, 1, ?, ?)"
+  ).run(ship, serial, gps === undefined ? null : JSON.stringify(gps), at);
+  ins("SHIP_A", GW, { fix: true, lat: 41.88191, lon: -87.62784, sats: 7, age_s: 0 }, "2026-12-24T06:00:00Z");
+  ins("SHIP_A", GW, { fix: true, lat: 41.88201, lon: -87.62790, sats: 8, age_s: 60 }, "2026-12-24T06:15:00Z");
+  ins("SHIP_A", GW, { fix: false, reason: "no_fix" }, "2026-12-24T06:30:00Z");
+  ins("SHIP_A", FEATHER, undefined, "2026-12-24T06:30:00Z");                   // Feathers have no GPS
+  ins("SHIP_B", OTHER_ORG_DEV, { fix: true, lat: 1, lon: 2 }, "2026-12-24T06:30:00Z");
+  const get = async (roles, org = 1, ship = "SHIP_A") => (await readingsGet({ env,
+    data: { auth: { orgId: org, roles, can: { location: roles.some((r) => ["admin", "operator", "staff"].includes(r)) } } },
+    request: new Request("https://x/api/readings?shipment_id=" + ship) })).json();
+
+  const op = await get(["operator"]);
+  assert.equal(op.ok, true, op.error);
+  assert.equal(op.device_gps.length, 1, "only the gateway has an entry");
+  const g = op.device_gps[0];
+  assert.equal(g.device_serial, GW);
+  assert.deepEqual(g.last, { fix: false, reason: "no_fix", at: "2026-12-24T06:30:00Z" });
+  assert.deepEqual(g.last_fix, { lat: 41.88201, lon: -87.6279, sats: 8, at: "2026-12-24T06:14:00.000Z" }, "fix time = reading time − age_s");
+  assert.ok(op.readings.every((r) => !("gps_json" in r)), "reading rows never carry GPS");
+
+  for (const roles of [["admin"], ["staff"]]) assert.equal((await get(roles)).device_gps.length, 1, roles[0]);
+  const viewer = await get(["viewer"]);
+  assert.equal(viewer.ok, true);
+  assert.equal("device_gps" in viewer, false, "the viewer role gets no location");
+  assert.equal((await get(["operator"], 1, "SHIP_B")).ok, false, "another organization's shipment is not found");
+});

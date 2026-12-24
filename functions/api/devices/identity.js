@@ -2,7 +2,7 @@
  * April Gate — device identity registry (V3 Bluetooth link, W2).
  * Cloudflare Pages Function.  Route: /api/devices/identity
  *
- * GET  ?serial=<hex>  → { serial, identity_pub } or 404. Public data: the
+ * GET  ?serial=<hex>  → { serial, identity_pub, previous_identity_pubs } or 404. Public data: the
  *      device-setup page uses it to check that a discovered device is genuine.
  *
  * POST → register a device. Called by the provisioning station
@@ -181,7 +181,18 @@ export async function onRequestGet({ request, env }) {
       "SELECT serial, identity_pub FROM device_identity WHERE serial = ?"
     ).bind(serial).first();
     if (!row) return json({ error: "Unknown device." }, 404);
-    return json({ serial: row.serial, identity_pub: row.identity_pub });
+    // Keys this serial had before an erase-flash re-registration: shipments
+    // created then still carry them on-chain (schema/device_identity_history.sql).
+    let previous = [];
+    try {
+      const { results } = await env.WAITLIST_DB.prepare(
+        "SELECT identity_pub FROM device_identity_history WHERE serial = ? AND identity_pub <> ? ORDER BY replaced_at DESC"
+      ).bind(serial, row.identity_pub).all();
+      previous = results.map((x) => x.identity_pub);
+    } catch (err) {
+      console.error("D1 select (device_identity_history) failed:", err && err.message);
+    }
+    return json({ serial: row.serial, identity_pub: row.identity_pub, previous_identity_pubs: previous });
   } catch (err) {
     console.error("D1 select (device_identity) failed:", err && err.message);
     return json({ error: "Could not read the device registry." }, 500);

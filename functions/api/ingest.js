@@ -52,7 +52,8 @@
  * status, never on-chain or in compliance. An invalid entry, or one for a
  * device with no readings on this shipment, is dropped and logged; the reading
  * and the other entries are still accepted. Older status_at never overwrites a
- * newer stored value.
+ * newer stored value. Without an entry for the uploading device, its top-level
+ * battery fields are used, timed at receipt (ownStatusEntry).
  */
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -162,6 +163,22 @@ export function validateDeviceStatus(e, nowSec) {
 }
 
 /**
+ * The uploading device's own battery from the top-level fields the gateway
+ * sends with every reading (`battery_pct`, `battery_mv`, `charging`), timed at
+ * receipt. Used when `device_status` has no entry for that device, e.g. before
+ * the gateway has the chain clock, so the card shows the battery from the very
+ * first upload. Unknowns (255 / 0) are left out like in device_status.
+ */
+export function ownStatusEntry(data, serial, nowSec) {
+  if (!serial) return null;
+  const e = { device_serial: serial, status_at: nowSec };
+  if (Number.isInteger(data.battery_pct) && data.battery_pct !== 255) e.battery_pct = data.battery_pct;
+  if (Number.isInteger(data.battery_mv) && data.battery_mv > 0) e.battery_mv = data.battery_mv;
+  if (typeof data.charging === "boolean") e.charging = data.charging;
+  return Object.keys(e).length > 2 ? e : null;
+}
+
+/**
  * Store the newest status of each entry whose device has readings on this
  * shipment (the same binding readings carry). Returns { accepted, dropped }.
  * Never throws: battery status must not cost a reading.
@@ -267,29 +284,57 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "Storage not configured." }, 500);
   }
 
+  // The device's identity key as our registry has it right now (never from the
+  // upload): ties this reading to the on-chain device even if the board is
+  // re-provisioned later (schema/readings_device_identity.sql).
+  let identityPub = null;
+  if (row.device_serial) {
+    try {
+      const reg = await env.WAITLIST_DB.prepare("SELECT identity_pub FROM device_identity WHERE serial = ?")
+        .bind(row.device_serial).first();
+      identityPub = reg ? reg.identity_pub : null;
+    } catch (err) { console.error("[ingest] identity lookup failed:", err && err.message); }
+  }
+
   try {
-    await env.WAITLIST_DB.prepare(
-      `INSERT INTO readings
-         (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
-          ingest_v, sensor_ok, gps_json, received_at, source_ip)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
-    )
-      .bind(
-        row.shipment_id, row.device_id, row.device_serial, row.proof_count,
-        row.timestamp, row.temp_c, row.ingest_v, row.sensor_ok, row.gps_json, row.source_ip
-      )
-      .run();
+    const values = [row.shipment_id, row.device_id, row.device_serial, row.proof_count,
+      row.timestamp, row.temp_c, row.ingest_v, row.sensor_ok, row.gps_json, row.source_ip];
+    try {
+      await env.WAITLIST_DB.prepare(
+        `INSERT INTO readings
+           (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
+            ingest_v, sensor_ok, gps_json, received_at, source_ip, device_identity_pub)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)`
+      ).bind(...values, identityPub).run();
+    } catch (err) {
+      // Column not added yet (code deployed before the migration): store the
+      // reading without the stamp rather than lose it.
+      if (!/no column named device_identity_pub|no such column/i.test(String(err && err.message))) throw err;
+      await env.WAITLIST_DB.prepare(
+        `INSERT INTO readings
+           (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
+            ingest_v, sensor_ok, gps_json, received_at, source_ip)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
+      ).bind(...values).run();
+    }
   } catch (err) {
     console.error("D1 insert (readings) failed:", err && err.message);
     return json({ ok: false, error: "Could not store reading." }, 500);
   }
 
   // After the reading: the device that sent it now has a row on this shipment.
-  const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, data.device_status, Math.floor(Date.now() / 1000));
+  const nowSec = Math.floor(Date.now() / 1000);
+  let statusList = data.device_status;
+  const own = ownStatusEntry(data, row.device_serial, nowSec);
+  if (own) {
+    const listed = Array.isArray(statusList) && statusList.some((e) => e && hex(e.device_serial) === row.device_serial);
+    if (!listed) statusList = (Array.isArray(statusList) ? statusList : []).concat([own]);
+  }
+  const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, statusList, nowSec);
 
   const body = { ok: true };
   if (temp.warning) body.warning = temp.warning;
-  if (data.device_status !== undefined) body.device_status = status;
+  if (statusList !== undefined) body.device_status = status;
   return json(body);
 }
 
