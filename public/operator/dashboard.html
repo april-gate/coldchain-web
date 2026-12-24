@@ -103,7 +103,7 @@
     .strip-head { font-family:var(--mono); font-size:1.02rem; letter-spacing:0.08em; color:var(--label); margin:1.2rem 0 0.3rem; }
     .vkey { display:flex; gap:0.5rem 1.1rem; flex-wrap:wrap; margin:0.6rem 0 0.9rem; font-family:var(--mono); font-size:0.95rem; color:var(--text); }
     .vkey i { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:0.35rem; vertical-align:-1px; background:var(--vc); }
-    .v-ok { --vc:#0ca30c; } .v-exc { --vc:#d03b3b; } .v-miss { --vc:#fab219; } .v-anch { --vc:var(--accent); }
+    .v-ok { --vc:#0ca30c; } .v-exc { --vc:#d03b3b; } .v-miss { --vc:#fab219; } .v-int { --vc:#a259ff; } .v-anch { --vc:var(--accent); }
     .hover-tip { position:fixed; pointer-events:none; z-index:200; background:var(--surface); border:1px solid var(--border); box-shadow:0 6px 18px rgba(0,0,0,0.18); padding:0.5rem 0.7rem; font-family:var(--mono); font-size:0.95rem; color:var(--text-bright); line-height:1.45; max-width:340px; display:none; }
     .hover-tip .k { color:var(--label); }
     .intervals { list-style:none; margin:0; padding:0; max-height:380px; overflow:auto; }
@@ -204,7 +204,7 @@
     compliant:      { cls: "v-ok",   icon: "✓", label: "Compliant" },
     excursion:      { cls: "v-exc",  icon: "✕", label: "Excursion" },
     device_missing: { cls: "v-miss", icon: "!", label: "Device not reporting" },
-    integrity:      { cls: "v-exc",  icon: "✕", label: "Integrity event" },
+    integrity:      { cls: "v-int",  icon: "✕", label: "Integrity event" },
     anchored:       { cls: "v-anch", icon: "✓", label: "Anchored" }
   };
 
@@ -826,7 +826,7 @@
     var w = Math.max(2, (iv * 1000 / (dom.t1 - dom.t0)) * (W - PADL - PADR) - 1);
     var svg = '<svg class="strip" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
       '<rect x="' + PADL + '" y="6" width="' + (W - PADL - PADR) + '" height="' + (H - 12) + '" fill="var(--bg)" stroke="var(--border)" vector-effect="non-scaling-stroke"/>';
-    var col = { compliant: "#0ca30c", excursion: "#d03b3b", device_missing: "#fab219", integrity: "#d03b3b", anchored: "var(--accent)" };
+    var col = { compliant: "#0ca30c", excursion: "#d03b3b", device_missing: "#fab219", integrity: "#a259ff", anchored: "var(--accent)" };
     ps.forEach(function (p) {
       var x = dom.x(p.time * 1000) - w / 2;
       svg += '<rect x="' + Math.max(PADL, x).toFixed(1) + '" y="8" width="' + w.toFixed(1) + '" height="' + (H - 16) + '" fill="' + col[p.verdict] + '"/>';
@@ -875,7 +875,7 @@
       (counted
         ? '<span class="v-ok"><i></i>✓ Compliant</span>' +
           '<span class="v-exc"><i></i>✕ Excursion</span>' +
-          (ps.some(function (p) { return p.verdict === "integrity"; }) ? '<span class="v-exc"><i></i>✕ Integrity event</span>' : "") +
+          (ps.some(function (p) { return p.verdict === "integrity"; }) ? '<span class="v-int"><i></i>✕ Integrity event</span>' : "") +
           '<span class="v-miss"><i></i>! Device not reporting</span><span><i style="background:var(--bg);border:1px solid var(--border)"></i>No proof</span>'
         : '<span class="v-anch"><i></i>Compliant reading</span>') + "</div>";
 
