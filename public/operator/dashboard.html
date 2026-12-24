@@ -198,7 +198,7 @@
   var POLL_TELEMETRY_MS = 7000;
   var POLL_CHAIN_MS = 30000;
   var POLL_PROOFS_MS = 60000;   // full proof history (Helius proxy); heavier, so slower
-  var STALE_MS = 120000;        // floor; widened to 3 intervals once the interval is known
+  var STALE_MS = 120000;        // floor; widened to 2 reading intervals once the interval is known
   var VERDICT = {
     compliant:      { cls: "v-ok",   icon: "✓", label: "Compliant" },
     excursion:      { cls: "v-exc",  icon: "✕", label: "Excursion" },
@@ -559,7 +559,9 @@
     gaps.sort(function (a, b) { return a - b; });
     return gaps[Math.floor(gaps.length / 2)] / 1000;
   }
-  function staleMs() { var iv = intervalSec(); return Math.max(STALE_MS, iv ? 3 * iv * 1000 : 0); }
+  // A device is silent once its last reading is older than 2 reading intervals
+  // (the same rule as the battery card colour). Readings only, never proofs.
+  function staleMs() { var iv = readingIntervalSec(readings); return Math.max(STALE_MS, iv ? 2 * iv * 1000 : 0); }
 
   /**
    * Why an interval failed, from telemetry. The verdict itself is the devices'

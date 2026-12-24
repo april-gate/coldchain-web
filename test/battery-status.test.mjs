@@ -169,3 +169,28 @@ test("card colour and battery line", () => {
     lastReadingMs: nowMs - 60e3, intervalSec: iv, nowMs });
   assert.deepEqual(oldBatt, { state: "crit", text: "Battery 10% · 3 h ago" });
 });
+
+test("no device_status (gateway without the chain clock): its top-level battery is stored at once, timed at receipt", async () => {
+  const { db, env } = setup();
+  const before = now();
+  const r = await ingest(env, { battery_pct: 72, battery_mv: 3950, charging: true, battery_low: false, charge_inhibited: false });
+  assert.deepEqual(r.json.device_status, { accepted: 1, dropped: 0 });
+  const st = statusOf(db, GW);
+  assert.equal(st.battery_pct, 72);
+  assert.equal(st.battery_mv, 3950);
+  assert.equal(st.charging, 1);
+  assert.ok(st.battery_at >= before && st.battery_at <= now());
+});
+
+test("a device_status entry for the uploading device wins over its top-level fields; unknowns are left out", async () => {
+  const { db, env } = setup();
+  const t = now() - 30;
+  await ingest(env, { battery_pct: 10, device_status: [{ device_serial: GW, battery_pct: 64, status_at: t }] });
+  assert.equal(statusOf(db, GW).battery_pct, 64);
+  assert.equal(statusOf(db, GW).battery_at, t);
+  const { db: db2, env: env2 } = setup();
+  await ingest(env2, { battery_pct: 255, battery_mv: 0 });              // nothing known: nothing stored
+  assert.equal(statusOf(db2, GW), undefined);
+  await ingest(env2, { battery_pct: 255, battery_mv: 3800 });           // voltage only
+  assert.deepEqual({ ...statusOf(db2, GW), battery_at: 0 }, { battery_pct: null, battery_mv: 3800, charging: null, battery_at: 0 });
+});

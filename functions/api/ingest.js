@@ -52,7 +52,8 @@
  * status, never on-chain or in compliance. An invalid entry, or one for a
  * device with no readings on this shipment, is dropped and logged; the reading
  * and the other entries are still accepted. Older status_at never overwrites a
- * newer stored value.
+ * newer stored value. Without an entry for the uploading device, its top-level
+ * battery fields are used, timed at receipt (ownStatusEntry).
  */
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -159,6 +160,22 @@ export function validateDeviceStatus(e, nowSec) {
     charging: has("charging") ? (e.charging ? 1 : 0) : null,
     status_at: at,
   } };
+}
+
+/**
+ * The uploading device's own battery from the top-level fields the gateway
+ * sends with every reading (`battery_pct`, `battery_mv`, `charging`), timed at
+ * receipt. Used when `device_status` has no entry for that device, e.g. before
+ * the gateway has the chain clock, so the card shows the battery from the very
+ * first upload. Unknowns (255 / 0) are left out like in device_status.
+ */
+export function ownStatusEntry(data, serial, nowSec) {
+  if (!serial) return null;
+  const e = { device_serial: serial, status_at: nowSec };
+  if (Number.isInteger(data.battery_pct) && data.battery_pct !== 255) e.battery_pct = data.battery_pct;
+  if (Number.isInteger(data.battery_mv) && data.battery_mv > 0) e.battery_mv = data.battery_mv;
+  if (typeof data.charging === "boolean") e.charging = data.charging;
+  return Object.keys(e).length > 2 ? e : null;
 }
 
 /**
@@ -285,11 +302,18 @@ export async function onRequestPost({ request, env }) {
   }
 
   // After the reading: the device that sent it now has a row on this shipment.
-  const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, data.device_status, Math.floor(Date.now() / 1000));
+  const nowSec = Math.floor(Date.now() / 1000);
+  let statusList = data.device_status;
+  const own = ownStatusEntry(data, row.device_serial, nowSec);
+  if (own) {
+    const listed = Array.isArray(statusList) && statusList.some((e) => e && hex(e.device_serial) === row.device_serial);
+    if (!listed) statusList = (Array.isArray(statusList) ? statusList : []).concat([own]);
+  }
+  const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, statusList, nowSec);
 
   const body = { ok: true };
   if (temp.warning) body.warning = temp.warning;
-  if (data.device_status !== undefined) body.device_status = status;
+  if (statusList !== undefined) body.device_status = status;
   return json(body);
 }
 
