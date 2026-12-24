@@ -633,9 +633,8 @@
       stat("Latest temp", latestTxt, "target: " + rangeText(),
            latest.length && (!inRange(lo) || !inRange(hi)) ? "warn" : "") +
       stat("Total readings", readingsLoaded ? readings.length : "…", "", "") +
-      (faults
-        ? stat("Sensor faults", faults, "", "warn")
-        : stat("Outside target", outN, "", outN ? "warn" : ""));
+      stat("Outside target", outN, "", outN ? "warn" : "") +
+      (faults ? stat("Sensor faults", faults, "", "warn") : "");
   }
 
   function row(k, v) { return '<div class="row"><span class="k">' + esc(k) + '</span><span class="v">' + v + "</span></div>"; }
