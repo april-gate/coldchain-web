@@ -632,10 +632,10 @@
         : stat("Proofs on Solana", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"), "", "accent")) +
       stat("Latest temp", latestTxt, "target: " + rangeText(),
            latest.length && (!inRange(lo) || !inRange(hi)) ? "warn" : "") +
-      stat("Temperature readings", readingsLoaded ? readings.length : "…", "", "") +
+      stat("Total readings", readingsLoaded ? readings.length : "…", "", "") +
       (faults
         ? stat("Sensor faults", faults, "", "warn")
-        : stat("Out of range", outN, "", outN ? "warn" : ""));
+        : stat("Outside target", outN, "", outN ? "warn" : ""));
   }
 
   function row(k, v) { return '<div class="row"><span class="k">' + esc(k) + '</span><span class="v">' + v + "</span></div>"; }
