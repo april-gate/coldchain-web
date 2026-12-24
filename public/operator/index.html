@@ -114,7 +114,7 @@
       function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
       function trunc(id){ return id.length>16 ? id.slice(0,6)+"…"+id.slice(-6) : id; }
       function fmtDate(s){ if(!s) return "—"; var d=new Date(s.replace(" ","T")+"Z"); return isNaN(d)?s:d.toLocaleDateString([], {year:"numeric",month:"short",day:"numeric"}); }
-      function tempRange(a,b){ return (a==null&&b==null)?"—":(a+"–"+b+" °C"); }
+      function tempRange(a,b){ return (a==null&&b==null)?"—":(a+" to "+b+" °C"); }
 
       window.copyId = function(btn, id){
         navigator.clipboard.writeText(id).then(function(){ var t=btn.textContent; btn.textContent="✓"; setTimeout(function(){btn.textContent=t;},1200); });

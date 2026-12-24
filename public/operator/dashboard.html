@@ -506,7 +506,7 @@
     if (meta.temp_c_max != null && t > meta.temp_c_max) return false;
     return true;
   }
-  function rangeText() { return hasRange() ? meta.temp_c_min + "–" + meta.temp_c_max + " °C" : "not set"; }
+  function rangeText() { return hasRange() ? meta.temp_c_min + " to " + meta.temp_c_max + " °C" : "not set"; }
   // Empty state names the cadence from the anchored config, so "no proofs yet" reads as expected, not as a fault.
   var CADENCE_TEXT = { hourly: "hourly", six_hour: "every 6 hours", daily: "daily", weekly: "weekly" };
   function noProofsText(short) {
@@ -615,7 +615,7 @@
     if (!latest.length) latest = readings.slice(0, 1).map(degC).filter(function (t) { return t != null; });
     var lo = Math.min.apply(null, latest), hi = Math.max.apply(null, latest);
     var latestTxt = !latest.length ? (readingsLoaded ? "—" : "…")
-      : (latest.length > 1 && hi - lo >= 0.005 ? lo.toFixed(1) + "–" + hi.toFixed(1) + "°C" : latest[0].toFixed(2) + "°C");
+      : (latest.length > 1 && hi - lo >= 0.005 ? lo.toFixed(1) + " to " + hi.toFixed(1) + " °C" : latest[0].toFixed(2) + "°C");
 
     var ps = proofs();
     var counted = ps.length && ps[0].verdict !== "anchored";
