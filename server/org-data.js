@@ -60,6 +60,17 @@ export async function listReadings(db, auth, shipmentId, { order = "DESC", limit
   return results;
 }
 
+/** Latest battery status per device on this shipment, this organization only (schema/device_status.sql). */
+export async function listDeviceStatus(db, auth, shipmentId) {
+  const org = orgOf(auth);
+  const { results } = await db.prepare(
+    `SELECT d.device_serial, d.battery_pct, d.battery_mv, d.charging, d.battery_at
+       FROM device_status d JOIN shipments s ON s.shipment_id = d.shipment_id AND s.org_id = ?
+      WHERE d.shipment_id = ?`
+  ).bind(org, String(shipmentId)).all();
+  return results;
+}
+
 /** Reading counts per shipment, this organization only. */
 export async function readingSummary(db, auth, limit = 100) {
   const org = orgOf(auth);

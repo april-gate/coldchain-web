@@ -106,12 +106,42 @@ value that isn't an object, or is over 1 KB, is dropped.
 **GPS is private.** No page or API shows or returns it until the operator portal
 is behind login. `test/ingest-gps.test.mjs` enforces this.
 
+## Battery status
+
+Optional `device_status` array: one entry for each device that reported **this
+round**, the gateway included. Dashboard status only, never on-chain or in
+compliance.
+
+```json
+"device_status": [
+  { "device_serial": "288485385e74", "battery_pct": 64, "battery_mv": 3870, "charging": false, "status_at": 1798000000 }
+]
+```
+
+| Field | Rule |
+|---|---|
+| `device_serial` | Lowercase hex, as `device_serial` on readings. |
+| `battery_pct` | Integer 0–100. Leave out when unknown (never 255). |
+| `battery_mv` | Integer 0–6000. Leave out when unknown (never 0). |
+| `charging` | `true` / `false`. Leave out when unknown. |
+| `status_at` | Unix seconds the device measured it (the round time). At most 5 minutes ahead of the server clock. |
+
+- An entry needs at least one battery field.
+- Only the latest value is kept per device and shipment. An entry whose
+  `status_at` is older than the stored one is ignored.
+- An entry is accepted only for a device that already has readings on this
+  shipment (send the reading before, or in the same upload as, its status).
+- An invalid entry is dropped and logged; the reading and the other entries
+  are still stored. The response then carries
+  `"device_status": {"accepted": n, "dropped": m}`.
+
 ## Responses
 
 | Status | Body | Device should |
 |---|---|---|
 | 200 | `{"ok":true}` | Done. |
 | 200 | `{"ok":true,"warning":"…"}` | Done. Log the warning: the reading was stored but something needs fixing (unit missing, sensor fault). |
+| 200 | `{"ok":true,"device_status":{"accepted":n,"dropped":m}}` | Done. If `dropped` > 0, log it: some battery entries were invalid or for a device with no readings on this shipment. |
 | 400 | `{"ok":false,"error":"…"}` | Not retry. The body is wrong: invalid JSON, missing `shipment_id`, missing temperature, both temperature fields, or an unknown unit. |
 | 401 | `{"ok":false,"error":"Unauthorized."}` | Not retry. The ingest key is missing or wrong. |
 | 500 | `{"ok":false,"error":"…"}` | Retry with backoff (storage error). |

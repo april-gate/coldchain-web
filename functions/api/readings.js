@@ -8,7 +8,8 @@
  * Signed-in operators only, and only for their own organization's shipments
  * (functions/api/_middleware.js + server/org-data.js). The public verify page
  * uses /api/monitoring instead, which returns only first/last reading times.
- * Returns ONLY reading fields — never LOI or any other table's data.
+ * Returns ONLY reading fields, plus `device_status` (each device's latest
+ * battery, schema/device_status.sql), never LOI or any other table's data.
  *
  * `ingest_v` travels with every row so the caller knows the temperature scale:
  * 1 = temp_c is legacy centi-Celsius, 2 = temp_c is degrees Celsius. Callers
@@ -29,7 +30,7 @@ const JSON_HEADERS = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-import { listReadings, ownedShipment } from "../../server/org-data.js";
+import { listReadings, listDeviceStatus, ownedShipment } from "../../server/org-data.js";
 
 /** Signed-in only, and only for this organization's shipments (public verify uses /api/monitoring). */
 export async function onRequestGet({ request, env, data }) {
@@ -57,7 +58,13 @@ export async function onRequestGet({ request, env, data }) {
     if (!(await ownedShipment(env.WAITLIST_DB, data.auth, shipmentId))) return json({ ok: false, error: "Shipment not found." }, 404);
     const results = await listReadings(env.WAITLIST_DB, data.auth, shipmentId, { order, limit, afterId });
 
-    return json({ ok: true, shipment_id: shipmentId, count: results.length, readings: results });
+    // Latest battery per device (dashboard Devices card). A missing table (not
+    // migrated yet) must not break the readings themselves.
+    let deviceStatus = [];
+    try { deviceStatus = await listDeviceStatus(env.WAITLIST_DB, data.auth, shipmentId); }
+    catch (err) { console.error("D1 select (device_status) failed:", err && err.message); }
+
+    return json({ ok: true, shipment_id: shipmentId, count: results.length, readings: results, device_status: deviceStatus });
   } catch (err) {
     console.error("D1 select (readings) failed:", err && err.message);
     return json({ ok: false, error: "Could not read telemetry." }, 500);

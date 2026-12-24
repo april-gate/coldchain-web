@@ -65,6 +65,13 @@
     .dev .t.warn { color:var(--warn); }
     .dev .t.none { font-size:1.2rem; font-family:var(--mono); color:var(--text-dim); }
     .dev .m { font-family:var(--mono); font-size:0.9rem; color:var(--text-dim); }
+    /* Battery tints: pale, low-saturation, so they don't read as the compliance colours. */
+    :root { --batt-ok-bg:#11261d; --batt-low-bg:#29250f; --batt-crit-bg:#2b1717; }
+    [data-theme="light"] { --batt-ok-bg:#e1efe3; --batt-low-bg:#f4eed2; --batt-crit-bg:#f4e0dd; }
+    .dev.batt-ok { background:var(--batt-ok-bg); }
+    .dev.batt-low { background:var(--batt-low-bg); }
+    .dev.batt-crit { background:var(--batt-crit-bg); }
+    .dev .batt { font-family:var(--mono); font-size:1.02rem; color:var(--text-bright); margin:0.1rem 0 0.15rem; }
 
     .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.14rem; }
     .warnbox { border:1px solid var(--warn); color:var(--text-bright); background:var(--warn-bg,transparent); font-family:var(--mono); font-size:1.08rem; padding:0.7rem 0.95rem; margin-bottom:1.4rem; }
@@ -350,6 +357,9 @@
   var meta = null;        // D1 row from /api/shipments/get
   var chain = null;       // { shipment, devices[] } from devnet
   var chainError = null;
+  var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
+  var BAT = null;         // /shared/battery-status.js
+  var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
   var allRows = [];       // every telemetry row posted with this shipment ID, newest first
   var readings = [];      // the subset from devices on the shipment; everything renders from this
   var maxReadingId = 0;
@@ -457,6 +467,8 @@
       if (!j.ok) { telemetryError = j.error || "Telemetry unavailable."; }
       else {
         var rows = j.readings || [];
+        deviceStatus = {};
+        (j.device_status || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceStatus[k] = x; });
         allRows = first ? rows : rows.concat(allRows);
         rows.forEach(function (x) { if (x.id > maxReadingId) maxReadingId = x.id; });
         telemetryError = null;
@@ -672,6 +684,13 @@
         var faulted = last ? isFault(last) : false;
         var bad = t != null && !inRange(t);
         var cls = (bad || faulted) ? "excursion" : (isStale ? "stale" : "");
+        var battHtml = "";
+        if (BAT) {
+          var bv = BAT.batteryView({ status: d.serial ? deviceStatus[d.serial] || null : null,
+                                     lastReadingMs: last ? msOf(last) : null, intervalSec: readingIntervalSec(rs) });
+          battHtml = '<div class="batt">' + esc(bv.text) + "</div>";
+          if (bv.state !== "gray") cls += " batt-" + bv.state;
+        }
         var tempHtml = faulted
           ? '<div class="t none" style="color:var(--warn)">SENSOR FAULT</div>'
           : (t == null
@@ -682,6 +701,7 @@
           '<div class="id"><b style="color:var(--text-bright);font-weight:400">' + esc(devName(d)) + "</b>" + esc(name) + "</div>" +
           '<div class="id">' + esc(d.serial ? "serial " + d.serial : "key " + shortId(d.key)) + "</div>" +
           tempHtml +
+          battHtml +
           '<div class="m">' + (last ? (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago") + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
           '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
         "</div>";
@@ -1007,6 +1027,7 @@
     shell();
     renderAll();                                   // paint the frame + loading states now
     var readingsReady = loadReadings();
+    readingsReady = Promise.all([readingsReady, batReady]).then(function () {});
     readingsReady.then(renderAll);                 // D1 is fast — usually first on screen
     readingsReady.then(loadChain).then(renderAll); // needs serials from telemetry to link devices
     loadProofs().then(renderAll);                  // full proof history; may take a few seconds
