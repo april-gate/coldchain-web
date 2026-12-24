@@ -48,12 +48,12 @@ test("v3.1 monitors and earlier-tier v3.0 shipments read as all N devices; v1/v2
 test("each of the four result lines, from NR / NC / integrity flag", () => {
   const rule = complianceRule(SHIPMENT);
   const r = (reporting, agreeing, integrity) => proofResult({ reporting, agreeing, integrity }, rule);
-  assert.deepEqual(r(5, 5, 0), { verdict: "compliant", text: "5 of 5 responded, 5 compliant: compliant" });
+  assert.deepEqual(r(5, 5, 0), { verdict: "compliant", text: "5 of 5 responded, 5 compliant" });
   assert.deepEqual(r(5, 4, 0), { verdict: "excursion",
-    text: "5 of 5 responded, 4 compliant: not compliant (excursion or device fault)" });
-  assert.deepEqual(r(4, 4, 0), { verdict: "device_missing", text: "4 of 5 responded: not compliant (a device didn't report)" });
+    text: "5 of 5 responded, 4 compliant: Excursion" });
+  assert.deepEqual(r(4, 4, 0), { verdict: "device_missing", text: "4 of 5 responded, 4 compliant: Device fault" });
   assert.equal(r(5, 5, 1).verdict, "integrity");
-  assert.match(r(5, 5, 1).text, /not compliant \(integrity event\)$/);
+  assert.equal(r(5, 5, 1).text, "5 of 5 responded, 5 compliant: Integrity event");
   // A proof made before the flag existed has none: same as 0.
   assert.equal(proofResult({ reporting: 5, agreeing: 5 }, rule).verdict, "compliant");
 });
