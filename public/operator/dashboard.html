@@ -532,12 +532,18 @@
     return gaps[Math.floor(gaps.length / 2)];
   }
   // Seconds between readings: the anchored config's reading_interval_min, else
-  // the proof spacing. Proofs can be hourly while readings come every 5 min.
-  function readingIntervalSec() {
+  // the median gap between the given readings. Never the proof cadence: the
+  // temperature line depends on readings only.
+  function readingIntervalSec(rs) {
     var c = null;
     try { c = meta && meta.config_json ? JSON.parse(meta.config_json) : null; } catch (e) { c = null; }
     if (c && c.reading_interval_min > 0) return c.reading_interval_min * 60;
-    return intervalSec();
+    var ts = (rs || []).map(msOf).filter(function (t) { return t > 0; }).sort(function (a, b) { return a - b; });
+    var gaps = [];
+    for (var i = 1; i < ts.length; i++) if (ts[i] > ts[i - 1]) gaps.push(ts[i] - ts[i - 1]);
+    if (!gaps.length) return null;
+    gaps.sort(function (a, b) { return a - b; });
+    return gaps[Math.floor(gaps.length / 2)] / 1000;
   }
   function staleMs() { var iv = intervalSec(); return Math.max(STALE_MS, iv ? 3 * iv * 1000 : 0); }
 
@@ -717,8 +723,9 @@
       // Axis numbers live in HTML: SVG text would stretch with the non-uniform viewBox.
       labels += '<span class="yl" style="top:' + (y(t) / H * 100).toFixed(2) + '%">' + t.toFixed(1) + "</span>";
     });
-    // One line per device; break it where the device went silent so a gap reads as a gap.
-    var iv = readingIntervalSec(), brk = Math.max(3 * (iv || 60), 120) * 1000;
+    // One line per device; break it where the device skipped a reading
+    // (gap over 1.5 reading intervals), so a gap reads as a gap.
+    var iv = readingIntervalSec(rs), brk = 1.5 * (iv || 60) * 1000;
     var pts = rs.slice().sort(function (a, b) { return msOf(a) - msOf(b); });
     var seg = [], segs = [], prev = null;
     pts.forEach(function (r) {
