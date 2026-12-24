@@ -46,13 +46,13 @@ function applyType(){
   document.querySelectorAll("[data-for]").forEach(n => { n.hidden = n.dataset.for !== type; });
   const mon = type === "long_term_monitoring";
   el("nameLabel").textContent = mon ? "Monitor name" : "Shipment name";
-  el("name").placeholder = mon ? "e.g., NE corner cold room" : "e.g., Osetra caviar lot #4471 — BOS→DEN";
+  el("name").placeholder = mon ? "e.g., NE corner cold room" : "e.g., Osetra caviar lot #4471, BOS→DEN";
   el("cadenceLabel").textContent = mon ? "Blockchain proof cadence" : "Chain anchor cadence";
   const opts = cadenceOptions();
   fillSelect(el("cadence"), opts, (opts.find(o => o.isDefault) || opts[0]).value);
   onCadenceChange();
   submitBtn.textContent = mon ? "Create Monitor" : "Create Shipment";
-  document.title = "April Gate — New " + (mon ? "Monitor" : "Shipment");
+  document.title = "April Gate | New " + (mon ? "Monitor" : "Shipment");
   const url = new URL(location.href);
   if (mon) url.searchParams.set("type", "monitoring"); else url.searchParams.delete("type");
   history.replaceState(null, "", url);
@@ -167,7 +167,7 @@ function closeKeyDialog(){
   el("keyText").value = "";
   privateKeyText = null;
   el("saveKey").disabled = true;
-  el("saveKey").textContent = "Key shown — saved?";
+  el("saveKey").textContent = "Key shown. Saved?";
   el("keySaved").disabled = false;
   el("copyKey").textContent = "Copy";
   if (dialog.open) dialog.close();

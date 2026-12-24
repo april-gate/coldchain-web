@@ -141,7 +141,7 @@ export async function onRequestPost({ request, env }) {
 
   let temp;
   if (declaredFault) {
-    temp = { temp_c: null, ingest_v: 2, sensor_ok: 0, warning: "Device reported sensor_ok:false — stored as a sensor fault, no temperature recorded." };
+    temp = { temp_c: null, ingest_v: 2, sensor_ok: 0, warning: "Device reported sensor_ok:false. Stored as a sensor fault, no temperature recorded." };
   } else {
     temp = resolveTemp(data);
     if (temp.error) {

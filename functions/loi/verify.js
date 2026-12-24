@@ -13,7 +13,7 @@
 
 const PAGE_HEAD = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>April Gate — Email verification</title>
+<title>April Gate | Email verification</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#071019;color:#eaf4ff;font-family:'DM Sans',system-ui,sans-serif;
@@ -51,7 +51,7 @@ const invalidPage = () =>
     BAD_ICON +
       `<div class="kicker">April Gate</div>` +
       `<h1>Link invalid or expired</h1>` +
-      `<p>This confirmation link is no longer valid — it may have already been used or expired (links last 30 minutes). ` +
+      `<p>This confirmation link is no longer valid. It may have already been used or expired (links last 30 minutes). ` +
       `You're still on our list. If you'd like a fresh link, just submit the form again, or email ` +
       `<a href="mailto:irina@aprilgatehq.com">irina@aprilgatehq.com</a>.</p>`,
     400
@@ -93,8 +93,8 @@ export async function onRequestGet({ request, env }) {
   return html(
     OK_ICON +
       `<div class="kicker">April Gate</div>` +
-      `<h1>You're verified — thank you</h1>` +
-      `<p>Your email is confirmed. You're on the founding list — you'll be first to hear as we build, ` +
+      `<h1>You're verified. Thank you!</h1>` +
+      `<p>Your email is confirmed. You're on the founding list. You'll be first to hear as we build, ` +
       `and first to get it. <a href="/">Back to April Gate →</a></p>`
   );
 }
