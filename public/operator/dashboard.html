@@ -368,7 +368,7 @@
   var telemetryError = null;
   var verdict = null;     // from /assets/aprilgate.js verifyShipment: per-interval device verdicts
   var proofsError = null;
-  var identityBySerial = {};  // serial → compressed identity hex (or "" when unknown)
+  var identityBySerial = {};  // serial → compressed identity keys, current first (empty when unknown)
   var chainLoaded = false, readingsLoaded = false, proofsLoaded = false;
   var selectedTab = "all";
 
@@ -446,11 +446,14 @@
       try {
         var r = await fetch("/api/devices/identity?serial=" + encodeURIComponent(s), { cache: "no-store" });
         var j = r.ok ? await r.json() : null;
-        identityBySerial[s] = j && j.identity_pub ? (compressIdentity(j.identity_pub) || "") : "";
+        // Current key plus any key this serial had before re-registration:
+        // older shipments carry the key the device had when it joined them.
+        identityBySerial[s] = j && j.identity_pub
+          ? [j.identity_pub].concat(j.previous_identity_pubs || []).map(compressIdentity).filter(Boolean) : [];
       } catch (e) { /* retried on the next chain poll */ }
     }));
     chain.devices.forEach(function (d) {
-      for (var s in identityBySerial) if (identityBySerial[s] && identityBySerial[s] === d.identity) d.serial = s;
+      for (var s in identityBySerial) if (identityBySerial[s].indexOf(d.identity) !== -1) d.serial = s;
     });
   }
 
