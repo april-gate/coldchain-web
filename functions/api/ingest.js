@@ -284,18 +284,39 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "Storage not configured." }, 500);
   }
 
+  // The device's identity key as our registry has it right now (never from the
+  // upload): ties this reading to the on-chain device even if the board is
+  // re-provisioned later (schema/readings_device_identity.sql).
+  let identityPub = null;
+  if (row.device_serial) {
+    try {
+      const reg = await env.WAITLIST_DB.prepare("SELECT identity_pub FROM device_identity WHERE serial = ?")
+        .bind(row.device_serial).first();
+      identityPub = reg ? reg.identity_pub : null;
+    } catch (err) { console.error("[ingest] identity lookup failed:", err && err.message); }
+  }
+
   try {
-    await env.WAITLIST_DB.prepare(
-      `INSERT INTO readings
-         (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
-          ingest_v, sensor_ok, gps_json, received_at, source_ip)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
-    )
-      .bind(
-        row.shipment_id, row.device_id, row.device_serial, row.proof_count,
-        row.timestamp, row.temp_c, row.ingest_v, row.sensor_ok, row.gps_json, row.source_ip
-      )
-      .run();
+    const values = [row.shipment_id, row.device_id, row.device_serial, row.proof_count,
+      row.timestamp, row.temp_c, row.ingest_v, row.sensor_ok, row.gps_json, row.source_ip];
+    try {
+      await env.WAITLIST_DB.prepare(
+        `INSERT INTO readings
+           (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
+            ingest_v, sensor_ok, gps_json, received_at, source_ip, device_identity_pub)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)`
+      ).bind(...values, identityPub).run();
+    } catch (err) {
+      // Column not added yet (code deployed before the migration): store the
+      // reading without the stamp rather than lose it.
+      if (!/no column named device_identity_pub|no such column/i.test(String(err && err.message))) throw err;
+      await env.WAITLIST_DB.prepare(
+        `INSERT INTO readings
+           (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
+            ingest_v, sensor_ok, gps_json, received_at, source_ip)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
+      ).bind(...values).run();
+    }
   } catch (err) {
     console.error("D1 insert (readings) failed:", err && err.message);
     return json({ ok: false, error: "Could not store reading." }, 500);

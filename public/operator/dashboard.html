@@ -437,9 +437,32 @@
     });
   }
 
+  /** The key stamped on a reading at receipt, compressed (null for older, unstamped rows). */
+  function rowIdentity(r) {
+    if (r._idc === undefined) r._idc = r.device_identity_pub ? compressIdentity(r.device_identity_pub) : null;
+    return r._idc;
+  }
+  /**
+   * Does reading r belong to on-chain device d? By the key stamped at receipt
+   * when there is one (survives re-provisioning and recycling); otherwise by
+   * serial, linked through the serial's current or previous keys.
+   */
+  function rowIsDevice(r, d) {
+    var k = rowIdentity(r);
+    if (k && d.identity) return k === d.identity;
+    return !!d.serial && normSerial(r.device_serial) === d.serial;
+  }
+
   /** current program: tie each telemetry serial to an on-chain device by identity key. */
   async function resolveSerials() {
     if (!chain || chain.shipment.program !== "current") return;
+    // Stamped readings name their device's key directly.
+    chain.devices.forEach(function (d) {
+      if (d.serial) return;
+      for (var i = 0; i < allRows.length; i++) {
+        if (rowIdentity(allRows[i]) && rowIdentity(allRows[i]) === d.identity) { d.serial = normSerial(allRows[i].device_serial); break; }
+      }
+    });
     var serials = {};
     allRows.forEach(function (r) { var s = normSerial(r.device_serial); if (s) serials[s] = 1; });
     await Promise.all(Object.keys(serials).filter(function (s) { return !(s in identityBySerial); }).map(async function (s) {
@@ -453,14 +476,15 @@
       } catch (e) { /* retried on the next chain poll */ }
     }));
     chain.devices.forEach(function (d) {
+      if (d.serial) return;
       for (var s in identityBySerial) if (identityBySerial[s].indexOf(d.identity) !== -1) d.serial = s;
     });
   }
 
-  /** Keep only rows whose hardware serial belongs to a device on this shipment. */
+  /** Keep only rows that belong to a device on this shipment. */
   function keepShipmentDevices() {
-    var known = devices().map(function (d) { return d.serial; }).filter(Boolean);
-    readings = allRows.filter(function (r) { return known.indexOf(normSerial(r.device_serial)) !== -1; });
+    var ds = devices();
+    readings = allRows.filter(function (r) { return ds.some(function (d) { return rowIsDevice(r, d); }); });
   }
 
   async function loadReadings() {
@@ -532,11 +556,11 @@
     return devices().length;
   }
   function devName(d) { return "Device " + d.n; }
-  /** Readings for one on-chain device, matched on hardware serial only. */
+  /** Readings for one on-chain device: by stamped key, else by serial. */
   function readingsFor(d) {
-    if (!d || !d.serial) return [];
+    if (!d || (!d.serial && !d.identity)) return [];
     if (!d._rs || d._rsLen !== readings.length) {
-      d._rs = readings.filter(function (r) { return normSerial(r.device_serial) === d.serial; });
+      d._rs = readings.filter(function (r) { return rowIsDevice(r, d); });
       d._rsLen = readings.length;
     }
     return d._rs;
@@ -960,7 +984,7 @@
       }).join("") + "</div>";
       var nameOf = function (r) {
         var s = normSerial(r.device_serial);
-        var d = ds.filter(function (x) { return x.serial && x.serial === s; })[0];
+        var d = ds.filter(function (x) { return rowIsDevice(r, x); })[0];
         return d ? devName(d) : (s ? shortHex(s) : (r.device_id || "—"));
       };
       var legacy = cur.rows.filter(function (r) { return !(r.ingest_v >= 2) && !isFault(r) && r.temp_c != null; }).length;

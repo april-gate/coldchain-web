@@ -50,14 +50,21 @@ export async function listReadings(db, auth, shipmentId, { order = "DESC", limit
   const org = orgOf(auth);
   const dir = order === "ASC" ? "ASC" : "DESC";
   // afterId: only rows newer than one the caller already has (dashboard polling).
-  const { results } = await db.prepare(
+  const query = (extra) => db.prepare(
     `SELECT r.id, r.shipment_id, r.device_id, r.device_serial, r.proof_count, r.timestamp,
-            r.temp_c, r.ingest_v, r.sensor_ok, r.received_at
+            r.temp_c, r.ingest_v, r.sensor_ok, r.received_at${extra}
        FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
       WHERE r.shipment_id = ? AND r.id > ?
       ORDER BY r.id ${dir} LIMIT ?`
   ).bind(org, String(shipmentId), afterId, limit).all();
-  return results;
+  try {
+    // device_identity_pub: the key the device had when the reading arrived
+    // (schema/readings_device_identity.sql). Public key, not location.
+    return (await query(", r.device_identity_pub")).results;
+  } catch (err) {
+    if (!/no such column/i.test(String(err && err.message))) throw err;
+    return (await query("")).results;   // column not added yet
+  }
 }
 
 /** Latest battery status per device on this shipment, this organization only (schema/device_status.sql). */
