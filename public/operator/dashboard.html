@@ -965,6 +965,7 @@
                     : '<p class="muted">All intervals compliant so far.</p>');
   }
 
+  var lastTableHtml = null;
   function renderTable() {
     var body, tabs = "";
     if (telemetryError) body = '<p class="muted">' + esc(telemetryError) + "</p>";
@@ -990,19 +991,35 @@
       var legacy = cur.rows.filter(function (r) { return !(r.ingest_v >= 2) && !isFault(r) && r.temp_c != null; }).length;
       body = (legacy ? '<p class="muted" style="margin-bottom:0.7rem">' + legacy +
                 " older reading(s) converted from an earlier format.</p>" : "") +
-        '<div class="tablewrap"><table><thead><tr><th>Device time</th><th>Device</th><th>Temp</th>' +
+        '<div class="tablewrap" data-first="' + (cur.rows[0] ? cur.rows[0].id : "") + '"><table><thead><tr><th>Device time</th><th>Device</th><th>Temp</th>' +
         "<th>Received</th></tr></thead><tbody>" +
         cur.rows.slice(0, 300).map(function (r) {
           var t = degC(r), bad = t != null && !inRange(t);
           var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : t.toFixed(2) + "°C");
-          return "<tr><td>" + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
+          return '<tr data-id="' + Number(r.id) + '"><td>' + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
             "<td>" + esc(nameOf(r)) + "</td>" +
             '<td class="t ' + (bad || isFault(r) ? "warn" : "") + '">' + cell + "</td>" +
             "<td>" + esc(fmtTime(r.received_at)) + "</td></tr>";
         }).join("") + "</tbody></table></div>" +
         (cur.rows.length > 300 ? '<p class="muted" style="margin-top:0.6rem">Newest 300 of ' + cur.rows.length + " shown.</p>" : "");
     }
-    el("tableCard").innerHTML = '<h2>Temperature records</h2>' + tabs + body;
+    // Re-rendered on every poll: leave the table alone when nothing changed, so
+    // a reader scrolled down the records isn't thrown back to the top; when a
+    // record arrives, keep the scroll position (at the top, stay at the top).
+    var html = '<h2>Temperature records</h2>' + tabs + body;
+    if (html === lastTableHtml) return;
+    var card = el("tableCard"), wrap = card.querySelector(".tablewrap"), top = wrap ? wrap.scrollTop : 0;
+    var firstId = wrap && wrap.dataset.first ? Number(wrap.dataset.first) : null;
+    card.innerHTML = html;
+    lastTableHtml = html;
+    var w2 = card.querySelector(".tablewrap");
+    if (w2 && top > 0) {
+      // New rows land on top: shift by their height so the row being read stays put.
+      var added = 0, rowsEl = w2.querySelectorAll("tbody tr");
+      for (var i = 0; i < rowsEl.length && firstId != null && Number(rowsEl[i].dataset.id) !== firstId; i++) added += rowsEl[i].offsetHeight;
+      if (firstId != null && i === rowsEl.length) added = 0;   // old top row gone (tab switch): just keep the offset
+      w2.scrollTop = top + added;
+    }
   }
 
   function renderLive() {
@@ -1052,6 +1069,8 @@
       var b = ev.target.closest && ev.target.closest("button[data-tab]");
       if (!b) return;
       selectedTab = b.getAttribute("data-tab");
+      var w = el("tableCard").querySelector(".tablewrap");
+      if (w) w.scrollTop = 0;            // another device's records start at the top
       renderTable();
     });
     attachHover();
