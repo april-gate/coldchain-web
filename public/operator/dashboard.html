@@ -629,7 +629,7 @@
            chainLoaded && N && reporting === N ? "accent" : (chainLoaded && N ? "warn" : "")) +
       (counted
         ? stat("Intervals compliant", ok + " / " + ps.length, "", ok === ps.length ? "accent" : "warn")
-        : stat("Proofs on Solana", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"), "", "accent")) +
+        : stat("Proofs on-chain", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"), "", "accent")) +
       stat("Latest temp", latestTxt, "target: " + rangeText(),
            latest.length && (!inRange(lo) || !inRange(hi)) ? "warn" : "") +
       stat("Total readings", readingsLoaded ? readings.length : "…", "", "") +
