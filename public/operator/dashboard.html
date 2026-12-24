@@ -101,7 +101,7 @@
     svg.strip { width:100%; height:44px; display:block; overflow:visible; }
     .axis-row { display:flex; justify-content:space-between; font-family:var(--mono); font-size:0.9rem; color:var(--text-dim); margin:0.2rem 0 0 4.4%; }
     .strip-head { font-family:var(--mono); font-size:1.02rem; letter-spacing:0.08em; color:var(--label); margin:1.2rem 0 0.3rem; }
-    .vkey { display:flex; gap:0.5rem 1.1rem; flex-wrap:wrap; margin-top:0.6rem; font-family:var(--mono); font-size:0.95rem; color:var(--text); }
+    .vkey { display:flex; gap:0.5rem 1.1rem; flex-wrap:wrap; margin:0.6rem 0 0.9rem; font-family:var(--mono); font-size:0.95rem; color:var(--text); }
     .vkey i { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:0.35rem; vertical-align:-1px; background:var(--vc); }
     .v-ok { --vc:#0ca30c; } .v-exc { --vc:#d03b3b; } .v-miss { --vc:#fab219; } .v-anch { --vc:var(--accent); }
     .hover-tip { position:fixed; pointer-events:none; z-index:200; background:var(--surface); border:1px solid var(--border); box-shadow:0 6px 18px rgba(0,0,0,0.18); padding:0.5rem 0.7rem; font-family:var(--mono); font-size:0.95rem; color:var(--text-bright); line-height:1.45; max-width:340px; display:none; }
@@ -866,18 +866,21 @@
       : (proofsLoaded ? '<div class="strip-head">' + esc(proofsError || noProofsText()) + "</div>"
                       : '<div class="strip-head">Reading proofs from Solana…</div>');
     var counted = ps.length && ps[0].verdict !== "anchored";
-    var key = '<div class="vkey">' +
-      (counted
-        ? '<span class="v-ok"><i></i>✓ Compliant (all devices responded, all compliant)</span>' +
-          '<span class="v-exc"><i></i>✕ Excursion or device fault (not all compliant)</span>' +
-          (ps.some(function (p) { return p.verdict === "integrity"; }) ? '<span class="v-exc"><i></i>✕ Integrity event</span>' : "") +
-          '<span class="v-miss"><i></i>! Device not reporting</span><span><i style="background:var(--bg);border:1px solid var(--border)"></i>No proof</span>'
-        : '<span class="v-anch"><i></i>Compliant reading</span>') +
+    // Two keys: the temperature charts' right under the charts, the proof
+    // bar's right under the bar, each on its own line.
+    var chartKey = '<div class="vkey">' +
       (hasRange() ? '<span><i style="background:var(--accent);opacity:0.25"></i>Target ' + esc(rangeText()) + "</span>" : "") +
       '<span><i style="background:#d03b3b;border-radius:50%"></i>Out of range / sensor fault</span></div>';
+    var key = !ps.length ? "" : '<div class="vkey">' +
+      (counted
+        ? '<span class="v-ok"><i></i>✓ Compliant</span>' +
+          '<span class="v-exc"><i></i>✕ Excursion</span>' +
+          (ps.some(function (p) { return p.verdict === "integrity"; }) ? '<span class="v-exc"><i></i>✕ Integrity event</span>' : "") +
+          '<span class="v-miss"><i></i>! Device not reporting</span><span><i style="background:var(--bg);border:1px solid var(--border)"></i>No proof</span>'
+        : '<span class="v-anch"><i></i>Compliant reading</span>') + "</div>";
 
     wrap.innerHTML = '<h2>Temperature by device <span class="note">' + esc(fmtDateTime(dom.t0)) + " → " + esc(fmtDateTime(dom.t1)) +
-      "</span></h2>" + '<div class="dev-charts" id="devCharts">' + charts.join("") + "</div>" + strip +
+      "</span></h2>" + '<div class="dev-charts" id="devCharts">' + charts.join("") + "</div>" + chartKey + strip +
       '<div class="axis-row"><span>' + esc(fmtDateTime(dom.t0)) + "</span><span>" + esc(fmtDateTime(dom.t1)) + "</span></div>" + key;
     wrap._dom = dom;
   }
