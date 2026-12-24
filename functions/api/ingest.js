@@ -43,6 +43,16 @@
  *     with a sentinel value (observed: -100000, i.e. -1000 °C).
  * The row is still stored. A gap in a cold-chain record is evidence and must be
  * visible; inventing a temperature to fill it would misrepresent the shipment.
+ *
+ * ── BATTERY STATUS ─────────────────────────────────────────────────────────
+ * Optional `device_status` array, one entry per device that reported this round:
+ *   { "device_serial": "288485385e74", "battery_pct": 64, "battery_mv": 3870,
+ *     "charging": false, "status_at": 1798000000 }
+ * Latest value only, in device_status (schema/device_status.sql): dashboard
+ * status, never on-chain or in compliance. An invalid entry, or one for a
+ * device with no readings on this shipment, is dropped and logged; the reading
+ * and the other entries are still accepted. Older status_at never overwrites a
+ * newer stored value.
  */
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -115,6 +125,82 @@ function resolveTemp(data) {
       "temp_c was sent without a `unit`; stored as legacy centi-Celsius " +
       "(ingest_v=1). Send `temp_c_centi` (integer) or `temp_c` + `unit:\"C\"`.",
   };
+}
+
+// ── battery status ───────────────────────────────────────────────────────────
+const STATUS_MAX_ENTRIES = 32;
+const STATUS_FUTURE_SEC = 5 * 60;
+
+/**
+ * One `device_status` entry → { value } or { error }. Unknown fields are left
+ * out by the firmware (never 255 / 0), so each is optional, but an entry must
+ * carry at least one of them and a valid status_at.
+ */
+export function validateDeviceStatus(e, nowSec) {
+  if (!e || typeof e !== "object" || Array.isArray(e)) return { error: "not an object" };
+  const serial = hex(e.device_serial);
+  if (!serial) return { error: "device_serial missing or not hex" };
+  const at = e.status_at;
+  if (!Number.isInteger(at) || at <= 0) return { serial, error: "status_at must be unix seconds" };
+  if (at > nowSec + STATUS_FUTURE_SEC) return { serial, error: "status_at is in the future" };
+  const has = (k) => e[k] !== undefined && e[k] !== null;
+  if (has("battery_pct") && !(Number.isInteger(e.battery_pct) && e.battery_pct >= 0 && e.battery_pct <= 100)) {
+    return { serial, error: "battery_pct must be an integer 0-100" };
+  }
+  if (has("battery_mv") && !(Number.isInteger(e.battery_mv) && e.battery_mv >= 0 && e.battery_mv <= 6000)) {
+    return { serial, error: "battery_mv must be an integer 0-6000" };
+  }
+  if (has("charging") && typeof e.charging !== "boolean") return { serial, error: "charging must be true or false" };
+  if (!has("battery_pct") && !has("battery_mv") && !has("charging")) return { serial, error: "no battery fields" };
+  return { value: {
+    serial,
+    battery_pct: has("battery_pct") ? e.battery_pct : null,
+    battery_mv: has("battery_mv") ? e.battery_mv : null,
+    charging: has("charging") ? (e.charging ? 1 : 0) : null,
+    status_at: at,
+  } };
+}
+
+/**
+ * Store the newest status of each entry whose device has readings on this
+ * shipment (the same binding readings carry). Returns { accepted, dropped }.
+ * Never throws: battery status must not cost a reading.
+ */
+export async function applyDeviceStatus(db, shipmentId, list, nowSec) {
+  const out = { accepted: 0, dropped: 0 };
+  if (list === undefined || list === null) return out;
+  const drop = (serial, reason) => {
+    out.dropped++;
+    console.warn(`[ingest] device_status dropped for ${shipmentId} / ${serial || "?"}: ${reason}`);
+  };
+  if (!Array.isArray(list)) { drop(null, "device_status is not an array"); return out; }
+  const entries = list.slice(0, STATUS_MAX_ENTRIES);
+  for (let i = STATUS_MAX_ENTRIES; i < list.length; i++) drop(null, "more than " + STATUS_MAX_ENTRIES + " entries");
+  try {
+    const ship = await db.prepare("SELECT 1 AS x FROM shipments WHERE shipment_id = ?").bind(shipmentId).first();
+    if (!ship) { entries.forEach(() => drop(null, "unknown shipment")); return out; }
+    for (const e of entries) {
+      const v = validateDeviceStatus(e, nowSec);
+      if (v.error) { drop(v.serial, v.error); continue; }
+      const s = v.value;
+      const member = await db.prepare(
+        "SELECT 1 AS x FROM readings WHERE shipment_id = ? AND device_serial = ? LIMIT 1"
+      ).bind(shipmentId, s.serial).first();
+      if (!member) { drop(s.serial, "device has no readings on this shipment"); continue; }
+      await db.prepare(
+        `INSERT INTO device_status (shipment_id, device_serial, battery_pct, battery_mv, charging, battery_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+         ON CONFLICT (shipment_id, device_serial) DO UPDATE SET
+           battery_pct = excluded.battery_pct, battery_mv = excluded.battery_mv,
+           charging = excluded.charging, battery_at = excluded.battery_at, updated_at = excluded.updated_at
+         WHERE excluded.battery_at > device_status.battery_at`
+      ).bind(shipmentId, s.serial, s.battery_pct, s.battery_mv, s.charging, s.status_at).run();
+      out.accepted++;
+    }
+  } catch (err) {
+    console.error("[ingest] device_status write failed:", err && err.message);
+  }
+  return out;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -198,7 +284,13 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "Could not store reading." }, 500);
   }
 
-  return temp.warning ? json({ ok: true, warning: temp.warning }) : json({ ok: true });
+  // After the reading: the device that sent it now has a row on this shipment.
+  const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, data.device_status, Math.floor(Date.now() / 1000));
+
+  const body = { ok: true };
+  if (temp.warning) body.warning = temp.warning;
+  if (data.device_status !== undefined) body.device_status = status;
+  return json(body);
 }
 
 export async function onRequestGet() {
