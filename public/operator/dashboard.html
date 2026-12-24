@@ -391,7 +391,7 @@
       var info = await rpc("getAccountInfo", [shipmentId, { encoding: "base64" }]);
       if (!info || !info.value) {
         chain = null;
-        chainError = "No shipment account exists at this address on " + CHAIN_NAME + ".";
+        chainError = "Shipment not found on " + CHAIN_NAME + ".";
         chainLoaded = true;
         return;
       }
@@ -409,7 +409,8 @@
       await resolveSerials();
     } catch (e) {
       chain = null;
-      chainError = "Could not reach " + CHAIN_NAME + " RPC: " + (e && e.message ? e.message : e);
+      console.error("chain read failed:", e);
+      chainError = "Could not reach " + CHAIN_NAME + ". Try again shortly.";
     }
     chainLoaded = true;
     keepShipmentDevices();
@@ -464,7 +465,7 @@
                 (first ? "&limit=10000" : "&limit=2000&after_id=" + maxReadingId);
       var r = await fetch(url, { cache: "no-store" });
       var j = await r.json();
-      if (!j.ok) { telemetryError = j.error || "Telemetry unavailable."; }
+      if (!j.ok) { telemetryError = "Could not load readings. Try again shortly."; }
       else {
         var rows = j.readings || [];
         deviceStatus = {};
@@ -476,7 +477,7 @@
         keepShipmentDevices();
       }
     } catch (e) {
-      telemetryError = "Telemetry endpoint unreachable.";
+      telemetryError = "Could not load readings. Try again shortly.";
     }
     readingsLoaded = true;
   }
@@ -491,7 +492,8 @@
       verdict = v;
       proofsError = null;
     } catch (e) {
-      proofsError = "Could not read the proof history: " + (e && e.message ? e.message : e);
+      console.error("proof history failed:", e);
+      proofsError = "Could not read proofs. Try again shortly.";
     }
     proofsLoaded = true;
   }
@@ -621,14 +623,14 @@
 
     el("stats").innerHTML =
       stat("Devices reporting", chainLoaded ? reporting + (N ? " / " + N : "") : "…",
-           chainLoaded ? (N ? N + " on the shipment on-chain" : "none on-chain yet") : "reading " + CHAIN_NAME,
+           chainLoaded ? (N ? N + " on the shipment" : "none yet") : "loading",
            chainLoaded && N && reporting === N ? "accent" : (chainLoaded && N ? "warn" : "")) +
       (counted
-        ? stat("Intervals compliant", ok + " / " + ps.length, "devices' verdicts on Solana", ok === ps.length ? "accent" : "warn")
-        : stat("Proofs on-chain", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"), "program-owned count", "accent")) +
+        ? stat("Intervals compliant", ok + " / " + ps.length, "on Solana", ok === ps.length ? "accent" : "warn")
+        : stat("Proofs on-chain", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"), "on Solana", "accent")) +
       stat("Latest temp", latestTxt, "target: " + rangeText(),
            latest.length && (!inRange(lo) || !inRange(hi)) ? "warn" : "") +
-      stat("Readings", readingsLoaded ? readings.length : "…", "telemetry, this shipment", "") +
+      stat("Readings", readingsLoaded ? readings.length : "…", "this shipment", "") +
       (faults
         ? stat("Sensor faults", faults, "no temperature recorded", "warn")
         : stat("Out of range", outN, "readings outside target", outN ? "warn" : ""));
@@ -639,7 +641,7 @@
     var body;
     if (chainError) body = '<p class="muted">' + esc(chainError) + '</p>';
     else if (!chainLoaded) body = '<p class="muted">Reading ' + CHAIN_NAME + '…</p>';
-    else if (!chain) body = '<p class="muted">No shipment account found at this address on ' + CHAIN_NAME + '.</p>';
+    else if (!chain) body = '<p class="muted">Shipment not found on ' + CHAIN_NAME + '.</p>';
     else {
       var s = chain.shipment;
       var integrity = !proofsLoaded ? "checking…"
@@ -647,7 +649,7 @@
         : !s.proofCount && !verdict.proofCount ? noProofsText(true)
         : verdict.recomputedChainHash
           ? (verdict.status === "VALID" ? "Replayed: matches the on-chain hash" : "DOES NOT MATCH: record altered or incomplete")
-          : "Replay unavailable (proof history not readable)";
+          : "Could not check yet.";
       body =
         row("Status", s.closed ? "Closed" : (s.program === "current" && !s.sealed ? "Open, waiting for all devices" : "Open, accepting proofs")) +
         (s.program === "current" ? row("Devices on shipment", esc(s.devices.length + " of " + s.expectedDevices)) : "") +
@@ -662,20 +664,19 @@
           : "—") +
         row("Shipment account", '<a href="https://explorer.solana.com/address/' + esc(shipmentId) + EXPLORER_SUFFIX + '" target="_blank" rel="noopener">view on Solana Explorer ↗</a>');
     }
-    el("chainCard").innerHTML = '<h2>On-chain <span class="note">' + esc(CHAIN_NAME) + ' · read live in your browser</span></h2>' + body;
+    el("chainCard").innerHTML = '<h2>On-chain <span class="note">' + esc(CHAIN_NAME) + '</span></h2>' + body;
   }
 
   function renderDevices() {
     var html, note = "";
     if (chainError) html = '<p class="muted">' + esc(chainError) + "</p>";
     else if (!chainLoaded) html = '<p class="muted">Reading ' + CHAIN_NAME + '…</p>';
-    else if (!chain) html = '<p class="muted">No shipment account found on ' + CHAIN_NAME + '.</p>';
+    else if (!chain) html = '<p class="muted">Shipment not found on ' + CHAIN_NAME + '.</p>';
     else if (!devices().length) {
-      html = '<p class="muted">No device is on this shipment on-chain yet. Devices appear here once they are ' +
-             (chain.shipment.program === "current" ? "added to the shipment (<code>add_devices</code>)." : "assigned (<code>assign_device</code>).") + "</p>";
+      html = '<p class="muted">Waiting for devices to join this shipment.</p>';
     } else {
       var stale = staleMs();
-      note = '<span class="note">' + devices().length + " on-chain</span>";
+      note = '<span class="note">' + devices().length + "</span>";
       html = '<div class="devices">' + devices().map(function (d) {
         var rs = readingsFor(d), last = rs[0];
         var t = last ? degC(last) : null;
@@ -694,7 +695,7 @@
         var tempHtml = faulted
           ? '<div class="t none" style="color:var(--warn)">SENSOR FAULT</div>'
           : (t == null
-            ? '<div class="t none">' + (d.serial ? "no readings yet" : "telemetry not linked") + "</div>"
+            ? '<div class="t none">' + "no readings yet" + "</div>"
             : '<div class="t ' + (bad ? "warn" : "") + '">' + t.toFixed(2) + "°C</div>");
         var name = last && last.device_id ? " · " + last.device_id : "";
         return '<div class="dev ' + cls + '">' +
@@ -793,9 +794,9 @@
     if (!dom || (!readings.some(function (r) { return degC(r) != null; }) && !proofs().length)) {
       var nFaults = readings.filter(isFault).length, msg;
       if (telemetryError) msg = esc(telemetryError);
-      else if (!readingsLoaded) msg = "Loading telemetry…";
-      else if (nFaults) msg = "No temperature has been measured. " + nFaults + " reading(s) arrived, each with a sensor fault.";
-      else msg = "No readings yet. Each device gets its own chart here as soon as it reports.";
+      else if (!readingsLoaded) msg = "Loading readings…";
+      else if (nFaults) msg = "Sensor fault on every reading so far.";
+      else msg = "Waiting for readings from shipment devices.";
       wrap.innerHTML = '<h2>Temperature by device</h2><p class="muted">' + msg + "</p>";
       return;
     }
@@ -805,7 +806,7 @@
       var outN = temps.filter(function (t) { return !inRange(t); }).length;
       var lastT = rs.length ? degC(rs[0]) : null;
       return '<div class="dev-chart"><h3><span><b>' + esc(devName(d)) + "</b> · " +
-        esc(d.serial ? d.serial : "telemetry not linked") + "</span><span>" +
+        esc(d.serial ? d.serial : "serial unknown") + "</span><span>" +
         (lastT != null ? "now <b>" + lastT.toFixed(2) + " °C</b> · " : "") + temps.length + " readings" +
         (outN ? ' · <span class="warn">' + outN + " out of range</span>" : "") + "</span></h3>" +
         miniChart(d, dom, rs) + "</div>";
@@ -824,7 +825,7 @@
           '<span class="v-exc"><i></i>✕ Excursion or device fault (not all compliant)</span>' +
           (ps.some(function (p) { return p.verdict === "integrity"; }) ? '<span class="v-exc"><i></i>✕ Integrity event</span>' : "") +
           '<span class="v-miss"><i></i>! Device not reporting</span><span><i style="background:var(--bg);border:1px solid var(--border)"></i>No proof</span>'
-        : '<span class="v-anch"><i></i>Compliant reading anchored (legacy program)</span>') +
+        : '<span class="v-anch"><i></i>Compliant reading</span>') +
       (hasRange() ? '<span><i style="background:var(--accent);opacity:0.25"></i>Target ' + esc(rangeText()) + "</span>" : "") +
       '<span><i style="background:#d03b3b;border-radius:50%"></i>Out of range / sensor fault</span></div>';
 
@@ -881,7 +882,7 @@
       card.innerHTML = '<h2>Intervals</h2><p class="muted">' + (
         !proofsLoaded ? "Reading proofs from Solana…"
         : proofsError ? esc(proofsError)
-        : ps.length ? "This shipment is on the legacy program: its devices anchored compliant readings only, so every proof above is a compliant reading."
+        : ps.length ? "Every proof above is a compliant reading."
         : esc(noProofsText())) + "</p>";
       return;
     }
@@ -903,27 +904,26 @@
       if (it.kind === "gap") {
         return '<li><span class="badge" style="--vc:var(--text-dim)">No proof</span><span class="when">' +
           esc(fmtDateTime(it.from * 1000)) + " → " + esc(fmtDateTime(it.to * 1000)) + " · " + esc(fmtDur(it.to - it.from)) + "</span>" +
-          '<span class="why">No device submitted a proof: every device was off, or none could reach Solana.</span></li>';
+          '<span class="why">No proof submitted for this interval.</span></li>';
       }
       var V = VERDICT[it.kind], p = it.p;
       return '<li class="' + V.cls + '"><span class="badge">' + esc(V.label) + '</span><span class="when">' +
         esc(fmtDateTime(p.time * 1000)) + " · " + esc(fmtClock(p.time * 1000)) + " · " + p.reporting + " of " + N +
         " responded, " + p.agreeing + " compliant</span>" +
         '<span class="why">' + esc(p.verdict === "integrity" ? "A device reported an integrity event (tamper or moved)." : diagnosisText(p)) + "</span>" +
-        '<span class="src">Verdict: the devices, on Solana (proof #' + p.sequence + "). Cause: April Gate telemetry.</span></li>";
+        '<span class="src">Proof #' + p.sequence + " on Solana.</span></li>";
     }).join("");
     card.innerHTML = '<h2>Intervals <span class="note">' + esc(summary) + "</span></h2>" +
       (items.length ? '<ul class="intervals">' + list + "</ul>"
-                    : '<p class="muted">Every interval so far is compliant: all ' + N + " device" + (N === 1 ? "" : "s") + " responded and were compliant.</p>");
+                    : '<p class="muted">All intervals compliant so far.</p>');
   }
 
   function renderTable() {
     var body, tabs = "";
     if (telemetryError) body = '<p class="muted">' + esc(telemetryError) + "</p>";
-    else if (!readingsLoaded) body = '<p class="muted">Loading telemetry…</p>';
+    else if (!readingsLoaded) body = '<p class="muted">Loading readings…</p>';
     else if (!readings.length) {
-      body = '<p class="muted">No readings from this shipment\'s devices yet. They appear here as soon as ' +
-             "a device on the shipment posts to <code>/api/ingest</code>.</p>";
+      body = '<p class="muted">Waiting for readings from shipment devices.</p>';
     } else {
       var ds = devices();
       // One device: no tabs. Several: a combined view first, then one tab per device.
@@ -942,7 +942,7 @@
       };
       var legacy = cur.rows.filter(function (r) { return !(r.ingest_v >= 2) && !isFault(r) && r.temp_c != null; }).length;
       body = (legacy ? '<p class="muted" style="margin-bottom:0.7rem">' + legacy +
-                " row(s) predate the units fix and are read as centi-Celsius (ingest_v=1).</p>" : "") +
+                " older reading(s) converted from an earlier format.</p>" : "") +
         '<div class="tablewrap"><table><thead><tr><th>Device time</th><th>Device</th><th>Temp</th>' +
         "<th>Received</th></tr></thead><tbody>" +
         cur.rows.slice(0, 300).map(function (r) {
@@ -989,8 +989,7 @@
       (CHAIN_TEST ? '<span class="net-badge">Test network (devnet)</span>' : "") +
       (route ? '<div class="sub">' + route + "</div>" : "") +
       '<div class="sub">' + esc(shipmentId) + "</div>" +
-      (meta ? "" : '<div class="warnbox">No off-chain metadata found for this shipment id. ' +
-                   "On-chain data below is still authoritative.</div>") +
+      (meta ? "" : '<div class="warnbox">Shipment details not found. The Solana record below is still complete.</div>') +
       '<div class="stats" id="stats"></div>' +
       '<div class="card" id="chartCard"></div>' +
       '<div class="card" id="intervalCard"></div>' +
@@ -1016,8 +1015,7 @@
     el("root").innerHTML =
       '<div class="crumb"><a href="/operator/">← Operator Portal</a></div>' +
       '<h1>Shipment Dashboard</h1>' +
-      '<div class="warnbox">No shipment selected. Open this page from a shipment record, ' +
-      "or append <code>?shipment=&lt;shipment id&gt;</code> to the URL.</div>" +
+      '<div class="warnbox">No shipment selected.</div>' +
       '<div class="actions"><a class="btn-primary" href="/operator/">Choose a shipment</a></div>';
     return;
   }

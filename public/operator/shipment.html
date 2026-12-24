@@ -297,7 +297,7 @@
           var metaHtml, headHtml;
           if (!res.j.ok) {
             headHtml = '<h1>Shipment</h1>';
-            metaHtml = '<div class="card"><h2>Metadata</h2><p class="muted">Unable to load metadata: '+esc(res.j.error||"not found")+'</p></div>';
+            metaHtml = '<div class="card"><h2>Metadata</h2><p class="muted">Could not load shipment details.</p></div>';
           } else {
             headHtml = '<h1>'+esc(s.name)+'</h1><span class="tier-badge tier-'+esc(s.tier)+'">'+esc(s.tier)+'</span>' +
               (CHAIN_TEST ? '<span class="net-badge">Test network (devnet)</span>' : '');
@@ -331,8 +331,7 @@
                     'white-space:pre-wrap;word-break:break-word;margin-bottom:0.8rem;">'+esc(manifestJson(s))+'</pre>' +
                     '<button class="copy-btn" style="font-size:1.05rem;padding:0.35rem 0.8rem;" ' +
                     'onclick="copyManifest(this)">Copy JSON</button>'
-                  : '<p class="muted">This shipment predates ShipmentConfigV1, so it has no canonical ' +
-                    'configuration document. Its on-chain commitment cannot be independently recomputed.</p>') +
+                  : '<p class="muted">This older shipment has no configuration document to check.</p>') +
               '</div>';
           }
 

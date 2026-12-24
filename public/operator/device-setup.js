@@ -351,18 +351,18 @@ async function loadLog() {
   if (!meta || !meta.ok) return fail((meta && meta.error) || "Monitor not found.");
   if (meta.shipment.type !== "long_term_monitoring") return fail("WiFi setup is for long term monitors. Shipment devices have no WiFi setup.");
   if (!canon || typeof canon.canonical_config !== "string") return fail("This monitor's configuration couldn't be loaded.");
-  if (!meta.shipment.chain || !meta.shipment.chain.rpc) return fail("This monitor's network is unknown, so its record can't be checked.");
+  if (!meta.shipment.chain || !meta.shipment.chain.rpc) return fail("This monitor's network is unknown.");
   RPC = meta.shipment.chain.rpc;
 
   // The chain, not the database, decides what this monitor's config is.
   const MISMATCH = new ConfigMismatchError().message;
   let chainHex;
   try { chainHex = await onChainManifest(shipmentId); }
-  catch { return fail("Couldn't reach the public record to verify this monitor. Check your connection and reload."); }
+  catch { return fail("Couldn't reach Solana. Check your connection and reload."); }
   try { doc = await verifyCommittedConfig(canon.canonical_config, chainHex, shipmentId); }
   catch { return fail(MISMATCH); }
   if (!doc.provisioning_key) {
-    return fail("This monitor was created before provisioning keys existed, so WiFi can't be set from here.");
+    return fail("This monitor is too old for WiFi setup here.");
   }
   try { keyFp = await keyFingerprint(doc.provisioning_key); } catch { return fail(MISMATCH); }
 
