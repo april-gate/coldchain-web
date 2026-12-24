@@ -71,6 +71,40 @@ export async function listDeviceStatus(db, auth, shipmentId) {
   return results;
 }
 
+/**
+ * Latest GPS per device on this shipment, this organization only. Only
+ * gateways carry GPS; a device that never sent any has no entry. For each:
+ * the newest report (fix or not) and the newest fix. Callers must check
+ * auth.can.location first (never the viewer role).
+ */
+export async function listLatestGps(db, auth, shipmentId) {
+  const org = orgOf(auth);
+  const { results } = await db.prepare(
+    `WITH g AS (
+       SELECT r.id, r.device_serial, r.timestamp, r.received_at, r.gps_json,
+              json_extract(r.gps_json, '$.fix') AS fix
+         FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
+        WHERE r.shipment_id = ? AND r.gps_json IS NOT NULL AND r.device_serial IS NOT NULL)
+     SELECT 'last' AS kind, g.* FROM g WHERE g.id IN (SELECT MAX(id) FROM g GROUP BY device_serial)
+     UNION ALL
+     SELECT 'fix' AS kind, g.* FROM g WHERE g.id IN (SELECT MAX(id) FROM g WHERE fix = 1 GROUP BY device_serial)`
+  ).bind(org, String(shipmentId)).all();
+  const out = {};
+  for (const r of results) {
+    let gps;
+    try { gps = JSON.parse(r.gps_json); } catch { continue; }
+    const e = out[r.device_serial] || (out[r.device_serial] = { device_serial: r.device_serial, last: null, last_fix: null });
+    const at = r.timestamp || (r.received_at ? r.received_at.replace(" ", "T") + "Z" : null);
+    const ageS = Number.isFinite(gps.age_s) && gps.age_s > 0 ? gps.age_s : 0;
+    const fixAt = at ? new Date(Date.parse(at) - ageS * 1000).toISOString() : null;
+    const point = gps.fix === true && Number.isFinite(gps.lat) && Number.isFinite(gps.lon)
+      ? { lat: gps.lat, lon: gps.lon, sats: Number.isFinite(gps.sats) ? gps.sats : null, at: fixAt } : null;
+    if (r.kind === "last") e.last = point ? { fix: true, ...point } : { fix: false, reason: typeof gps.reason === "string" ? gps.reason : null, at };
+    else if (point) e.last_fix = point;
+  }
+  return Object.values(out);
+}
+
 /** Reading counts per shipment, this organization only. */
 export async function readingSummary(db, auth, limit = 100) {
   const org = orgOf(auth);

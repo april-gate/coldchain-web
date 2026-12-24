@@ -65,6 +65,8 @@ export function permissions(roles, orgStatus) {
     writeDeployments: demo ? has("staff") : (has("admin") || has("operator")),
     deviceSetup: demo ? has("staff") : (has("admin") || has("operator") || (has("staff") && orgStatus === "pilot")),
     admin: !demo && has("admin"),
+    // Device GPS: never the viewer role (the shared demo login is a viewer).
+    location: has("admin") || has("operator") || has("staff"),
   };
 }
 

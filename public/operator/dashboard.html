@@ -71,6 +71,7 @@
     .dev.batt-ok { background:var(--batt-ok-bg); }
     .dev.batt-low { background:var(--batt-low-bg); }
     .dev.batt-crit { background:var(--batt-crit-bg); }
+    .dev .gps a { color:var(--accent); text-decoration:none; }
     .dev .batt { font-family:var(--mono); font-size:1.02rem; color:var(--text-bright); margin:0.1rem 0 0.15rem; }
 
     .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.14rem; }
@@ -357,6 +358,7 @@
   var meta = null;        // D1 row from /api/shipments/get
   var chain = null;       // { shipment, devices[] } from devnet
   var chainError = null;
+  var deviceGps = {};     // serial → { last, last_fix } (gateways only; absent for roles without location)
   var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
   var BAT = null;         // /shared/battery-status.js
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
@@ -468,6 +470,8 @@
       if (!j.ok) { telemetryError = "Could not load readings. Try again shortly."; }
       else {
         var rows = j.readings || [];
+        deviceGps = {};
+        (j.device_gps || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceGps[k] = x; });
         deviceStatus = {};
         (j.device_status || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceStatus[k] = x; });
         allRows = first ? rows : rows.concat(allRows);
@@ -668,6 +672,21 @@
     el("chainCard").innerHTML = '<h2>On-chain <span class="note">' + esc(CHAIN_NAME) + '</span></h2>' + body;
   }
 
+  /** Latest location, for gateways only (a device that never sent GPS gets no line). */
+  function gpsLine(d) {
+    var g = d.serial ? deviceGps[d.serial] : null;
+    if (!g || !g.last) return "";
+    function place(p) {
+      var lat = Number(p.lat), lon = Number(p.lon);
+      var url = "https://www.openstreetmap.org/?mlat=" + lat.toFixed(5) + "&mlon=" + lon.toFixed(5) + "#map=16/" + lat.toFixed(5) + "/" + lon.toFixed(5);
+      var ago = p.at ? " · " + fmtDur(Math.max(0, (Date.now() - Date.parse(p.at)) / 1000)) + " ago" : "";
+      return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + lat.toFixed(4) + ", " + lon.toFixed(4) + "</a>" + esc(ago);
+    }
+    var text = g.last.fix ? "Location " + place(g.last)
+      : g.last_fix ? "No GPS fix. Last known " + place(g.last_fix)
+      : "No GPS fix yet";
+    return '<div class="m gps">' + text + "</div>";
+  }
   function renderDevices() {
     var html, note = "";
     if (chainError) html = '<p class="muted">' + esc(chainError) + "</p>";
@@ -703,7 +722,7 @@
           '<div class="id"><b style="color:var(--text-bright);font-weight:400">' + esc(devName(d)) + "</b>" + esc(name) + "</div>" +
           '<div class="id">' + esc(d.serial ? "serial " + d.serial : "key " + shortId(d.key)) + "</div>" +
           tempHtml +
-          battHtml +
+          battHtml + gpsLine(d) +
           '<div class="m">' + (last ? (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago") + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
           '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
         "</div>";
