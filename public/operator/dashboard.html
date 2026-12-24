@@ -101,9 +101,9 @@
     svg.strip { width:100%; height:44px; display:block; overflow:visible; }
     .axis-row { display:flex; justify-content:space-between; font-family:var(--mono); font-size:0.9rem; color:var(--text-dim); margin:0.2rem 0 0 4.4%; }
     .strip-head { font-family:var(--mono); font-size:1.02rem; letter-spacing:0.08em; color:var(--label); margin:1.2rem 0 0.3rem; }
-    .vkey { display:flex; gap:0.5rem 1.1rem; flex-wrap:wrap; margin-top:0.6rem; font-family:var(--mono); font-size:0.95rem; color:var(--text); }
+    .vkey { display:flex; gap:0.5rem 1.1rem; flex-wrap:wrap; margin:0.6rem 0 0.9rem; font-family:var(--mono); font-size:0.95rem; color:var(--text); }
     .vkey i { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:0.35rem; vertical-align:-1px; background:var(--vc); }
-    .v-ok { --vc:#0ca30c; } .v-exc { --vc:#d03b3b; } .v-miss { --vc:#fab219; } .v-anch { --vc:var(--accent); }
+    .v-ok { --vc:#0ca30c; } .v-exc { --vc:#d03b3b; } .v-miss { --vc:#fab219; } .v-int { --vc:#a259ff; } .v-anch { --vc:var(--accent); }
     .hover-tip { position:fixed; pointer-events:none; z-index:200; background:var(--surface); border:1px solid var(--border); box-shadow:0 6px 18px rgba(0,0,0,0.18); padding:0.5rem 0.7rem; font-family:var(--mono); font-size:0.95rem; color:var(--text-bright); line-height:1.45; max-width:340px; display:none; }
     .hover-tip .k { color:var(--label); }
     .intervals { list-style:none; margin:0; padding:0; max-height:380px; overflow:auto; }
@@ -204,7 +204,7 @@
     compliant:      { cls: "v-ok",   icon: "✓", label: "Compliant" },
     excursion:      { cls: "v-exc",  icon: "✕", label: "Excursion" },
     device_missing: { cls: "v-miss", icon: "!", label: "Device not reporting" },
-    integrity:      { cls: "v-exc",  icon: "✕", label: "Integrity event" },
+    integrity:      { cls: "v-int",  icon: "✕", label: "Integrity event" },
     anchored:       { cls: "v-anch", icon: "✓", label: "Anchored" }
   };
 
@@ -362,6 +362,8 @@
   var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
   var BAT = null;         // /shared/battery-status.js
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
+  var PS = null;          // /shared/proof-strip.js: the proof bar, shared with /verify
+  var psReady = import("/shared/proof-strip.js").then(function (m) { PS = m; }, function () { PS = null; });
   var allRows = [];       // every telemetry row posted with this shipment ID, newest first
   var readings = [];      // the subset from devices on the shipment; everything renders from this
   var maxReadingId = 0;
@@ -822,16 +824,8 @@
   }
 
   function stripSvg(dom) {
-    var H = 44, ps = proofs(), iv = intervalSec() || 60;
-    var w = Math.max(2, (iv * 1000 / (dom.t1 - dom.t0)) * (W - PADL - PADR) - 1);
-    var svg = '<svg class="strip" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
-      '<rect x="' + PADL + '" y="6" width="' + (W - PADL - PADR) + '" height="' + (H - 12) + '" fill="var(--bg)" stroke="var(--border)" vector-effect="non-scaling-stroke"/>';
-    var col = { compliant: "#0ca30c", excursion: "#d03b3b", device_missing: "#fab219", integrity: "#d03b3b", anchored: "var(--accent)" };
-    ps.forEach(function (p) {
-      var x = dom.x(p.time * 1000) - w / 2;
-      svg += '<rect x="' + Math.max(PADL, x).toFixed(1) + '" y="8" width="' + w.toFixed(1) + '" height="' + (H - 16) + '" fill="' + col[p.verdict] + '"/>';
-    });
-    return svg + "</svg>";
+    if (!PS) return "";
+    return PS.stripSvg(proofs(), PS.axis({ t0: dom.t0, t1: dom.t1, W: W, padL: PADL, padR: PADR }), intervalSec());
   }
 
   function renderChart() {
@@ -866,18 +860,15 @@
       : (proofsLoaded ? '<div class="strip-head">' + esc(proofsError || noProofsText()) + "</div>"
                       : '<div class="strip-head">Reading proofs from Solana…</div>');
     var counted = ps.length && ps[0].verdict !== "anchored";
-    var key = '<div class="vkey">' +
-      (counted
-        ? '<span class="v-ok"><i></i>✓ Compliant (all devices responded, all compliant)</span>' +
-          '<span class="v-exc"><i></i>✕ Excursion or device fault (not all compliant)</span>' +
-          (ps.some(function (p) { return p.verdict === "integrity"; }) ? '<span class="v-exc"><i></i>✕ Integrity event</span>' : "") +
-          '<span class="v-miss"><i></i>! Device not reporting</span><span><i style="background:var(--bg);border:1px solid var(--border)"></i>No proof</span>'
-        : '<span class="v-anch"><i></i>Compliant reading</span>') +
+    // Two keys: the temperature charts' right under the charts, the proof
+    // bar's right under the bar, each on its own line.
+    var chartKey = '<div class="vkey">' +
       (hasRange() ? '<span><i style="background:var(--accent);opacity:0.25"></i>Target ' + esc(rangeText()) + "</span>" : "") +
       '<span><i style="background:#d03b3b;border-radius:50%"></i>Out of range / sensor fault</span></div>';
+    var key = ps.length && PS ? PS.proofKey(counted) : "";
 
     wrap.innerHTML = '<h2>Temperature by device <span class="note">' + esc(fmtDateTime(dom.t0)) + " → " + esc(fmtDateTime(dom.t1)) +
-      "</span></h2>" + '<div class="dev-charts" id="devCharts">' + charts.join("") + "</div>" + strip +
+      "</span></h2>" + '<div class="dev-charts" id="devCharts">' + charts.join("") + "</div>" + chartKey + strip +
       '<div class="axis-row"><span>' + esc(fmtDateTime(dom.t0)) + "</span><span>" + esc(fmtDateTime(dom.t1)) + "</span></div>" + key;
     wrap._dom = dom;
   }
@@ -965,6 +956,7 @@
                     : '<p class="muted">All intervals compliant so far.</p>');
   }
 
+  var lastTableHtml = null;
   function renderTable() {
     var body, tabs = "";
     if (telemetryError) body = '<p class="muted">' + esc(telemetryError) + "</p>";
@@ -990,19 +982,35 @@
       var legacy = cur.rows.filter(function (r) { return !(r.ingest_v >= 2) && !isFault(r) && r.temp_c != null; }).length;
       body = (legacy ? '<p class="muted" style="margin-bottom:0.7rem">' + legacy +
                 " older reading(s) converted from an earlier format.</p>" : "") +
-        '<div class="tablewrap"><table><thead><tr><th>Device time</th><th>Device</th><th>Temp</th>' +
+        '<div class="tablewrap" data-first="' + (cur.rows[0] ? cur.rows[0].id : "") + '"><table><thead><tr><th>Device time</th><th>Device</th><th>Temp</th>' +
         "<th>Received</th></tr></thead><tbody>" +
         cur.rows.slice(0, 300).map(function (r) {
           var t = degC(r), bad = t != null && !inRange(t);
           var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : t.toFixed(2) + "°C");
-          return "<tr><td>" + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
+          return '<tr data-id="' + Number(r.id) + '"><td>' + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
             "<td>" + esc(nameOf(r)) + "</td>" +
             '<td class="t ' + (bad || isFault(r) ? "warn" : "") + '">' + cell + "</td>" +
             "<td>" + esc(fmtTime(r.received_at)) + "</td></tr>";
         }).join("") + "</tbody></table></div>" +
         (cur.rows.length > 300 ? '<p class="muted" style="margin-top:0.6rem">Newest 300 of ' + cur.rows.length + " shown.</p>" : "");
     }
-    el("tableCard").innerHTML = '<h2>Temperature records</h2>' + tabs + body;
+    // Re-rendered on every poll: leave the table alone when nothing changed, so
+    // a reader scrolled down the records isn't thrown back to the top; when a
+    // record arrives, keep the scroll position (at the top, stay at the top).
+    var html = '<h2>Temperature records</h2>' + tabs + body;
+    if (html === lastTableHtml) return;
+    var card = el("tableCard"), wrap = card.querySelector(".tablewrap"), top = wrap ? wrap.scrollTop : 0;
+    var firstId = wrap && wrap.dataset.first ? Number(wrap.dataset.first) : null;
+    card.innerHTML = html;
+    lastTableHtml = html;
+    var w2 = card.querySelector(".tablewrap");
+    if (w2 && top > 0) {
+      // New rows land on top: shift by their height so the row being read stays put.
+      var added = 0, rowsEl = w2.querySelectorAll("tbody tr");
+      for (var i = 0; i < rowsEl.length && firstId != null && Number(rowsEl[i].dataset.id) !== firstId; i++) added += rowsEl[i].offsetHeight;
+      if (firstId != null && i === rowsEl.length) added = 0;   // old top row gone (tab switch): just keep the offset
+      w2.scrollTop = top + added;
+    }
   }
 
   function renderLive() {
@@ -1052,6 +1060,8 @@
       var b = ev.target.closest && ev.target.closest("button[data-tab]");
       if (!b) return;
       selectedTab = b.getAttribute("data-tab");
+      var w = el("tableCard").querySelector(".tablewrap");
+      if (w) w.scrollTop = 0;            // another device's records start at the top
       renderTable();
     });
     attachHover();
@@ -1072,7 +1082,7 @@
     shell();
     renderAll();                                   // paint the frame + loading states now
     var readingsReady = loadReadings();
-    readingsReady = Promise.all([readingsReady, batReady]).then(function () {});
+    readingsReady = Promise.all([readingsReady, batReady, psReady]).then(function () {});
     readingsReady.then(renderAll);                 // D1 is fast — usually first on screen
     readingsReady.then(loadChain).then(renderAll); // needs serials from telemetry to link devices
     loadProofs().then(renderAll);                  // full proof history; may take a few seconds

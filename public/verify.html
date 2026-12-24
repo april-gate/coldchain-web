@@ -124,6 +124,13 @@
     .verdict h2 { font-family: var(--display); font-weight: 400; font-size: 2.2rem; line-height: 1.05; letter-spacing: 0.02em; display: flex; align-items: center; gap: 0.5rem; }
     .verdict p { color: var(--ink-2); font-size: 1.08rem; }
     .section-h { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; margin: 1.6rem 0 0.4rem; }
+    /* proof bar (shared drawing: /shared/proof-strip.js) */
+    svg.strip { width: 100%; height: 44px; display: block; overflow: visible; cursor: crosshair; }
+    .strip-head { font-family: var(--mono); font-size: 0.98rem; color: var(--ink-2); margin: 0.2rem 0 0.3rem; }
+    .axis-row { display: flex; justify-content: space-between; gap: 1rem; font-family: var(--mono); font-size: 0.9rem; color: var(--ink-2); margin-top: 0.2rem; }
+    .vkey { display: flex; gap: 0.5rem 1.1rem; flex-wrap: wrap; margin: 0.6rem 0 0.2rem; font-family: var(--mono); font-size: 0.95rem; }
+    .vkey i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 0.35rem; vertical-align: -1px; }
+    .strip-tip { position: fixed; pointer-events: none; z-index: 200; background: var(--tip-bg); color: var(--tip-ink); padding: 0.45rem 0.65rem; border-radius: 6px; font-family: var(--mono); font-size: 0.92rem; line-height: 1.45; max-width: 320px; display: none; }
     ol.windows { list-style: none; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 0.6rem; }
     ol.windows li { display: flex; gap: 0.7rem; align-items: baseline; padding: 0.55rem 0.85rem; border-top: 1px solid var(--line); font-size: 1.08rem; }
     ol.windows li:first-child { border-top: none; }
@@ -245,11 +252,11 @@
 
       <div id="monitoring" hidden>
         <div class="section-h">Monitoring
-          <button type="button" class="info" aria-label="About monitoring" data-tip="First and last reading received from the devices. Not a blockchain record.">i</button></div>
-        <dl class="kv">
-          <dt>Started</dt><dd id="monStart">—</dd>
-          <dt>Stopped</dt><dd id="monStop">—</dd>
-        </dl>
+          <button type="button" class="info" aria-label="About monitoring" data-tip="One bar per proof on Solana, coloured by the devices' verdict. Point at a bar for its time and result.">i</button></div>
+        <div class="strip-head" id="stripHead"></div>
+        <div id="stripBox"></div>
+        <div class="axis-row"><span id="axStart"></span><span id="axEnd"></span></div>
+        <div id="stripKey"></div>
       </div>
 
       <div id="coverage" hidden>
@@ -354,6 +361,7 @@
     // third party can fetch it and reproduce any commitment without trusting us.
     import { SUPPORTED_CONFIG_VERSIONS, TRACEABILITY_KEYS, configCommitmentHex,
              complianceRule, ruleText, proofResult } from '/shared/shipment-config.js';
+    import * as PS from '/shared/proof-strip.js';
 
     const $ = (id) => document.getElementById(id);
     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
@@ -422,7 +430,7 @@
       const ok = !!pda;
       $('verifyBtn').disabled = !ok;
       $('gateInfo').hidden = ok;
-      if (ok) { loadMonitoring(); return; }
+      if (ok) return;   // the proof bar appears with the Verify result
       // Locked: hide everything a previous Verify revealed.
       ++monSeq;
       $('monitoring').hidden = true;
@@ -463,7 +471,7 @@
 
       // Coverage is a second, independent read — never let it break the verdict.
       if (verdict.status !== 'ERROR') renderCoverage(input, verdict).catch(() => {});
-      loadMonitoring();
+      if (verdict.status !== 'ERROR') loadMonitoring(input, verdict);
     }
 
     // ── Chain access (browser-side, on the shipment's own chain) ──
@@ -591,7 +599,9 @@
       const m = Math.round(sec / 60), h = Math.floor(m / 60);
       return h ? h + ' h ' + pad2(m % 60) + ' min' : m + ' min';
     };
-    const fmtEvery = (sec) => sec % 60 === 0 || sec >= 120
+    const fmtEvery = (sec) => sec >= 3600 && sec % 3600 === 0
+      ? 'every ' + (sec === 3600 ? 'hour' : sec / 3600 + ' hours')
+      : sec % 60 === 0 || sec >= 120
       ? 'every ' + (Math.round(sec / 60) === 1 ? 'minute' : Math.round(sec / 60) + ' minutes')
       : 'every ' + sec + ' seconds';
     const li = (cls, k, text, n, tip) =>
@@ -692,32 +702,68 @@
         'The result applies the rule committed in this shipment\'s configuration.');
     }
 
-    /** Monitoring window from April Gate telemetry (off-chain): first/last reading. */
     const isAddress = (v) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v);
-    const rxTime = (s) => {
-      const t = s ? Date.parse(String(s).replace(' ', 'T') + 'Z') : NaN;
-      return Number.isFinite(t) ? Math.floor(t / 1000) : null;
-    };
-    async function monitoringWindow(pda) {
-      const r = await fetch('/api/monitoring?shipment_id=' + encodeURIComponent(pda), { cache: 'no-store' });
-      const j = await r.json();
-      return j && j.ok ? [rxTime(j.first_received_at), rxTime(j.last_received_at)] : [null, null];
-    }
-    let monSeq = 0;
-    async function loadMonitoring() {
-      const pda = $('verifyInput').value.trim();
+    let monSeq = 0, strip = null;
+    /**
+     * The proof bar, as on the dashboard: one bar per proof, coloured by the
+     * verdict the committed rule gives the devices' facts. Solana only: this
+     * public page reads nothing from April Gate's database (no readings, no
+     * temperatures). The axis runs from the first proof to the last.
+     */
+    function loadMonitoring(pda, verdict) {
       const box = $('monitoring');
       const seq = ++monSeq;
       if (!isAddress(pda) || !isValidated()) { box.hidden = true; return; }
-      let first = null, last = null;
-      try { [first, last] = await monitoringWindow(pda); }
-      catch { /* telemetry unavailable: show dashes */ }
       if (seq !== monSeq) return;
-      const stopped = last != null && Math.floor(Date.now() / 1000) - last > WINDOW_BREAK_S;
-      $('monStart').textContent = first != null ? fmtMin(first) : 'No readings yet';
-      $('monStop').textContent = last == null ? '—' : (stopped ? fmtMin(last) : 'Still reporting');
+
+      const counted = !!(verdict.proofs && verdict.proofs.length &&
+                         verdict.proofs.every(p => p.reporting != null && p.time != null));
+      const N = verdict.expectedDevices || 0;
+      const rule = validatedRule || { tier: 'essential', nMin: N, devices: N };
+      const ps = counted
+        ? verdict.proofs.map(p => {
+            const res = proofResult({ reporting: p.reporting, agreeing: p.agreeing, integrity: p.integrity || 0 }, rule);
+            return { time: p.time, verdict: res.verdict, text: res.text };
+          })
+        : (verdict.proofTimes || []).map(t => ({ time: t, verdict: 'anchored', text: 'Compliant reading' }));
+      ps.sort((a, b) => a.time - b.time);
+
+      const times = ps.map(p => p.time);
+      if (!times.length) {
+        $('stripHead').textContent = 'No proofs yet.';
+        $('stripBox').innerHTML = ''; $('axStart').textContent = ''; $('axEnd').textContent = ''; $('stripKey').innerHTML = '';
+        strip = null; box.hidden = false; return;
+      }
+      const t0 = Math.min(...times), t1 = Math.max(...times);
+      const iv = PS.medianInterval(ps);
+      const ax = PS.axis({ t0: t0 * 1000, t1: t1 * 1000 });
+      $('stripHead').textContent = counted ? 'Proofs on Solana' + (iv ? ' · ' + fmtEvery(iv) : '') + ' · verdict from the devices'
+                  : 'Compliant readings anchored on Solana';
+      $('stripBox').innerHTML = PS.stripSvg(ps, ax, iv);
+      $('axStart').textContent = fmtMin(t0);
+      $('axEnd').textContent = fmtMin(t1);
+      $('stripKey').innerHTML = PS.proofKey(counted);
+      strip = { ps, ax, iv };
       box.hidden = false;
     }
+    // Hover (or touch): the time under the pointer and that interval's proof.
+    const stripTip = document.createElement('div');
+    stripTip.className = 'strip-tip';
+    document.body.appendChild(stripTip);
+    document.addEventListener('pointermove', (ev) => {
+      const svg = ev.target.closest && ev.target.closest('#stripBox svg.strip');
+      const t = svg && strip ? PS.timeAt(svg, ev.clientX, strip.ax) : null;
+      if (t == null) { stripTip.style.display = 'none'; return; }
+      const p = PS.proofAt(strip.ps, t, strip.iv);
+      const look = p && PS.VERDICT_LOOK[p.verdict];
+      stripTip.innerHTML = '<div>' + esc(fmtMin(Math.floor((p ? p.time * 1000 : t) / 1000))) + '</div>' +
+        '<div>' + (p ? esc(look.icon + ' ' + p.text) : 'No proof for this time') + '</div>';
+      stripTip.style.display = 'block';
+      let x = ev.clientX + 14, y = ev.clientY + 14;
+      if (x + stripTip.offsetWidth > window.innerWidth - 8) x = ev.clientX - stripTip.offsetWidth - 14;
+      if (y + stripTip.offsetHeight > window.innerHeight - 8) y = ev.clientY - stripTip.offsetHeight - 14;
+      stripTip.style.left = x + 'px'; stripTip.style.top = y + 'px';
+    });
     // No config pre-fill: the configuration is private to the shipper, who
     // shares it with the verifiers they choose. This page never fetches it.
 
