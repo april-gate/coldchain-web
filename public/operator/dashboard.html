@@ -362,6 +362,8 @@
   var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
   var BAT = null;         // /shared/battery-status.js
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
+  var PS = null;          // /shared/proof-strip.js: the proof bar, shared with /verify
+  var psReady = import("/shared/proof-strip.js").then(function (m) { PS = m; }, function () { PS = null; });
   var allRows = [];       // every telemetry row posted with this shipment ID, newest first
   var readings = [];      // the subset from devices on the shipment; everything renders from this
   var maxReadingId = 0;
@@ -822,16 +824,8 @@
   }
 
   function stripSvg(dom) {
-    var H = 44, ps = proofs(), iv = intervalSec() || 60;
-    var w = Math.max(2, (iv * 1000 / (dom.t1 - dom.t0)) * (W - PADL - PADR) - 1);
-    var svg = '<svg class="strip" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none">' +
-      '<rect x="' + PADL + '" y="6" width="' + (W - PADL - PADR) + '" height="' + (H - 12) + '" fill="var(--bg)" stroke="var(--border)" vector-effect="non-scaling-stroke"/>';
-    var col = { compliant: "#0ca30c", excursion: "#d03b3b", device_missing: "#fab219", integrity: "#a259ff", anchored: "var(--accent)" };
-    ps.forEach(function (p) {
-      var x = dom.x(p.time * 1000) - w / 2;
-      svg += '<rect x="' + Math.max(PADL, x).toFixed(1) + '" y="8" width="' + w.toFixed(1) + '" height="' + (H - 16) + '" fill="' + col[p.verdict] + '"/>';
-    });
-    return svg + "</svg>";
+    if (!PS) return "";
+    return PS.stripSvg(proofs(), PS.axis({ t0: dom.t0, t1: dom.t1, W: W, padL: PADL, padR: PADR }), intervalSec());
   }
 
   function renderChart() {
@@ -871,13 +865,7 @@
     var chartKey = '<div class="vkey">' +
       (hasRange() ? '<span><i style="background:var(--accent);opacity:0.25"></i>Target ' + esc(rangeText()) + "</span>" : "") +
       '<span><i style="background:#d03b3b;border-radius:50%"></i>Out of range / sensor fault</span></div>';
-    var key = !ps.length ? "" : '<div class="vkey">' +
-      (counted
-        ? '<span class="v-ok"><i></i>✓ Compliant</span>' +
-          '<span class="v-exc"><i></i>✕ Excursion</span>' +
-          (ps.some(function (p) { return p.verdict === "integrity"; }) ? '<span class="v-int"><i></i>✕ Integrity event</span>' : "") +
-          '<span class="v-miss"><i></i>! Device not reporting</span><span><i style="background:var(--bg);border:1px solid var(--border)"></i>No proof</span>'
-        : '<span class="v-anch"><i></i>Compliant reading</span>') + "</div>";
+    var key = ps.length && PS ? PS.proofKey(counted) : "";
 
     wrap.innerHTML = '<h2>Temperature by device <span class="note">' + esc(fmtDateTime(dom.t0)) + " → " + esc(fmtDateTime(dom.t1)) +
       "</span></h2>" + '<div class="dev-charts" id="devCharts">' + charts.join("") + "</div>" + chartKey + strip +
@@ -1094,7 +1082,7 @@
     shell();
     renderAll();                                   // paint the frame + loading states now
     var readingsReady = loadReadings();
-    readingsReady = Promise.all([readingsReady, batReady]).then(function () {});
+    readingsReady = Promise.all([readingsReady, batReady, psReady]).then(function () {});
     readingsReady.then(renderAll);                 // D1 is fast — usually first on screen
     readingsReady.then(loadChain).then(renderAll); // needs serials from telemetry to link devices
     loadProofs().then(renderAll);                  // full proof history; may take a few seconds
