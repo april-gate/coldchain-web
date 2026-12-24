@@ -291,7 +291,7 @@
   function isFault(r) { return r.sensor_ok === 0; }
 
   async function rpc(method, params) {
-    if (!RPC) throw new Error("this shipment's network is unknown");
+    if (!RPC) throw new Error("Network unknown.");
     var res = await fetch(RPC, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -675,7 +675,7 @@
     else if (!chainLoaded) html = '<p class="muted">Reading ' + CHAIN_NAME + '…</p>';
     else if (!chain) html = '<p class="muted">Shipment not found on ' + CHAIN_NAME + '.</p>';
     else if (!devices().length) {
-      html = '<p class="muted">Waiting for devices to join this shipment.</p>';
+      html = '<p class="muted">Waiting for devices to join.</p>';
     } else {
       var stale = staleMs();
       note = '<span class="note">' + devices().length + "</span>";
