@@ -57,13 +57,14 @@ export async function listReadings(db, auth, shipmentId, { order = "DESC", limit
       WHERE r.shipment_id = ? AND r.id > ?
       ORDER BY r.id ${dir} LIMIT ?`
   ).bind(org, String(shipmentId), afterId, limit).all();
-  try {
-    // device_identity_pub: the key the device had when the reading arrived
-    // (schema/readings_device_identity.sql). Public key, not location.
-    return (await query(", r.device_identity_pub")).results;
-  } catch (err) {
-    if (!/no such column/i.test(String(err && err.message))) throw err;
-    return (await query("")).results;   // column not added yet
+  // device_identity_pub: the key the device had when the reading arrived
+  // (schema/readings_device_identity.sql). boot_json: why/when the board last
+  // started (schema/readings_boot.sql). Neither is location:
+  // gps_json is never selected here, and the cell lives in shipment_locations.
+  // Older column sets keep the dashboard working before a migration.
+  for (const extra of [", r.device_identity_pub, r.boot_json", ", r.device_identity_pub", ""]) {
+    try { return (await query(extra)).results; }
+    catch (err) { if (!extra || !/no such column/i.test(String(err && err.message))) throw err; }
   }
 }
 
@@ -79,37 +80,62 @@ export async function listDeviceStatus(db, auth, shipmentId) {
 }
 
 /**
- * Latest GPS per device on this shipment, this organization only. Only
- * gateways carry GPS; a device that never sent any has no entry. For each:
- * the newest report (fix or not) and the newest fix. Callers must check
- * auth.can.location first (never the viewer role).
+ * Latest location per reporting device on this shipment, this organization
+ * only, from the shipment's location trail (schema/shipment_locations.sql)
+ * with the cell's cached approximate position. Callers must check
+ * auth.can.location first (never the viewer role). Each: { device_serial, at,
+ * rat, rsrp, cell, lat, lon, accuracy_m, located } where located is null while
+ * the cell isn't looked up yet, false for a cached miss.
  */
-export async function listLatestGps(db, auth, shipmentId) {
+export async function listLatestCell(db, auth, shipmentId) {
   const org = orgOf(auth);
   const { results } = await db.prepare(
-    `WITH g AS (
-       SELECT r.id, r.device_serial, r.timestamp, r.received_at, r.gps_json,
-              json_extract(r.gps_json, '$.fix') AS fix
-         FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
-        WHERE r.shipment_id = ? AND r.gps_json IS NOT NULL AND r.device_serial IS NOT NULL)
-     SELECT 'last' AS kind, g.* FROM g WHERE g.id IN (SELECT MAX(id) FROM g GROUP BY device_serial)
-     UNION ALL
-     SELECT 'fix' AS kind, g.* FROM g WHERE g.id IN (SELECT MAX(id) FROM g WHERE fix = 1 GROUP BY device_serial)`
-  ).bind(org, String(shipmentId)).all();
-  const out = {};
-  for (const r of results) {
-    let gps;
-    try { gps = JSON.parse(r.gps_json); } catch { continue; }
-    const e = out[r.device_serial] || (out[r.device_serial] = { device_serial: r.device_serial, last: null, last_fix: null });
-    const at = r.timestamp || (r.received_at ? r.received_at.replace(" ", "T") + "Z" : null);
-    const ageS = Number.isFinite(gps.age_s) && gps.age_s > 0 ? gps.age_s : 0;
-    const fixAt = at ? new Date(Date.parse(at) - ageS * 1000).toISOString() : null;
-    const point = gps.fix === true && Number.isFinite(gps.lat) && Number.isFinite(gps.lon)
-      ? { lat: gps.lat, lon: gps.lon, sats: Number.isFinite(gps.sats) ? gps.sats : null, at: fixAt } : null;
-    if (r.kind === "last") e.last = point ? { fix: true, ...point } : { fix: false, reason: typeof gps.reason === "string" ? gps.reason : null, at };
-    else if (point) e.last_fix = point;
-  }
-  return Object.values(out);
+    `SELECT t.device_serial, t.mcc, t.mnc, t.tac, t.cell_id, t.rat, t.rsrp, t.last_seen_at,
+            l.lat, l.lon, l.accuracy_m, l.resolved_at AS cached
+       FROM shipment_locations t
+       JOIN shipments s ON s.shipment_id = t.shipment_id AND s.org_id = ?
+       LEFT JOIN cell_locations l ON l.mcc = t.mcc AND l.mnc = t.mnc AND l.tac = t.tac AND l.cell_id = t.cell_id
+      WHERE t.shipment_id = ? AND t.source = 'cell'
+        AND t.id IN (SELECT MAX(id) FROM shipment_locations WHERE shipment_id = ? AND source = 'cell' GROUP BY device_serial)`
+  ).bind(org, String(shipmentId), String(shipmentId)).all();
+  return results.map((r) => ({
+    device_serial: r.device_serial,
+    at: r.last_seen_at ? r.last_seen_at.replace(" ", "T") + "Z" : null,
+    rat: r.rat ?? null,
+    rsrp: r.rsrp ?? null,
+    cell: { mcc: r.mcc, mnc: r.mnc, tac: r.tac, cell_id: r.cell_id, rat: r.rat ?? null },
+    lat: r.lat ?? null, lon: r.lon ?? null, accuracy_m: r.accuracy_m ?? null,
+    located: r.cached == null ? null : r.lat != null,
+  }));
+}
+
+/**
+ * The shipment's route: every stretch on its location trail, oldest first,
+ * with the cell's cached position (null while unknown). Same access rule as
+ * listLatestCell (auth.can.location; never the viewer role). Capped at the
+ * newest ROUTE_MAX stretches.
+ */
+const ROUTE_MAX = 500;
+export async function listRoute(db, auth, shipmentId) {
+  const org = orgOf(auth);
+  const { results } = await db.prepare(
+    `SELECT * FROM (
+       SELECT t.id, t.first_seen_at, t.last_seen_at, t.samples, t.mcc, t.mnc, t.tac, t.cell_id, t.rat,
+              l.lat, l.lon, l.accuracy_m, l.resolved_at AS cached
+         FROM shipment_locations t
+         JOIN shipments s ON s.shipment_id = t.shipment_id AND s.org_id = ?
+         LEFT JOIN cell_locations l ON l.mcc = t.mcc AND l.mnc = t.mnc AND l.tac = t.tac AND l.cell_id = t.cell_id
+        WHERE t.shipment_id = ? AND t.source = 'cell'
+        ORDER BY t.id DESC LIMIT ?)
+     ORDER BY id ASC`
+  ).bind(org, String(shipmentId), ROUTE_MAX).all();
+  const iso = (t) => (t ? t.replace(" ", "T") + "Z" : null);
+  // `unresolved` (server-side only, removed before sending): cells never looked up.
+  const route = results.map((r) => ({ from: iso(r.first_seen_at), to: iso(r.last_seen_at), samples: r.samples,
+    lat: r.lat ?? null, lon: r.lon ?? null, accuracy_m: r.accuracy_m ?? null }));
+  const unresolved = results.filter((r) => r.cached == null)
+    .map((r) => ({ mcc: r.mcc, mnc: r.mnc, tac: r.tac, cell_id: r.cell_id, rat: r.rat }));
+  return { route, unresolved };
 }
 
 /** Reading counts per shipment, this organization only. */

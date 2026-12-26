@@ -56,6 +56,8 @@
  * battery fields are used, timed at receipt (ownStatusEntry).
  */
 
+import { resolveCell } from "../../server/cell-location.js";
+
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
@@ -85,6 +87,65 @@ export function gpsJson(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const s = JSON.stringify(v);
   return s.length <= GPS_MAX_CHARS ? s : null;
+}
+
+/**
+ * The serving LTE cell (cellular readings only), validated, or null. A
+ * malformed cell is dropped, never a 400: a bad location hint must not cost a
+ * temperature. An identity, not coordinates.
+ */
+export function cellOf(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const inRange = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+  if (!inRange(v.mcc, 1, 999) || !inRange(v.mnc, 0, 999) || !inRange(v.tac, 0, 65535) ||
+      !inRange(v.cell_id, 1, 268435455)) return null;
+  if (v.rsrp !== undefined && v.rsrp !== null && !inRange(v.rsrp, -160, 0)) return null;
+  if (v.rat !== undefined && v.rat !== null && !(typeof v.rat === "string" && v.rat.length <= 24)) return null;
+  return { mcc: v.mcc, mnc: v.mnc, tac: v.tac, cell_id: v.cell_id,
+    rat: typeof v.rat === "string" ? v.rat : null, rsrp: Number.isInteger(v.rsrp) ? v.rsrp : null };
+}
+
+/**
+ * The shipment's location trail (schema/shipment_locations.sql): the same
+ * reporter on the same cell as the shipment's latest row extends that row;
+ * anything else starts a new one. Never throws: location must not cost a reading.
+ */
+export async function recordLocation(db, shipmentId, serial, cell) {
+  if (!cell || !serial) return false;
+  try {
+    const last = await db.prepare(
+      `SELECT id, device_serial, mcc, mnc, tac, cell_id FROM shipment_locations
+        WHERE shipment_id = ? AND source = 'cell' ORDER BY id DESC LIMIT 1`
+    ).bind(shipmentId).first();
+    const same = last && last.device_serial === serial && last.mcc === cell.mcc && last.mnc === cell.mnc &&
+      last.tac === cell.tac && last.cell_id === cell.cell_id;
+    if (same) {
+      await db.prepare(
+        `UPDATE shipment_locations SET last_seen_at = datetime('now'), samples = samples + 1,
+           rsrp = ?, rat = COALESCE(?, rat) WHERE id = ?`
+      ).bind(cell.rsrp, cell.rat, last.id).run();
+    } else {
+      await db.prepare(
+        `INSERT INTO shipment_locations (shipment_id, device_serial, source, mcc, mnc, tac, cell_id, rat, rsrp,
+           first_seen_at, last_seen_at, samples)
+         VALUES (?, ?, 'cell', ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 1)`
+      ).bind(shipmentId, serial, cell.mcc, cell.mnc, cell.tac, cell.cell_id, cell.rat, cell.rsrp).run();
+    }
+    return true;
+  } catch (err) {
+    console.error("[ingest] shipment_locations write failed:", err && err.message);
+    return false;
+  }
+}
+
+/** { reset_reason, uptime_s } as JSON text, or null when absent or malformed. */
+const BOOT_MAX_CHARS = 256;
+export function bootJson(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  if (!(typeof v.reset_reason === "string" && v.reset_reason.length > 0 && v.reset_reason.length <= 32)) return null;
+  if (!(Number.isInteger(v.uptime_s) && v.uptime_s >= 0)) return null;
+  const s = JSON.stringify(v);
+  return s.length <= BOOT_MAX_CHARS ? s : null;
 }
 
 // Widest band any real cold-chain sensor can report. The DS18B20 spans
@@ -220,17 +281,49 @@ export async function applyDeviceStatus(db, shipmentId, list, nowSec) {
   return out;
 }
 
-export async function onRequestPost({ request, env }) {
-  // Auth: constant header check (missing key config => always 401).
+/**
+ * Every authenticated upload exactly as received, with the status returned
+ * (schema/ingest_log.sql). Internal only: no page or API reads it. Never
+ * throws: logging must not cost a reading.
+ */
+const LOG_MAX_CHARS = 65536;
+export async function logIngest(env, raw, status, request) {
+  if (!env.WAITLIST_DB) return;
+  try {
+    let shipment = null, serial = null;
+    try { const d = JSON.parse(raw); shipment = str(d.shipment_id, 120); serial = hex(d.device_serial ?? d.device_id_hex); } catch { /* unreadable: body kept as is */ }
+    await env.WAITLIST_DB.prepare(
+      `INSERT INTO ingest_log (shipment_id, device_serial, status, body, truncated, source_ip)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(shipment, serial, status, raw.slice(0, LOG_MAX_CHARS), raw.length > LOG_MAX_CHARS ? 1 : 0,
+           request.headers.get("CF-Connecting-IP") || "").run();
+  } catch (err) {
+    console.error("[ingest] ingest_log write failed:", err && err.message);
+  }
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  // Auth: constant header check (missing key config => always 401). Unauthenticated
+  // requests are not logged: they are not ours.
   const provided = request.headers.get("X-Ingest-Key") || "";
   if (!env.INGEST_KEY || provided !== env.INGEST_KEY) {
     return json({ ok: false, error: "Unauthorized." }, 401);
   }
+  const raw = await request.text();
+  const res = await ingest(context, raw);
+  await logIngest(env, raw, res.status, request);
+  return res;
+}
 
+async function ingest({ request, env, waitUntil }, raw) {
   let data;
   try {
-    data = await request.json();
+    data = JSON.parse(raw);
   } catch {
+    return json({ ok: false, error: "Invalid JSON body." }, 400);
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
     return json({ ok: false, error: "Invalid JSON body." }, 400);
   }
 
@@ -276,6 +369,7 @@ export async function onRequestPost({ request, env }) {
     ingest_v:      temp.ingest_v,
     sensor_ok:     temp.sensor_ok,
     gps_json:      gpsJson(data.gps),
+    boot_json:     bootJson(data.boot),
     source_ip:     request.headers.get("CF-Connecting-IP") || "",
   };
 
@@ -296,26 +390,26 @@ export async function onRequestPost({ request, env }) {
     } catch (err) { console.error("[ingest] identity lookup failed:", err && err.message); }
   }
 
+  // Newest schema first; older column sets let this code run before its
+  // migration (schema/readings_boot.sql, readings_device_identity.sql)
+  // without losing the reading.
+  const base = { shipment_id: row.shipment_id, device_id: row.device_id, device_serial: row.device_serial,
+    proof_count: row.proof_count, timestamp: row.timestamp, temp_c: row.temp_c, ingest_v: row.ingest_v,
+    sensor_ok: row.sensor_ok, gps_json: row.gps_json, source_ip: row.source_ip };
+  const withKey = { ...base, device_identity_pub: identityPub };
+  const full = { ...withKey, boot_json: row.boot_json };
   try {
-    const values = [row.shipment_id, row.device_id, row.device_serial, row.proof_count,
-      row.timestamp, row.temp_c, row.ingest_v, row.sensor_ok, row.gps_json, row.source_ip];
-    try {
-      await env.WAITLIST_DB.prepare(
-        `INSERT INTO readings
-           (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
-            ingest_v, sensor_ok, gps_json, received_at, source_ip, device_identity_pub)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)`
-      ).bind(...values, identityPub).run();
-    } catch (err) {
-      // Column not added yet (code deployed before the migration): store the
-      // reading without the stamp rather than lose it.
-      if (!/no column named device_identity_pub|no such column/i.test(String(err && err.message))) throw err;
-      await env.WAITLIST_DB.prepare(
-        `INSERT INTO readings
-           (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
-            ingest_v, sensor_ok, gps_json, received_at, source_ip)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
-      ).bind(...values).run();
+    for (const [n, cols] of [full, withKey, base].entries()) {
+      const names = Object.keys(cols);
+      try {
+        await env.WAITLIST_DB.prepare(
+          `INSERT INTO readings (${names.join(", ")}, received_at)
+           VALUES (${names.map(() => "?").join(", ")}, datetime('now'))`
+        ).bind(...Object.values(cols)).run();
+        break;
+      } catch (err) {
+        if (n === 2 || !/no column named|no such column|has no column/i.test(String(err && err.message))) throw err;
+      }
     }
   } catch (err) {
     console.error("D1 insert (readings) failed:", err && err.message);
@@ -331,6 +425,14 @@ export async function onRequestPost({ request, env }) {
     if (!listed) statusList = (Array.isArray(statusList) ? statusList : []).concat([own]);
   }
   const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, statusList, nowSec);
+
+  // Where the shipment is: the serving cell joins its location trail (never the
+  // reading row), and the cell's approximate position is looked up once, after
+  // the response, so a slow provider never slows or fails ingest.
+  const cell = cellOf(data.cell);
+  if (cell && await recordLocation(env.WAITLIST_DB, shipmentId, row.device_serial, cell) && typeof waitUntil === "function") {
+    waitUntil(resolveCell(env, cell));
+  }
 
   const body = { ok: true };
   if (temp.warning) body.warning = temp.warning;

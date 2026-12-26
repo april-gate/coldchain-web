@@ -30,10 +30,13 @@ const JSON_HEADERS = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-import { listReadings, listDeviceStatus, listLatestGps, ownedShipment } from "../../server/org-data.js";
+import { resolveCell } from "../../server/cell-location.js";
+import { listReadings, listDeviceStatus, listLatestCell, listRoute, ownedShipment } from "../../server/org-data.js";
 
 /** Signed-in only, and only for this organization's shipments (public verify uses /api/monitoring). */
-export async function onRequestGet({ request, env, data }) {
+const ROUTE_LOOKUPS_PER_LOAD = 5;
+
+export async function onRequestGet({ request, env, data, waitUntil }) {
   const params = new URL(request.url).searchParams;
   const shipmentId = params.get("shipment_id");
   if (!shipmentId) {
@@ -53,8 +56,7 @@ export async function onRequestGet({ request, env, data }) {
   }
 
   try {
-    // Reading rows never carry GPS (it reveals where a monitor is); the latest
-    // location per gateway comes separately below, for allowed roles only.
+    // Reading rows never carry GPS or the cell (they reveal where a monitor is).
     if (!(await ownedShipment(env.WAITLIST_DB, data.auth, shipmentId))) return json({ ok: false, error: "Shipment not found." }, 404);
     const results = await listReadings(env.WAITLIST_DB, data.auth, shipmentId, { order, limit, afterId });
 
@@ -64,12 +66,33 @@ export async function onRequestGet({ request, env, data }) {
     try { deviceStatus = await listDeviceStatus(env.WAITLIST_DB, data.auth, shipmentId); }
     catch (err) { console.error("D1 select (device_status) failed:", err && err.message); }
 
-    // Latest GPS per gateway, only for roles allowed to see location (never
-    // the viewer role). Readings rows themselves never carry GPS.
     const body = { ok: true, shipment_id: shipmentId, count: results.length, readings: results, device_status: deviceStatus };
+    // Latest serving cell + its approximate position per device, only for
+    // roles allowed to see location (never the viewer role, whose login is
+    // public). A cell not looked up yet is resolved after the response.
     if (data.auth.can && data.auth.can.location) {
-      try { body.device_gps = await listLatestGps(env.WAITLIST_DB, data.auth, shipmentId); }
-      catch (err) { console.error("D1 select (gps) failed:", err && err.message); body.device_gps = []; }
+      try {
+        body.device_cell = await listLatestCell(env.WAITLIST_DB, data.auth, shipmentId);
+        if (typeof waitUntil === "function") {
+          for (const c of body.device_cell) if (c.located === null) waitUntil(resolveCell(env, c.cell));
+        }
+      } catch (err) { console.error("D1 select (cell) failed:", err && err.message); body.device_cell = []; }
+      try {
+        const { route, unresolved } = await listRoute(env.WAITLIST_DB, data.auth, shipmentId);
+        body.route = route;
+        // Earlier cells never looked up (e.g. before the key was set): a few
+        // per page load, after the response, so the free quota is never at risk.
+        if (typeof waitUntil === "function") {
+          const seen = new Set(body.device_cell.map((c) => [c.cell.mcc, c.cell.mnc, c.cell.tac, c.cell.cell_id].join("/")));
+          for (const cell of unresolved) {
+            const k = [cell.mcc, cell.mnc, cell.tac, cell.cell_id].join("/");
+            if (seen.has(k)) continue;
+            seen.add(k);
+            if (seen.size > body.device_cell.length + ROUTE_LOOKUPS_PER_LOAD) break;
+            waitUntil(resolveCell(env, cell));
+          }
+        }
+      } catch (err) { console.error("D1 select (route) failed:", err && err.message); body.route = []; }
     }
     return json(body);
   } catch (err) {

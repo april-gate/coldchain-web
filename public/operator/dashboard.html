@@ -71,7 +71,16 @@
     .dev.batt-ok { background:var(--batt-ok-bg); }
     .dev.batt-low { background:var(--batt-low-bg); }
     .dev.batt-crit { background:var(--batt-crit-bg); }
-    .dev .gps a { color:var(--accent); text-decoration:none; }
+    .loc { font-family:var(--mono); font-size:1rem; color:var(--text-bright); }
+    .cellmap { height:260px; margin-top:0.5rem; border:1px solid var(--border); background:var(--surface); }
+    .cellmap .leaflet-control-attribution { font-size:0.68rem; }
+    /* no map to show (viewer, or no data): a drawn grid, no tiles, nothing about where */
+    .cellmap.empty-map { display:flex; align-items:center; justify-content:center; text-align:center; padding:0 1rem;
+      font-family:var(--mono); font-size:0.95rem; color:var(--text-dim);
+      background-color:var(--surface);
+      background-image:linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size:28px 28px; }
+    .cellmap.empty-map span { background:var(--surface); padding:0.25rem 0.6rem; border:1px solid var(--border); }
     .dev .batt { font-family:var(--mono); font-size:1.02rem; color:var(--text-bright); margin:0.1rem 0 0.15rem; }
 
     .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.14rem; }
@@ -87,6 +96,7 @@
     td { padding:0.4rem 0.6rem; border-bottom:1px solid var(--border); color:var(--text-bright); }
     td.t { color:var(--accent); }
     td.t.warn { color:var(--warn); }
+    td .warn { color:var(--warn); white-space:nowrap; }
     .tablewrap { max-height:340px; overflow:auto; }
 
     /* Per-device small multiples share one time axis and one °C scale. */
@@ -358,8 +368,10 @@
   var meta = null;        // D1 row from /api/shipments/get
   var chain = null;       // { shipment, devices[] } from devnet
   var chainError = null;
-  var deviceGps = {};     // serial → { last, last_fix } (gateways only; absent for roles without location)
   var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
+  var deviceCell = {};    // serial → latest cell + approximate position (absent for the viewer role)
+  var locationAllowed = null; // after the first readings load: may this role see location?
+  var route = [];         // shipment's location trail, oldest first (absent for the viewer role)
   var BAT = null;         // /shared/battery-status.js
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
   var PS = null;          // /shared/proof-strip.js: the proof bar, shared with /verify
@@ -499,8 +511,10 @@
       if (!j.ok) { telemetryError = "Could not load readings. Try again shortly."; }
       else {
         var rows = j.readings || [];
-        deviceGps = {};
-        (j.device_gps || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceGps[k] = x; });
+        deviceCell = {};
+        (j.device_cell || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceCell[k] = x; });
+        locationAllowed = Array.isArray(j.device_cell);   // absent for the viewer role
+        route = j.route || [];
         deviceStatus = {};
         (j.device_status || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceStatus[k] = x; });
         allRows = first ? rows : rows.concat(allRows);
@@ -701,21 +715,130 @@
     el("chainCard").innerHTML = '<h2>On-chain <span class="note">' + esc(CHAIN_NAME) + '</span></h2>' + body;
   }
 
-  /** Latest location, for gateways only (a device that never sent GPS gets no line). */
-  function gpsLine(d) {
-    var g = d.serial ? deviceGps[d.serial] : null;
-    if (!g || !g.last) return "";
-    function place(p) {
-      var lat = Number(p.lat), lon = Number(p.lon);
-      var url = "https://www.openstreetmap.org/?mlat=" + lat.toFixed(5) + "&mlon=" + lon.toFixed(5) + "#map=16/" + lat.toFixed(5) + "/" + lon.toFixed(5);
-      var ago = p.at ? " · " + fmtDur(Math.max(0, (Date.now() - Date.parse(p.at)) / 1000)) + " ago" : "";
-      return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + lat.toFixed(4) + ", " + lon.toFixed(4) + "</a>" + esc(ago);
-    }
-    var text = g.last.fix ? "Location " + place(g.last)
-      : g.last_fix ? "No GPS fix. Last known " + place(g.last_fix)
-      : "No GPS fix yet";
-    return '<div class="m gps">' + text + "</div>";
+  // ── approximate location from the serving cell tower (admin/operator/staff) ──
+  // Leaflet (self-hosted, /vendor/leaflet) and OpenStreetMap tiles, loaded only
+  // when a card has a located cell. A circle of the cell's accuracy, never a pin:
+  // the cell's estimated position, not the device's, and not evidence.
+  var leafletReady = null;
+  function loadLeaflet() {
+    if (!leafletReady) leafletReady = new Promise(function (ok, fail) {
+      var css = document.createElement("link");
+      css.rel = "stylesheet"; css.href = "/vendor/leaflet/leaflet.css";
+      document.head.appendChild(css);
+      var js = document.createElement("script");
+      js.src = "/vendor/leaflet/leaflet.js";
+      js.onload = function () { ok(window.L); };
+      js.onerror = function () { leafletReady = null; fail(new Error("map library")); };
+      document.head.appendChild(js);
+    });
+    return leafletReady;
   }
+  function fmtKm(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : Math.round(m / 50) * 50 + " m"; }
+  /**
+   * The shipment's Location card, always present. Admin/operator/staff: the
+   * latest cell position on a map, or an empty map when the shipment has no
+   * location data. Viewer role (public login): an empty map saying it's hidden;
+   * the server sends viewers no location at all.
+   */
+  function latestCell() {
+    var best = null;
+    Object.keys(deviceCell).forEach(function (k) {
+      var c = deviceCell[k];
+      if (!best || Date.parse(c.at || 0) > Date.parse(best.at || 0)) best = c;
+    });
+    return best;
+  }
+  function emptyMap(text) { return '<div class="cellmap empty-map"><span>' + esc(text) + "</span></div>"; }
+  function renderLocation() {
+    var card = el("locationCard");
+    if (!card) return;
+    var c = locationAllowed ? latestCell() : null, body;
+    if (locationAllowed === null) body = '<p class="muted">Loading…</p>';
+    else if (!locationAllowed) body = emptyMap("Map hidden for viewer accounts.");
+    else if (!c) body = emptyMap("No location data for this shipment.");
+    else {
+      var ago = c.at ? " · " + fmtDur(Math.max(0, (Date.now() - Date.parse(c.at)) / 1000)) + " ago" : "";
+      var text = c.located === null ? "Looking up the cell tower's location"
+        : !c.located ? "Cell tower location unknown"
+        : "Near a cell tower, within " + fmtKm(Math.max(c.accuracy_m || 0, 300));
+      body = '<div class="loc">' + esc(text + ago) + "</div>" +
+        (c.located ? '<div class="cellmap" data-loc="1"></div>' : emptyMap("No map for this cell tower yet."));
+    }
+    var html = "<h2>Location</h2>" + body;
+    if (html !== card._html) { card.innerHTML = html; card._html = html; }
+    if (c && c.located) mountCellMap(card.querySelector(".cellmap[data-loc]"), c);
+  }
+  /**
+   * One map for the shipment, kept across refreshes (moved into the new slot,
+   * never redrawn unless the route changes). The route is drawn as fuzzily as
+   * it is known: a wide soft blue band through the cells, each earlier cell as
+   * a faint circle of its true accuracy, the current one in green. The zoom is
+   * capped so the band is about as wide on the ground as a cell's accuracy:
+   * the drawing never looks more precise than the data.
+   */
+  var shipMap = null, ROUTE_BLUE = "#4a8cff", BAND_PX = 18;
+  function metersPerPixel(lat, zoom) { return 156543.03 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoom); }
+  function mountCellMap(slot, c) {
+    loadLeaflet().then(function (L) {
+      if (!slot || !slot.isConnected) return;
+      if (!shipMap) {
+        var node = document.createElement("div");
+        node.style.height = "100%";
+        var map = L.map(node, { zoomControl: false, scrollWheelZoom: false, attributionControl: true });
+        map.attributionControl.setPrefix(false);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ' +
+            'Cell data <a href="https://opencellid.org" target="_blank" rel="noopener">OpenCelliD</a>, ' +
+            '<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>' }).addTo(map);
+        shipMap = { node: node, map: map, layers: L.layerGroup().addTo(map), bands: [], acc: 1000, key: "" };
+        // Keep the band about one accuracy wide whatever the zoom.
+        map.on("zoomend", function () {
+          var px = Math.max(6, Math.min(60, shipMap.acc / metersPerPixel(map.getCenter().lat, map.getZoom())));
+          shipMap.bands.forEach(function (b) { b.layer.setStyle({ weight: px * b.k }); });
+        });
+      }
+      if (shipMap.node.parentNode !== slot) { slot.appendChild(shipMap.node); shipMap.map.invalidateSize(); }
+
+      var stops = route.filter(function (p) { return p.lat != null && p.lon != null; });
+      var key = JSON.stringify([c.lat, c.lon, c.accuracy_m, stops.map(function (p) { return [p.lat, p.lon, p.to]; })]);
+      if (shipMap.key === key) return;
+      shipMap.key = key;
+
+      var accOf = function (p) { return Math.max(p.accuracy_m || 0, 300); };
+      var accs = stops.map(accOf).concat([accOf(c)]).sort(function (a, b) { return a - b; });
+      shipMap.acc = accs[Math.floor(accs.length / 2)];
+      var now = L.latLng(c.lat, c.lon), bounds = now.toBounds(accOf(c) * 2);
+      stops.forEach(function (p) { bounds.extend(L.latLng(p.lat, p.lon).toBounds(accOf(p) * 2)); });
+      // Set the view first (a circle can only be measured on a map that has
+      // one), zoomed out far enough that BAND_PX on screen ≈ one accuracy.
+      var zCap = Math.floor(Math.log(156543.03 * Math.cos(c.lat * Math.PI / 180) * BAND_PX / shipMap.acc) / Math.LN2);
+      shipMap.map.fitBounds(bounds, { padding: [28, 28], maxZoom: Math.max(3, Math.min(16, zCap)) });
+
+      var g = shipMap.layers;
+      g.clearLayers();
+      shipMap.bands = [];
+      stops.forEach(function (p) {
+        var here = p.lat === c.lat && p.lon === c.lon && p === stops[stops.length - 1];
+        if (here) return;
+        L.circle([p.lat, p.lon], { radius: accOf(p), stroke: false, fillColor: ROUTE_BLUE, fillOpacity: 0.12 })
+          .bindTooltip(fmtDateTime(Date.parse(p.from)) + " to " + fmtDateTime(Date.parse(p.to))).addTo(g);
+      });
+      var line = stops.map(function (p) { return [p.lat, p.lon]; });
+      if (!line.length || line[line.length - 1][0] !== c.lat || line[line.length - 1][1] !== c.lon) line.push([c.lat, c.lon]);
+      if (line.length > 1) {
+        var px = Math.max(6, Math.min(60, shipMap.acc / metersPerPixel(shipMap.map.getCenter().lat, shipMap.map.getZoom())));
+        [[1.7, 0.12], [1, 0.25]].forEach(function (b) {        // soft edge, then the band
+          var layer = L.polyline(line, { color: ROUTE_BLUE, weight: px * b[0], opacity: b[1], lineCap: "round", lineJoin: "round", interactive: false }).addTo(g);
+          shipMap.bands.push({ layer: layer, k: b[0] });
+        });
+      }
+      var tip = "Latest" + (c.at ? ": " + fmtDateTime(Date.parse(c.at)) : "");
+      L.circle(now, { radius: accOf(c), color: "#0ca30c", weight: 1.5, fillOpacity: 0.15, interactive: false }).addTo(g);
+      // A dot that stays visible when the true-size circle is too small to see.
+      L.circleMarker(now, { radius: 6, color: "#ffffff", weight: 2, fillColor: "#0ca30c", fillOpacity: 1 }).bindTooltip(tip).addTo(g);
+    }, function () { /* map library failed to load: the text line still shows */ });
+  }
+
   function renderDevices() {
     var html, note = "";
     if (chainError) html = '<p class="muted">' + esc(chainError) + "</p>";
@@ -751,7 +874,7 @@
           '<div class="id"><b style="color:var(--text-bright);font-weight:400">' + esc(devName(d)) + "</b>" + esc(name) + "</div>" +
           '<div class="id">' + esc(d.serial ? "serial " + d.serial : "key " + shortId(d.key)) + "</div>" +
           tempHtml +
-          battHtml + gpsLine(d) +
+          battHtml +
           '<div class="m">' + (last ? (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago") + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
           '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
         "</div>";
@@ -956,6 +1079,32 @@
                     : '<p class="muted">All intervals compliant so far.</p>');
   }
 
+  // Why a board last started (readings.boot_json reset_reason), in plain words.
+  var RESET_WORDS = { power_on: "power on", brownout: "brownout", panic: "firmware crash", software: "software reset",
+    usb: "USB", power_glitch: "power glitch", task_watchdog: "watchdog", interrupt_watchdog: "watchdog",
+    other_watchdog: "watchdog", external_pin: "reset pin", cpu_lockup: "CPU lockup" };
+  /**
+   * Reading id → "restarted: <reason>" when the device's uptime at that reading
+   * is shorter than the gap since its previous reading: it started up in
+   * between. Waking from deep sleep is routine, never flagged.
+   */
+  function restartNotes(rows) {
+    var bySerial = {}, notes = {};
+    rows.forEach(function (r) { var k = normSerial(r.device_serial) || "?"; (bySerial[k] = bySerial[k] || []).push(r); });
+    Object.keys(bySerial).forEach(function (k) {
+      var rs = bySerial[k].slice().sort(function (a, b) { return msOf(a) - msOf(b); });
+      for (var i = 1; i < rs.length; i++) {
+        var b = null;
+        try { b = rs[i].boot_json ? JSON.parse(rs[i].boot_json) : null; } catch (e) { b = null; }
+        if (!b || !(b.uptime_s >= 0) || b.reset_reason === "deep_sleep") continue;
+        if (b.uptime_s * 1000 < msOf(rs[i]) - msOf(rs[i - 1])) {
+          notes[rs[i].id] = "restarted: " + (RESET_WORDS[b.reset_reason] || String(b.reset_reason || "unknown").replace(/_/g, " "));
+        }
+      }
+    });
+    return notes;
+  }
+
   var lastTableHtml = null;
   function renderTable() {
     var body, tabs = "";
@@ -979,6 +1128,7 @@
         var d = ds.filter(function (x) { return rowIsDevice(r, x); })[0];
         return d ? devName(d) : (s ? shortHex(s) : (r.device_id || "—"));
       };
+      var restarts = restartNotes(readings);
       var legacy = cur.rows.filter(function (r) { return !(r.ingest_v >= 2) && !isFault(r) && r.temp_c != null; }).length;
       body = (legacy ? '<p class="muted" style="margin-bottom:0.7rem">' + legacy +
                 " older reading(s) converted from an earlier format.</p>" : "") +
@@ -988,7 +1138,7 @@
           var t = degC(r), bad = t != null && !inRange(t);
           var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : t.toFixed(2) + "°C");
           return '<tr data-id="' + Number(r.id) + '"><td>' + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
-            "<td>" + esc(nameOf(r)) + "</td>" +
+            "<td>" + esc(nameOf(r)) + (restarts[r.id] ? ' <span class="warn">' + esc(restarts[r.id]) + "</span>" : "") + "</td>" +
             '<td class="t ' + (bad || isFault(r) ? "warn" : "") + '">' + cell + "</td>" +
             "<td>" + esc(fmtTime(r.received_at)) + "</td></tr>";
         }).join("") + "</tbody></table></div>" +
@@ -1025,6 +1175,7 @@
     renderStats();
     renderChainCard();
     renderDevices();
+    renderLocation();
     renderChart();
     renderIntervals();
     renderTable();
@@ -1049,6 +1200,7 @@
       '<div class="card" id="chartCard"></div>' +
       '<div class="card" id="intervalCard"></div>' +
       '<div class="card" id="deviceCard"></div>' +
+      '<div class="card" id="locationCard"></div>' +
       '<div class="card" id="tableCard"></div>' +
       '<div class="card" id="chainCard"></div>' +
       '<div class="actions">' +

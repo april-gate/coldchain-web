@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>April Gate | Cold chain proof for food, seafood and pharmaceuticals</title>
+  <title>April Gate | Cold chain proof for valuable cold goods</title>
   <meta name="description" content="A sealed device signs every temperature reading as it&#x27;s taken and anchors a proof to a public ledger, so shippers, buyers, carriers and insurers settle cold chain disputes on one shared proof." />
   <link rel="canonical" href="https://aprilgate.tech/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="April Gate" />
-  <meta property="og:title" content="April Gate | Cold chain proof for food, seafood and pharmaceuticals" />
+  <meta property="og:title" content="April Gate | Cold chain proof for valuable cold goods" />
   <meta property="og:description" content="A sealed device signs every temperature reading as it&#x27;s taken and anchors a proof to a public ledger, so shippers, buyers, carriers and insurers settle cold chain disputes on one shared proof." />
   <meta property="og:url" content="https://aprilgate.tech/" />
   <meta property="og:image" content="https://aprilgate.tech/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="April Gate | Cold chain proof for food, seafood and pharmaceuticals" />
+  <meta name="twitter:title" content="April Gate | Cold chain proof for valuable cold goods" />
   <meta name="twitter:description" content="A sealed device signs every temperature reading as it&#x27;s taken and anchors a proof to a public ledger, so shippers, buyers, carriers and insurers settle cold chain disputes on one shared proof." />
   <meta name="twitter:image" content="https://aprilgate.tech/og-image.png" />
   <script type="application/ld+json">
@@ -261,7 +261,8 @@
       animation: fadeUp 0.8s 0.1s ease both;
     }
 
-    .hero-title .accent-word {
+    .hero-title .accent-word,
+    .section-title .accent-word {
       color: var(--accent);
       display: block;
     }
@@ -436,11 +437,8 @@
 
     /* ── PROBLEM ── */
     .problem-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4rem;
-      align-items: center;
-      margin-top: 3rem;
+      max-width: 46rem;
+      margin-top: 2.5rem;
     }
 
     .problem-text p {
@@ -451,67 +449,6 @@
     }
 
     .problem-text strong { color: var(--text-bright); font-weight: 500; }
-
-    .problem-visual {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 2rem;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .problem-visual::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, var(--accent), transparent);
-    }
-
-    .log-entry {
-      font-family: var(--mono);
-      font-size: 1.13rem;
-      padding: 0.6rem 0;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .log-entry:last-child { border-bottom: none; }
-
-    .log-time { color: var(--text-dim); }
-    .log-value { color: var(--text-bright); }
-
-    .log-status {
-      font-size: 0.98rem;
-      padding: 0.2rem 0.5rem;
-      letter-spacing: 0.1em;
-    }
-
-    .status-ok {
-      background: rgba(79,214,255,0.1);
-      color: var(--accent);
-      border: 1px solid rgba(79,214,255,0.2);
-    }
-
-    .status-tampered {
-      background: rgba(255,59,48,0.1);
-      color: var(--danger);
-      border: 1px solid rgba(255,59,48,0.2);
-      animation: pulse-red 2s infinite;
-    }
-
-    .status-gap {
-      background: rgba(255,138,61,0.1);
-      color: var(--warn);
-      border: 1px solid rgba(255,138,61,0.2);
-    }
-
-    @keyframes pulse-red {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
-    }
 
     /* ── HOW IT WORKS ── */
     .how-bg {
@@ -528,20 +465,6 @@
       position: relative;
     }
 
-    .steps::before {
-      content: '';
-      position: absolute;
-      top: 2.5rem;
-      left: 2.5rem;
-      right: 2.5rem;
-      height: 1px;
-      background: linear-gradient(90deg,
-        var(--accent) 0%,
-        var(--accent2) 50%,
-        var(--accent) 100%);
-      opacity: 0.3;
-    }
-
     .step {
       padding: 2rem 1.5rem;
       position: relative;
@@ -549,15 +472,6 @@
     }
 
     .step:last-child { border-right: none; }
-
-    .step-number {
-      font-family: var(--mono);
-      font-size: 1.05rem;
-      color: var(--accent);
-      letter-spacing: 0.2em;
-      margin-bottom: 1rem;
-      display: block;
-    }
 
     .step-icon {
       width: 3rem;
@@ -611,6 +525,11 @@
     }
 
     .team-card:hover { border-color: var(--accent); }
+
+    /* Who it's for: three large cards, so each reader spots their own at once */
+    .who-grid .team-card { padding: 2.6rem 2.4rem; border-top: 3px solid var(--accent); }
+    .who-grid .team-name { font-size: 2.6rem; line-height: 1.05; margin-bottom: 1.1rem; }
+    .who-grid .team-bio { font-size: 1.3rem; color: var(--text); }
 
     .team-card::after {
       content: '';
@@ -824,7 +743,6 @@
 
     /* ── RESPONSIVE ── */
     @media (max-width: 768px) {
-      .problem-grid,
       .contact-inner,
       .team-grid { grid-template-columns: 1fr; }
 
@@ -894,7 +812,7 @@
         </g>
       </svg>
 
-      <div class="hero-eyebrow">Cold chain proof for food, seafood, pharmaceuticals and cold storage</div>
+      <div class="hero-eyebrow">Cold chain proof for valuable cold goods, in transit or in storage</div>
 
       <h1 class="hero-title">
         Settle cold chain disputes
@@ -944,42 +862,9 @@
         <div class="problem-text">
           <p>When a load is rejected, the temperature record usually belongs to one party, and nobody else has to accept it. So the argument isn't about the temperature. It's about whose data to trust.</p>
           <p>A national food distributor told us about $30K of frozen seafood a grocery customer threw out in June. Five months later, they were still arguing over who pays.</p>
-          <p>April Gate gives every party the same proof to check.</p>
+          <p>April Gate gives every party the same public compliance proof to check. The same alibi for every non-guilty party.</p>
         </div>
 
-        <div class="problem-visual">
-          <div style="font-family:var(--mono);font-size:1.22rem;color:var(--text-dim);letter-spacing:0.15em;margin-bottom:1rem;">
-            // TRADITIONAL LOG — MUTABLE
-          </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 08:14</span>
-            <span class="log-value">4.2°C</span>
-            <span class="log-status status-ok">OK</span>
-          </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 09:22</span>
-            <span class="log-value">4.8°C</span>
-            <span class="log-status status-ok">OK</span>
-          </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 11:05</span>
-            <span class="log-value">??°C</span>
-            <span class="log-status status-gap">GAP</span>
-          </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 14:33</span>
-            <span class="log-value">12.7°C</span>
-            <span class="log-status status-tampered">TAMPERED?</span>
-          </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 15:01</span>
-            <span class="log-value">4.1°C</span>
-            <span class="log-status status-ok">OK</span>
-          </div>
-          <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);font-family:var(--mono);font-size:1.22rem;color:var(--danger);">
-            ⚠ Who altered the 11:05 record? Nobody knows. Lawyers argue for months.
-          </div>
-        </div>
       </div>
     </div>
   </section>
@@ -992,7 +877,6 @@
 
       <div class="steps">
         <div class="step">
-          <span class="step-number">// 01</span>
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="12" cy="10" r="3"/></svg>
           </div>
@@ -1001,16 +885,14 @@
         </div>
 
         <div class="step">
-          <span class="step-number">// 02</span>
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v3M9.5 17l-2.5-3M14.5 17l2.5-3"/></svg>
           </div>
-          <div class="step-title">EVERY SENSOR COUNTS</div>
-          <p class="step-desc">A pallet can carry several sensors, and each one has to keep reporting. If any stops or reads differently, the proof shows it.</p>
+          <div class="step-title">FULL SENSOR COVERAGE</div>
+          <p class="step-desc">We place enough sensors to cover the whole load or room, as regulations require. For the most valuable cargo, we add backup sensors, so one failure leaves no blind spot.</p>
         </div>
 
         <div class="step">
-          <span class="step-number">// 03</span>
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
@@ -1019,12 +901,11 @@
         </div>
 
         <div class="step">
-          <span class="step-number">// 04</span>
           <div class="step-icon">
             <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
           </div>
           <div class="step-title">ANYONE CAN VERIFY</div>
-          <p class="step-desc">Shipper, carrier, buyer or insurer can check the same proof with one click. A changed reading shows up right away.</p>
+          <p class="step-desc">Shipper, carrier, buyer or insurer can check the same proof: get the shipment configuration from the shipper, confirm it matches what was anchored, then press Verify to see the shipment's timestamped compliance proofs.</p>
         </div>
       </div>
 
@@ -1035,20 +916,20 @@
   <section id="who">
     <div class="container">
       <div class="section-tag">Who it's for</div>
-      <h2 class="section-title">BUILT FOR FOOD FIRST</h2>
+      <h2 class="section-title">FOR ANYONE SHIPPING OR STORING<span class="accent-word">VALUABLE COLD GOODS</span></h2>
 
-      <div class="team-grid">
+      <div class="team-grid who-grid">
         <div class="team-card">
-          <div class="team-name">Food distributors and producers</div>
-          <p class="team-bio">Chilled and frozen loads, rejected-load claims and buyer disputes, settled on one shared proof.</p>
+          <div class="team-name">Food and seafood</div>
+          <p class="team-bio">Chilled and frozen loads, rejected-load claims and buyer disputes, settled on one shared proof. Traceability fields for FSMA 204 are built in.</p>
         </div>
         <div class="team-card">
-          <div class="team-name">Seafood processors and shippers</div>
-          <p class="team-bio">High-value loads with little margin for argument. Our shipment setup already includes traceability fields for FSMA 204, which applies to seafood from July 2028.</p>
+          <div class="team-name">Pharma, labs and cryogenics</div>
+          <p class="team-bio">Vaccines, biologics and cryogenic samples with strict limits, in transit or in cold rooms and lab freezers.</p>
         </div>
         <div class="team-card">
-          <div class="team-name">Pharma, labs and cold storage</div>
-          <p class="team-bio">Strict temperature limits, cold rooms and lab fridges, and claims that need evidence every party accepts.</p>
+          <div class="team-name">Insurers and logistics</div>
+          <p class="team-bio">Reefer carriers, 3PLs, distributors and cold storage, and the insurers behind their claims: one proof every party can check, instead of competing logs.</p>
         </div>
       </div>
     </div>
@@ -1057,8 +938,7 @@
   <!-- FAQ (the JSON-LD FAQPage in <head> must match this text exactly) -->
   <section class="how-bg" id="faq">
     <div class="container">
-      <div class="section-tag">FAQ</div>
-      <h2 class="section-title">QUESTIONS</h2>
+      <h2 class="section-title">FAQ</h2>
       <div class="faq-list">
         <div class="faq-item">
           <h3 class="faq-q">What does April Gate do?</h3>
