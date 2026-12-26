@@ -71,16 +71,16 @@
     .dev.batt-ok { background:var(--batt-ok-bg); }
     .dev.batt-low { background:var(--batt-low-bg); }
     .dev.batt-crit { background:var(--batt-crit-bg); }
-    .dev .loc { font-family:var(--mono); font-size:0.9rem; color:var(--text-dim); margin-top:0.35rem; }
-    .cellmap { height:150px; margin-top:0.35rem; border:1px solid var(--border); background:var(--surface); }
+    .loc { font-family:var(--mono); font-size:1rem; color:var(--text-bright); }
+    .cellmap { height:260px; margin-top:0.5rem; border:1px solid var(--border); background:var(--surface); }
     .cellmap .leaflet-control-attribution { font-size:0.68rem; }
-    /* viewer placeholder: drawn here, no tiles, nothing about where */
-    .cellmap.hidden-map { display:flex; align-items:center; justify-content:center; text-align:center; padding:0 1rem;
+    /* no map to show (viewer, or no data): a drawn grid, no tiles, nothing about where */
+    .cellmap.empty-map { display:flex; align-items:center; justify-content:center; text-align:center; padding:0 1rem;
       font-family:var(--mono); font-size:0.95rem; color:var(--text-dim);
       background-color:var(--surface);
       background-image:linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
       background-size:28px 28px; }
-    .cellmap.hidden-map span { background:var(--surface); padding:0.25rem 0.6rem; border:1px solid var(--border); }
+    .cellmap.empty-map span { background:var(--surface); padding:0.25rem 0.6rem; border:1px solid var(--border); }
     .dev .batt { font-family:var(--mono); font-size:1.02rem; color:var(--text-bright); margin:0.1rem 0 0.15rem; }
 
     .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.14rem; }
@@ -370,7 +370,7 @@
   var chainError = null;
   var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
   var deviceCell = {};    // serial → latest cell + approximate position (absent for the viewer role)
-  var deviceLocated = {}; // viewer role only: serial → true when it has a location (never where)
+  var locationAllowed = null; // after the first readings load: may this role see location?
   var BAT = null;         // /shared/battery-status.js
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
   var PS = null;          // /shared/proof-strip.js: the proof bar, shared with /verify
@@ -512,8 +512,7 @@
         var rows = j.readings || [];
         deviceCell = {};
         (j.device_cell || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceCell[k] = x; });
-        deviceLocated = {};
-        (j.device_located || []).forEach(function (s) { var k = normSerial(s); if (k) deviceLocated[k] = true; });
+        locationAllowed = Array.isArray(j.device_cell);   // absent for the viewer role
         deviceStatus = {};
         (j.device_status || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceStatus[k] = x; });
         allRows = first ? rows : rows.concat(allRows);
@@ -718,7 +717,7 @@
   // Leaflet (self-hosted, /vendor/leaflet) and OpenStreetMap tiles, loaded only
   // when a card has a located cell. A circle of the cell's accuracy, never a pin:
   // the cell's estimated position, not the device's, and not evidence.
-  var leafletReady = null, cellMaps = {};
+  var leafletReady = null;
   function loadLeaflet() {
     if (!leafletReady) leafletReady = new Promise(function (ok, fail) {
       var css = document.createElement("link");
@@ -733,50 +732,68 @@
     return leafletReady;
   }
   function fmtKm(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : Math.round(m / 50) * 50 + " m"; }
-  function cellLine(d) {
-    var c = d.serial ? deviceCell[d.serial] : null;
-    if (!c && d.serial && deviceLocated[d.serial]) {
-      return '<div class="cellmap hidden-map"><span>Map hidden for viewer accounts.</span></div>';
-    }
-    if (!c) return "";
-    var ago = c.at ? " · " + fmtDur(Math.max(0, (Date.now() - Date.parse(c.at)) / 1000)) + " ago" : "";
-    var text = c.located === null ? "Looking up the cell tower's location"
-      : !c.located ? "Cell tower location unknown"
-      : "Near a cell tower, within " + fmtKm(Math.max(c.accuracy_m || 0, 300));
-    return '<div class="loc">' + esc(text + ago) + "</div>" +
-      (c.located ? '<div class="cellmap" data-serial="' + esc(d.serial) + '"></div>' : "");
+  /**
+   * The shipment's Location card, always present. Admin/operator/staff: the
+   * latest cell position on a map, or an empty map when the shipment has no
+   * location data. Viewer role (public login): an empty map saying it's hidden;
+   * the server sends viewers no location at all.
+   */
+  function latestCell() {
+    var best = null;
+    Object.keys(deviceCell).forEach(function (k) {
+      var c = deviceCell[k];
+      if (!best || Date.parse(c.at || 0) > Date.parse(best.at || 0)) best = c;
+    });
+    return best;
   }
-  /** Put each card's map back after the card is rebuilt (the map itself is kept, never redrawn). */
-  function mountCellMaps() {
-    var slots = el("deviceCard").querySelectorAll(".cellmap[data-serial]");
-    if (!slots.length) return;
+  function emptyMap(text) { return '<div class="cellmap empty-map"><span>' + esc(text) + "</span></div>"; }
+  function renderLocation() {
+    var card = el("locationCard");
+    if (!card) return;
+    var c = locationAllowed ? latestCell() : null, body;
+    if (locationAllowed === null) body = '<p class="muted">Loading…</p>';
+    else if (!locationAllowed) body = emptyMap("Map hidden for viewer accounts.");
+    else if (!c) body = emptyMap("No location data for this shipment.");
+    else {
+      var ago = c.at ? " · " + fmtDur(Math.max(0, (Date.now() - Date.parse(c.at)) / 1000)) + " ago" : "";
+      var text = c.located === null ? "Looking up the cell tower's location"
+        : !c.located ? "Cell tower location unknown"
+        : "Near a cell tower, within " + fmtKm(Math.max(c.accuracy_m || 0, 300));
+      body = '<div class="loc">' + esc(text + ago) + "</div>" +
+        (c.located ? '<div class="cellmap" data-loc="1"></div>' : emptyMap("No map for this cell tower yet."));
+    }
+    var html = "<h2>Location</h2>" + body;
+    if (html === card._html) return;     // unchanged: keep the map as it is
+    card.innerHTML = html;
+    card._html = html;
+    if (c && c.located) mountCellMap(card.querySelector(".cellmap[data-loc]"), c);
+  }
+  /** One map for the shipment, kept across refreshes (moved into the new slot, never redrawn). */
+  var shipMap = null;
+  function mountCellMap(slot, c) {
     loadLeaflet().then(function (L) {
-      Array.prototype.forEach.call(el("deviceCard").querySelectorAll(".cellmap[data-serial]"), function (slot) {
-        var serial = slot.getAttribute("data-serial"), c = deviceCell[serial];
-        if (!c || !c.located) return;
-        var m = cellMaps[serial];
-        if (!m) {
-          var node = document.createElement("div");
-          node.style.height = "100%";
-          var map = L.map(node, { zoomControl: false, scrollWheelZoom: false, attributionControl: true });
-          map.attributionControl.setPrefix(false);
-          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18,
-            attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ' +
-              'Cell data <a href="https://opencellid.org" target="_blank" rel="noopener">OpenCelliD</a>, ' +
-              '<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>' }).addTo(map);
-          m = cellMaps[serial] = { node: node, map: map, circle: null, key: "" };
-        }
-        if (m.node.parentNode !== slot) { slot.appendChild(m.node); m.map.invalidateSize(); }
-        var key = c.lat + "," + c.lon + "," + c.accuracy_m;
-        if (m.key !== key) {
-          var r = Math.max(c.accuracy_m || 0, 300), at = L.latLng(c.lat, c.lon);
-          // Set the view first: a circle can only be measured on a map that has one.
-          m.map.fitBounds(at.toBounds(r * 2), { padding: [8, 8] });
-          if (m.circle) m.circle.remove();
-          m.circle = L.circle(at, { radius: r, color: "#0ca30c", weight: 1.5, fillOpacity: 0.15 }).addTo(m.map);
-          m.key = key;
-        }
-      });
+      if (!slot.isConnected) return;
+      if (!shipMap) {
+        var node = document.createElement("div");
+        node.style.height = "100%";
+        var map = L.map(node, { zoomControl: false, scrollWheelZoom: false, attributionControl: true });
+        map.attributionControl.setPrefix(false);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ' +
+            'Cell data <a href="https://opencellid.org" target="_blank" rel="noopener">OpenCelliD</a>, ' +
+            '<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>' }).addTo(map);
+        shipMap = { node: node, map: map, circle: null, key: "" };
+      }
+      if (shipMap.node.parentNode !== slot) { slot.appendChild(shipMap.node); shipMap.map.invalidateSize(); }
+      var key = c.lat + "," + c.lon + "," + c.accuracy_m;
+      if (shipMap.key !== key) {
+        var r = Math.max(c.accuracy_m || 0, 300), at = L.latLng(c.lat, c.lon);
+        // Set the view first: a circle can only be measured on a map that has one.
+        shipMap.map.fitBounds(at.toBounds(r * 2), { padding: [12, 12] });
+        if (shipMap.circle) shipMap.circle.remove();
+        shipMap.circle = L.circle(at, { radius: r, color: "#0ca30c", weight: 1.5, fillOpacity: 0.15 }).addTo(shipMap.map);
+        shipMap.key = key;
+      }
     }, function () { /* map library failed to load: the text line still shows */ });
   }
 
@@ -818,12 +835,10 @@
           battHtml +
           '<div class="m">' + (last ? (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago") + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
           '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
-          cellLine(d) +
         "</div>";
       }).join("") + "</div>";
     }
     el("deviceCard").innerHTML = '<h2>Devices ' + note + "</h2>" + html;
-    mountCellMaps();
   }
 
   // Shared geometry for the per-device charts and the interval strip.
@@ -1118,6 +1133,7 @@
     renderStats();
     renderChainCard();
     renderDevices();
+    renderLocation();
     renderChart();
     renderIntervals();
     renderTable();
@@ -1142,6 +1158,7 @@
       '<div class="card" id="chartCard"></div>' +
       '<div class="card" id="intervalCard"></div>' +
       '<div class="card" id="deviceCard"></div>' +
+      '<div class="card" id="locationCard"></div>' +
       '<div class="card" id="tableCard"></div>' +
       '<div class="card" id="chainCard"></div>' +
       '<div class="actions">' +

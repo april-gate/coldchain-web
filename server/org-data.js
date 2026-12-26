@@ -109,21 +109,6 @@ export async function listLatestCell(db, auth, shipmentId) {
   }));
 }
 
-/**
- * Which devices on this shipment have a location, with nothing about where:
- * for roles that may not see location (the viewer role), so the dashboard can
- * show that a map exists without showing it.
- */
-export async function listLocatedDevices(db, auth, shipmentId) {
-  const org = orgOf(auth);
-  const { results } = await db.prepare(
-    `SELECT DISTINCT t.device_serial FROM shipment_locations t
-       JOIN shipments s ON s.shipment_id = t.shipment_id AND s.org_id = ?
-      WHERE t.shipment_id = ?`
-  ).bind(org, String(shipmentId)).all();
-  return results.map((r) => r.device_serial);
-}
-
 /** Reading counts per shipment, this organization only. */
 export async function readingSummary(db, auth, limit = 100) {
   const org = orgOf(auth);
