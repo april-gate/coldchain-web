@@ -56,6 +56,8 @@
  * battery fields are used, timed at receipt (ownStatusEntry).
  */
 
+import { resolveCell } from "../../server/cell-location.js";
+
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
@@ -265,7 +267,7 @@ export async function applyDeviceStatus(db, shipmentId, list, nowSec) {
   return out;
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   // Auth: constant header check (missing key config => always 401).
   const provided = request.headers.get("X-Ingest-Key") || "";
   if (!env.INGEST_KEY || provided !== env.INGEST_KEY) {
@@ -380,6 +382,10 @@ export async function onRequestPost({ request, env }) {
     if (!listed) statusList = (Array.isArray(statusList) ? statusList : []).concat([own]);
   }
   const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, statusList, nowSec);
+
+  // Approximate position of the serving cell: looked up once per cell, after
+  // the response, so a slow provider never slows or fails ingest.
+  if (row.cell_json && typeof waitUntil === "function") waitUntil(resolveCell(env, JSON.parse(row.cell_json)));
 
   const body = { ok: true };
   if (temp.warning) body.warning = temp.warning;

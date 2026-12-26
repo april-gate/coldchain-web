@@ -71,6 +71,9 @@
     .dev.batt-ok { background:var(--batt-ok-bg); }
     .dev.batt-low { background:var(--batt-low-bg); }
     .dev.batt-crit { background:var(--batt-crit-bg); }
+    .dev .loc { font-family:var(--mono); font-size:0.9rem; color:var(--text-dim); margin-top:0.35rem; }
+    .cellmap { height:150px; margin-top:0.35rem; border:1px solid var(--border); background:var(--surface); }
+    .cellmap .leaflet-control-attribution { font-size:0.68rem; }
     .dev .batt { font-family:var(--mono); font-size:1.02rem; color:var(--text-bright); margin:0.1rem 0 0.15rem; }
 
     .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.14rem; }
@@ -359,6 +362,7 @@
   var chain = null;       // { shipment, devices[] } from devnet
   var chainError = null;
   var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
+  var deviceCell = {};    // serial → latest cell + approximate position (absent for the viewer role)
   var BAT = null;         // /shared/battery-status.js
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
   var PS = null;          // /shared/proof-strip.js: the proof bar, shared with /verify
@@ -498,6 +502,8 @@
       if (!j.ok) { telemetryError = "Could not load readings. Try again shortly."; }
       else {
         var rows = j.readings || [];
+        deviceCell = {};
+        (j.device_cell || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceCell[k] = x; });
         deviceStatus = {};
         (j.device_status || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceStatus[k] = x; });
         allRows = first ? rows : rows.concat(allRows);
@@ -698,6 +704,68 @@
     el("chainCard").innerHTML = '<h2>On-chain <span class="note">' + esc(CHAIN_NAME) + '</span></h2>' + body;
   }
 
+  // ── approximate location from the serving cell tower (admin/operator/staff) ──
+  // Leaflet (self-hosted, /vendor/leaflet) and OpenStreetMap tiles, loaded only
+  // when a card has a located cell. A circle of the cell's accuracy, never a pin:
+  // the cell's estimated position, not the device's, and not evidence.
+  var leafletReady = null, cellMaps = {};
+  function loadLeaflet() {
+    if (!leafletReady) leafletReady = new Promise(function (ok, fail) {
+      var css = document.createElement("link");
+      css.rel = "stylesheet"; css.href = "/vendor/leaflet/leaflet.css";
+      document.head.appendChild(css);
+      var js = document.createElement("script");
+      js.src = "/vendor/leaflet/leaflet.js";
+      js.onload = function () { ok(window.L); };
+      js.onerror = function () { leafletReady = null; fail(new Error("map library")); };
+      document.head.appendChild(js);
+    });
+    return leafletReady;
+  }
+  function fmtKm(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : Math.round(m / 50) * 50 + " m"; }
+  function cellLine(d) {
+    var c = d.serial ? deviceCell[d.serial] : null;
+    if (!c) return "";
+    var ago = c.at ? " · " + fmtDur(Math.max(0, (Date.now() - Date.parse(c.at)) / 1000)) + " ago" : "";
+    var text = c.located === null ? "Looking up the cell tower's location"
+      : !c.located ? "Cell tower location unknown"
+      : "Near a cell tower, within " + fmtKm(Math.max(c.accuracy_m || 0, 300));
+    return '<div class="loc">' + esc(text + ago) + "</div>" +
+      (c.located ? '<div class="cellmap" data-serial="' + esc(d.serial) + '"></div>' : "");
+  }
+  /** Put each card's map back after the card is rebuilt (the map itself is kept, never redrawn). */
+  function mountCellMaps() {
+    var slots = el("deviceCard").querySelectorAll(".cellmap[data-serial]");
+    if (!slots.length) return;
+    loadLeaflet().then(function (L) {
+      Array.prototype.forEach.call(el("deviceCard").querySelectorAll(".cellmap[data-serial]"), function (slot) {
+        var serial = slot.getAttribute("data-serial"), c = deviceCell[serial];
+        if (!c || !c.located) return;
+        var m = cellMaps[serial];
+        if (!m) {
+          var node = document.createElement("div");
+          node.style.height = "100%";
+          var map = L.map(node, { zoomControl: false, scrollWheelZoom: false, attributionControl: true });
+          map.attributionControl.setPrefix(false);
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18,
+            attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ' +
+              'Cell data <a href="https://opencellid.org" target="_blank" rel="noopener">OpenCelliD</a>, ' +
+              '<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>' }).addTo(map);
+          m = cellMaps[serial] = { node: node, map: map, circle: null, key: "" };
+        }
+        if (m.node.parentNode !== slot) { slot.appendChild(m.node); m.map.invalidateSize(); }
+        var key = c.lat + "," + c.lon + "," + c.accuracy_m;
+        if (m.key !== key) {
+          var r = Math.max(c.accuracy_m || 0, 300);
+          if (m.circle) m.circle.remove();
+          m.circle = L.circle([c.lat, c.lon], { radius: r, color: "#0ca30c", weight: 1.5, fillOpacity: 0.15 }).addTo(m.map);
+          m.map.fitBounds(m.circle.getBounds(), { padding: [8, 8] });
+          m.key = key;
+        }
+      });
+    }, function () { /* map library failed to load: the text line still shows */ });
+  }
+
   function renderDevices() {
     var html, note = "";
     if (chainError) html = '<p class="muted">' + esc(chainError) + "</p>";
@@ -736,10 +804,12 @@
           battHtml +
           '<div class="m">' + (last ? (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago") + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
           '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
+          cellLine(d) +
         "</div>";
       }).join("") + "</div>";
     }
     el("deviceCard").innerHTML = '<h2>Devices ' + note + "</h2>" + html;
+    mountCellMaps();
   }
 
   // Shared geometry for the per-device charts and the interval strip.

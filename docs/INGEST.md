@@ -135,6 +135,12 @@ not coordinates.
   verbatim in `readings.cell_json`.
 - Private like GPS: never returned with readings, never on Verify, never in
   verdicts or evidence (a backend-resolved position is not device-attested).
+- The server looks each cell up once in OpenCelliD (secret `OPENCELLID_KEY`),
+  after the response, and caches it in `cell_locations`
+  (`schema/cell_locations.sql`); a miss is retried after 3 days. The dashboard
+  shows admin/operator/staff (never the viewer role) "Near a cell tower, within
+  N km" and a small map circle, credited to OpenStreetMap and OpenCelliD
+  (CC BY-SA 4.0).
 
 ## Boot
 

@@ -79,6 +79,44 @@ export async function listDeviceStatus(db, auth, shipmentId) {
   return results;
 }
 
+/**
+ * Latest serving cell per device on this shipment, this organization only,
+ * with its cached approximate position (schema/cell_locations.sql). Only
+ * cellular uploads carry a cell. Callers must check auth.can.location first
+ * (never the viewer role). Each: { device_serial, at, rat, rsrp, cell, lat,
+ * lon, accuracy_m, located } where located is null while not yet looked up,
+ * false for a cached miss.
+ */
+export async function listLatestCell(db, auth, shipmentId) {
+  const org = orgOf(auth);
+  const { results } = await db.prepare(
+    `WITH c AS (
+       SELECT r.id, r.device_serial, r.timestamp, r.received_at, r.cell_json
+         FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
+        WHERE r.shipment_id = ? AND r.cell_json IS NOT NULL AND r.device_serial IS NOT NULL),
+     latest AS (SELECT * FROM c WHERE id IN (SELECT MAX(id) FROM c GROUP BY device_serial))
+     SELECT latest.*, l.lat, l.lon, l.accuracy_m, l.resolved_at AS cached
+       FROM latest LEFT JOIN cell_locations l
+         ON l.mcc = json_extract(latest.cell_json, '$.mcc') AND l.mnc = json_extract(latest.cell_json, '$.mnc')
+        AND l.tac = json_extract(latest.cell_json, '$.tac') AND l.cell_id = json_extract(latest.cell_json, '$.cell_id')`
+  ).bind(org, String(shipmentId)).all();
+  const out = [];
+  for (const r of results) {
+    let cell;
+    try { cell = JSON.parse(r.cell_json); } catch { continue; }
+    out.push({
+      device_serial: r.device_serial,
+      at: r.timestamp || (r.received_at ? r.received_at.replace(" ", "T") + "Z" : null),
+      rat: typeof cell.rat === "string" ? cell.rat : null,
+      rsrp: Number.isInteger(cell.rsrp) ? cell.rsrp : null,
+      cell: { mcc: cell.mcc, mnc: cell.mnc, tac: cell.tac, cell_id: cell.cell_id },
+      lat: r.lat ?? null, lon: r.lon ?? null, accuracy_m: r.accuracy_m ?? null,
+      located: r.cached == null ? null : r.lat != null,
+    });
+  }
+  return out;
+}
+
 /** Reading counts per shipment, this organization only. */
 export async function readingSummary(db, auth, limit = 100) {
   const org = orgOf(auth);

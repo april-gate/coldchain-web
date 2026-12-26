@@ -30,10 +30,11 @@ const JSON_HEADERS = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-import { listReadings, listDeviceStatus, ownedShipment } from "../../server/org-data.js";
+import { resolveCell } from "../../server/cell-location.js";
+import { listReadings, listDeviceStatus, listLatestCell, ownedShipment } from "../../server/org-data.js";
 
 /** Signed-in only, and only for this organization's shipments (public verify uses /api/monitoring). */
-export async function onRequestGet({ request, env, data }) {
+export async function onRequestGet({ request, env, data, waitUntil }) {
   const params = new URL(request.url).searchParams;
   const shipmentId = params.get("shipment_id");
   if (!shipmentId) {
@@ -63,7 +64,19 @@ export async function onRequestGet({ request, env, data }) {
     try { deviceStatus = await listDeviceStatus(env.WAITLIST_DB, data.auth, shipmentId); }
     catch (err) { console.error("D1 select (device_status) failed:", err && err.message); }
 
-    return json({ ok: true, shipment_id: shipmentId, count: results.length, readings: results, device_status: deviceStatus });
+    const body = { ok: true, shipment_id: shipmentId, count: results.length, readings: results, device_status: deviceStatus };
+    // Latest serving cell + its approximate position per device, only for
+    // roles allowed to see location (never the viewer role, whose login is
+    // public). A cell not looked up yet is resolved after the response.
+    if (data.auth.can && data.auth.can.location) {
+      try {
+        body.device_cell = await listLatestCell(env.WAITLIST_DB, data.auth, shipmentId);
+        if (typeof waitUntil === "function") {
+          for (const c of body.device_cell) if (c.located === null) waitUntil(resolveCell(env, c.cell));
+        }
+      } catch (err) { console.error("D1 select (cell) failed:", err && err.message); body.device_cell = []; }
+    }
+    return json(body);
   } catch (err) {
     console.error("D1 select (readings) failed:", err && err.message);
     return json({ ok: false, error: "Could not read telemetry." }, 500);
