@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { onRequestPost, cellJson, bootJson } from "../functions/api/ingest.js";
+import { onRequestPost, cellOf, bootJson } from "../functions/api/ingest.js";
 
 const GW = "288485385e74";
 const SHIP = "2Y42sfm1AyH2yxE4m5NrZXbgHyikZZw2L8DCX5gk8qvP";
@@ -15,7 +15,10 @@ function setup({ migrated = true } = {}) {
              proof_count INTEGER, timestamp TEXT, temp_c REAL, ingest_v INTEGER, sensor_ok INTEGER, gps_json TEXT,
              received_at TEXT, source_ip TEXT, device_identity_pub TEXT);`);
   db.exec(readFileSync("schema/device_status.sql", "utf8"));
-  if (migrated) db.exec(readFileSync("schema/readings_cell_boot_battery.sql", "utf8"));
+  if (migrated) {
+    db.exec(readFileSync("schema/readings_boot_battery.sql", "utf8"));
+    db.exec(readFileSync("schema/shipment_locations.sql", "utf8"));
+  }
   db.prepare("INSERT INTO shipments VALUES (?, 1)").run(SHIP);
   const env = { INGEST_KEY: "k", WAITLIST_DB: { prepare: (sql) => { let a = []; const st = {
     bind: (...x) => { a = x; return st; }, first: async () => db.prepare(sql).get(...a) ?? null,
@@ -34,34 +37,48 @@ const example = (over = {}) => ({
   boot: { reset_reason: "usb", uptime_s: 49210 },
   cell: CELL, ...over,
 });
-const last = (db) => ({ ...db.prepare("SELECT cell_json, boot_json, battery_pct, battery_mv, charging, temp_c FROM readings ORDER BY id DESC LIMIT 1").get() });
+const last = (db) => ({ ...db.prepare("SELECT boot_json, battery_pct, battery_mv, charging, temp_c FROM readings ORDER BY id DESC LIMIT 1").get() });
+const trail = (db) => db.prepare("SELECT device_serial, source, mcc, mnc, tac, cell_id, rat, rsrp, samples FROM shipment_locations ORDER BY id").all().map((x) => ({ ...x }));
 
-test("the example: 200, cell and boot stored verbatim, battery columns, one history row", async () => {
+test("the example: 200, cell on the shipment's trail (not the reading), boot verbatim, battery columns, one history row", async () => {
   const { db, post } = setup();
   assert.equal((await post(example())).status, 200);
   const r = last(db);
-  assert.deepEqual(JSON.parse(r.cell_json), CELL);
+  assert.equal("cell_json" in r, false);
+  assert.deepEqual(trail(db), [{ device_serial: GW, source: "cell", mcc: 310, mnc: 410, tac: 18971, cell_id: 12345678,
+    rat: "LTE CAT-M1", rsrp: -95, samples: 1 }]);
   assert.deepEqual(JSON.parse(r.boot_json), { reset_reason: "usb", uptime_s: 49210 });
   assert.deepEqual([r.battery_pct, r.battery_mv, r.charging], [86, 3990, 0]);
   assert.deepEqual(db.prepare("SELECT device_serial, battery_pct, battery_mv, charging, status_at FROM device_status_history").all().map((x) => ({ ...x })),
     [{ device_serial: GW, battery_pct: 86, battery_mv: 3990, charging: 0, status_at: 1798238852 }]);
 });
 
-test("over WiFi (no cell): 200, cell_json NULL", async () => {
+test("over WiFi (no cell): 200, nothing on the trail", async () => {
   const { db, post } = setup();
   const { cell, ...wifi } = example();
   assert.equal((await post(wifi)).status, 200);
-  assert.equal(last(db).cell_json, null);
+  assert.deepEqual(trail(db), []);
+});
+
+test("the trail: same cell extends the row, a new cell starts one", async () => {
+  const { db, post } = setup();
+  await post(example());
+  await post(example({ cell: { ...CELL, rsrp: -101 } }));
+  await post(example({ cell: { ...CELL, cell_id: 12345679 } }));
+  await post(example({ cell: undefined }));                          // WiFi: no change
+  await post(example());                                             // back on the first cell: a new stretch
+  assert.deepEqual(trail(db).map((t) => [t.cell_id, t.samples, t.rsrp]),
+    [[12345678, 2, -101], [12345679, 1, -95], [12345678, 1, -95]]);
 });
 
 test("a malformed cell is dropped, the reading kept", async () => {
   const { db, post } = setup();
   for (const bad of [{ ...CELL, cell_id: 0 }, { ...CELL, tac: 70000 }, { ...CELL, mcc: 0 }, { ...CELL, rsrp: 5 }, "310-410", [1]]) {
     assert.equal((await post(example({ cell: bad }))).status, 200, JSON.stringify(bad));
-    assert.equal(last(db).cell_json, null, JSON.stringify(bad));
     assert.equal(last(db).temp_c, -5.12);
   }
-  assert.equal(cellJson({ ...CELL, rsrp: undefined }) !== null, true, "rsrp is optional");
+  assert.deepEqual(trail(db), [], "no malformed cell on the trail");
+  assert.equal(cellOf({ ...CELL, rsrp: undefined }) !== null, true, "rsrp is optional");
   assert.equal(bootJson({ reset_reason: "", uptime_s: 1 }), null);
   assert.equal(bootJson({ reset_reason: "panic", uptime_s: -1 }), null);
 });
@@ -81,7 +98,7 @@ test("unknown battery (255 / 0) is stored as NULL", async () => {
   assert.deepEqual([r.battery_pct, r.battery_mv, r.charging], [null, null, null]);
 });
 
-test("before the migration: readings still stored (no cell/boot/battery columns, no history table)", async () => {
+test("before the migration: readings still stored (no boot/battery columns, no history or location tables)", async () => {
   const { db, post } = setup({ migrated: false });
   assert.equal((await post(example())).status, 200);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM readings").get().n, 1);

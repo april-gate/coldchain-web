@@ -1,15 +1,11 @@
--- April Gate — cell, boot and battery on every reading, plus battery history.
+-- April Gate — boot reason and battery on every reading, plus battery history.
 -- Binding: WAITLIST_DB. Non-destructive: adds nullable columns and one table.
 -- Apply ONCE (ALTER TABLE ADD COLUMN is not idempotent; a second run fails on
 -- the first ALTER and changes nothing):
---   npx wrangler d1 execute aprilgate-waitlist --file=./schema/readings_cell_boot_battery.sql --remote
+--   npx wrangler d1 execute aprilgate-waitlist --file=./schema/readings_boot_battery.sql --remote
 --
--- readings.cell_json   the serving LTE cell when the reading was SENT over
---                      cellular, verbatim (rat, mcc, mnc, tac, cell_id, rsrp).
---                      An identity, not coordinates. NULL = sent over WiFi,
---                      backlogged, or the cell was malformed (dropped, the
---                      reading kept). Location-like: never on /verify, never
---                      in reading rows sent to the browser, never evidence.
+-- Location (the serving cell) is NOT on readings: it is the shipment's, kept
+-- in shipment_locations (schema/shipment_locations.sql).
 -- readings.boot_json   { reset_reason, uptime_s }: why/when the board last started.
 -- readings.battery_*   the uploading device's own battery at this reading
 --                      (top-level fields; 255 / 0 unknowns stored as NULL).
@@ -19,7 +15,6 @@
 -- is ignored. device_status (latest only) stays as the dashboard's source.
 -- About 100 rows/day/device at a 15-minute interval.
 
-ALTER TABLE readings ADD COLUMN cell_json TEXT;
 ALTER TABLE readings ADD COLUMN boot_json TEXT;
 ALTER TABLE readings ADD COLUMN battery_pct INTEGER;
 ALTER TABLE readings ADD COLUMN battery_mv INTEGER;

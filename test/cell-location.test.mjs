@@ -13,8 +13,8 @@ function setup() {
              proof_count INTEGER, timestamp TEXT, temp_c REAL, ingest_v INTEGER, sensor_ok INTEGER, gps_json TEXT,
              received_at TEXT, source_ip TEXT, device_identity_pub TEXT);`);
   db.exec(readFileSync("schema/device_status.sql", "utf8"));
-  db.exec(readFileSync("schema/readings_cell_boot_battery.sql", "utf8"));
-  db.exec(readFileSync("schema/cell_locations.sql", "utf8"));
+  db.exec(readFileSync("schema/readings_boot_battery.sql", "utf8"));
+  db.exec(readFileSync("schema/shipment_locations.sql", "utf8"));
   db.exec("INSERT INTO shipments VALUES ('S', 1, 'x', 'devnet'), ('OTHER', 2, 'x', 'devnet')");
   const wrap = { prepare: (sql) => { let a = []; const st = {
     bind: (...x) => { a = x; return st; }, first: async () => db.prepare(sql).get(...a) ?? null,
@@ -51,9 +51,12 @@ test("not found is cached as a miss; key or quota errors are not cached", async 
 
 test("/api/readings: latest cell + position for admin/operator/staff, never the viewer or reading rows", async () => {
   const { db, env } = setup();
-  const ins = (ship, serial, cell, at) => db.prepare(
-    "INSERT INTO readings (shipment_id, device_serial, temp_c, ingest_v, sensor_ok, cell_json, timestamp) VALUES (?, ?, -18, 2, 1, ?, ?)"
-  ).run(ship, serial, cell ? JSON.stringify(cell) : null, at);
+  const ins = (ship, serial, cell, at) => {
+    db.prepare("INSERT INTO readings (shipment_id, device_serial, temp_c, ingest_v, sensor_ok, timestamp) VALUES (?, ?, -18, 2, 1, ?)").run(ship, serial, at);
+    if (cell) db.prepare(`INSERT INTO shipment_locations (shipment_id, device_serial, source, mcc, mnc, tac, cell_id, rat, rsrp, first_seen_at, last_seen_at)
+      VALUES (?, ?, 'cell', ?, ?, ?, ?, ?, ?, ?, ?)`).run(ship, serial, cell.mcc, cell.mnc, cell.tac, cell.cell_id, cell.rat, cell.rsrp,
+      at.replace("T", " ").replace("Z", ""), at.replace("T", " ").replace("Z", ""));
+  };
   ins("S", "288485385e74", { ...CELL, cell_id: 1 }, "2026-12-25T20:00:00Z");
   ins("S", "288485385e74", CELL, "2026-12-25T21:00:00Z");
   ins("S", "288485385e74", null, "2026-12-25T22:00:00Z");            // later WiFi reading: last cell still shown
@@ -70,7 +73,7 @@ test("/api/readings: latest cell + position for admin/operator/staff, never the 
     assert.equal(j.device_cell.length, 1, roles[0]);
     const c = j.device_cell[0];
     assert.deepEqual([c.device_serial, c.lat, c.lon, c.accuracy_m, c.located, c.at], ["288485385e74", 41.88, -87.62, 1695, true, "2026-12-25T21:00:00Z"]);
-    assert.ok(j.readings.every((r) => !("cell_json" in r) && !("gps_json" in r)));
+    assert.ok(j.readings.every((r) => !("gps_json" in r)));
   }
   const viewer = await get(["viewer"]);
   assert.equal(viewer.ok, true);

@@ -90,20 +90,52 @@ export function gpsJson(v) {
 }
 
 /**
- * The serving LTE cell (cellular readings only) as JSON text, or null. A
+ * The serving LTE cell (cellular readings only), validated, or null. A
  * malformed cell is dropped, never a 400: a bad location hint must not cost a
- * temperature. An identity, not coordinates (schema/readings_cell_boot_battery.sql).
+ * temperature. An identity, not coordinates.
  */
-const CELL_MAX_CHARS = 512;
-export function cellJson(v) {
+export function cellOf(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const inRange = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
   if (!inRange(v.mcc, 1, 999) || !inRange(v.mnc, 0, 999) || !inRange(v.tac, 0, 65535) ||
       !inRange(v.cell_id, 1, 268435455)) return null;
   if (v.rsrp !== undefined && v.rsrp !== null && !inRange(v.rsrp, -160, 0)) return null;
   if (v.rat !== undefined && v.rat !== null && !(typeof v.rat === "string" && v.rat.length <= 24)) return null;
-  const s = JSON.stringify(v);
-  return s.length <= CELL_MAX_CHARS ? s : null;
+  return { mcc: v.mcc, mnc: v.mnc, tac: v.tac, cell_id: v.cell_id,
+    rat: typeof v.rat === "string" ? v.rat : null, rsrp: Number.isInteger(v.rsrp) ? v.rsrp : null };
+}
+
+/**
+ * The shipment's location trail (schema/shipment_locations.sql): the same
+ * reporter on the same cell as the shipment's latest row extends that row;
+ * anything else starts a new one. Never throws: location must not cost a reading.
+ */
+export async function recordLocation(db, shipmentId, serial, cell) {
+  if (!cell || !serial) return false;
+  try {
+    const last = await db.prepare(
+      `SELECT id, device_serial, mcc, mnc, tac, cell_id FROM shipment_locations
+        WHERE shipment_id = ? AND source = 'cell' ORDER BY id DESC LIMIT 1`
+    ).bind(shipmentId).first();
+    const same = last && last.device_serial === serial && last.mcc === cell.mcc && last.mnc === cell.mnc &&
+      last.tac === cell.tac && last.cell_id === cell.cell_id;
+    if (same) {
+      await db.prepare(
+        `UPDATE shipment_locations SET last_seen_at = datetime('now'), samples = samples + 1,
+           rsrp = ?, rat = COALESCE(?, rat) WHERE id = ?`
+      ).bind(cell.rsrp, cell.rat, last.id).run();
+    } else {
+      await db.prepare(
+        `INSERT INTO shipment_locations (shipment_id, device_serial, source, mcc, mnc, tac, cell_id, rat, rsrp,
+           first_seen_at, last_seen_at, samples)
+         VALUES (?, ?, 'cell', ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 1)`
+      ).bind(shipmentId, serial, cell.mcc, cell.mnc, cell.tac, cell.cell_id, cell.rat, cell.rsrp).run();
+    }
+    return true;
+  } catch (err) {
+    console.error("[ingest] shipment_locations write failed:", err && err.message);
+    return false;
+  }
 }
 
 /** { reset_reason, uptime_s } as JSON text, or null when absent or malformed. */
@@ -323,7 +355,6 @@ export async function onRequestPost({ request, env, waitUntil }) {
     ingest_v:      temp.ingest_v,
     sensor_ok:     temp.sensor_ok,
     gps_json:      gpsJson(data.gps),
-    cell_json:     cellJson(data.cell),
     boot_json:     bootJson(data.boot),
     ...ownBattery(data),
     source_ip:     request.headers.get("CF-Connecting-IP") || "",
@@ -347,13 +378,13 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
 
   // Newest schema first; older column sets let this code run before its
-  // migration (schema/readings_cell_boot_battery.sql, readings_device_identity.sql)
+  // migration (schema/readings_boot_battery.sql, readings_device_identity.sql)
   // without losing the reading.
   const base = { shipment_id: row.shipment_id, device_id: row.device_id, device_serial: row.device_serial,
     proof_count: row.proof_count, timestamp: row.timestamp, temp_c: row.temp_c, ingest_v: row.ingest_v,
     sensor_ok: row.sensor_ok, gps_json: row.gps_json, source_ip: row.source_ip };
   const withKey = { ...base, device_identity_pub: identityPub };
-  const full = { ...withKey, cell_json: row.cell_json, boot_json: row.boot_json,
+  const full = { ...withKey, boot_json: row.boot_json,
     battery_pct: row.battery_pct, battery_mv: row.battery_mv, charging: row.charging };
   try {
     for (const [n, cols] of [full, withKey, base].entries()) {
@@ -383,9 +414,13 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
   const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, statusList, nowSec);
 
-  // Approximate position of the serving cell: looked up once per cell, after
+  // Where the shipment is: the serving cell joins its location trail (never the
+  // reading row), and the cell's approximate position is looked up once, after
   // the response, so a slow provider never slows or fails ingest.
-  if (row.cell_json && typeof waitUntil === "function") waitUntil(resolveCell(env, JSON.parse(row.cell_json)));
+  const cell = cellOf(data.cell);
+  if (cell && await recordLocation(env.WAITLIST_DB, shipmentId, row.device_serial, cell) && typeof waitUntil === "function") {
+    waitUntil(resolveCell(env, cell));
+  }
 
   const body = { ok: true };
   if (temp.warning) body.warning = temp.warning;

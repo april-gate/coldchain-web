@@ -131,13 +131,18 @@ not coordinates.
 - Present only on readings sent over cellular. Absent = sent over WiFi, or a
   backlogged reading sent later (never stamped with a cell it wasn't taken in).
 - Never a placeholder: leave `cell` out rather than send zeros.
-- A malformed `cell` is dropped, never a 400; the reading is stored. Stored
-  verbatim in `readings.cell_json`.
+- A malformed `cell` is dropped, never a 400; the reading is stored.
+- The cell is the shipment's location, not the reading's: it goes to the
+  shipment's location trail, `shipment_locations`
+  (`schema/shipment_locations.sql`), never to `readings`. One row per stretch
+  on the same cell (first seen, last seen, samples), so the rows in order are
+  the route. No route alerts yet: the trail is kept and the latest position
+  is shown.
 - Private like GPS: never returned with readings, never on Verify, never in
   verdicts or evidence (a backend-resolved position is not device-attested).
 - The server looks each cell up once in OpenCelliD (secret `OPENCELLID_KEY`),
   after the response, and caches it in `cell_locations`
-  (`schema/cell_locations.sql`); a miss is retried after 3 days. The dashboard
+  (`schema/shipment_locations.sql`); a miss is retried after 3 days. The dashboard
   shows admin/operator/staff (never the viewer role) "Near a cell tower, within
   N km" and a small map circle, credited to OpenStreetMap and OpenCelliD
   (CC BY-SA 4.0).

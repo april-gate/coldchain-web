@@ -11,7 +11,7 @@
 export const MISS_RETRY_DAYS = 3;
 const PROVIDER = "opencellid";
 
-/** The cell object stored in readings.cell_json → its four ids, or null. */
+/** A cell (from ingest or shipment_locations) → its four ids, or null. */
 export function cellIds(cell) {
   if (!cell || typeof cell !== "object") return null;
   const { mcc, mnc, tac, cell_id } = cell;

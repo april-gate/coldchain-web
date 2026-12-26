@@ -59,9 +59,9 @@ export async function listReadings(db, auth, shipmentId, { order = "DESC", limit
   ).bind(org, String(shipmentId), afterId, limit).all();
   // device_identity_pub: the key the device had when the reading arrived
   // (schema/readings_device_identity.sql). boot_json: why/when the board last
-  // started (schema/readings_cell_boot_battery.sql). Neither is location:
-  // gps_json and cell_json are never selected here. Older column sets keep the
-  // dashboard working before a migration.
+  // started (schema/readings_boot_battery.sql). Neither is location:
+  // gps_json is never selected here, and the cell lives in shipment_locations.
+  // Older column sets keep the dashboard working before a migration.
   for (const extra of [", r.device_identity_pub, r.boot_json", ", r.device_identity_pub", ""]) {
     try { return (await query(extra)).results; }
     catch (err) { if (!extra || !/no such column/i.test(String(err && err.message))) throw err; }
@@ -80,41 +80,33 @@ export async function listDeviceStatus(db, auth, shipmentId) {
 }
 
 /**
- * Latest serving cell per device on this shipment, this organization only,
- * with its cached approximate position (schema/cell_locations.sql). Only
- * cellular uploads carry a cell. Callers must check auth.can.location first
- * (never the viewer role). Each: { device_serial, at, rat, rsrp, cell, lat,
- * lon, accuracy_m, located } where located is null while not yet looked up,
- * false for a cached miss.
+ * Latest location per reporting device on this shipment, this organization
+ * only, from the shipment's location trail (schema/shipment_locations.sql)
+ * with the cell's cached approximate position. Callers must check
+ * auth.can.location first (never the viewer role). Each: { device_serial, at,
+ * rat, rsrp, cell, lat, lon, accuracy_m, located } where located is null while
+ * the cell isn't looked up yet, false for a cached miss.
  */
 export async function listLatestCell(db, auth, shipmentId) {
   const org = orgOf(auth);
   const { results } = await db.prepare(
-    `WITH c AS (
-       SELECT r.id, r.device_serial, r.timestamp, r.received_at, r.cell_json
-         FROM readings r JOIN shipments s ON s.shipment_id = r.shipment_id AND s.org_id = ?
-        WHERE r.shipment_id = ? AND r.cell_json IS NOT NULL AND r.device_serial IS NOT NULL),
-     latest AS (SELECT * FROM c WHERE id IN (SELECT MAX(id) FROM c GROUP BY device_serial))
-     SELECT latest.*, l.lat, l.lon, l.accuracy_m, l.resolved_at AS cached
-       FROM latest LEFT JOIN cell_locations l
-         ON l.mcc = json_extract(latest.cell_json, '$.mcc') AND l.mnc = json_extract(latest.cell_json, '$.mnc')
-        AND l.tac = json_extract(latest.cell_json, '$.tac') AND l.cell_id = json_extract(latest.cell_json, '$.cell_id')`
-  ).bind(org, String(shipmentId)).all();
-  const out = [];
-  for (const r of results) {
-    let cell;
-    try { cell = JSON.parse(r.cell_json); } catch { continue; }
-    out.push({
-      device_serial: r.device_serial,
-      at: r.timestamp || (r.received_at ? r.received_at.replace(" ", "T") + "Z" : null),
-      rat: typeof cell.rat === "string" ? cell.rat : null,
-      rsrp: Number.isInteger(cell.rsrp) ? cell.rsrp : null,
-      cell: { mcc: cell.mcc, mnc: cell.mnc, tac: cell.tac, cell_id: cell.cell_id },
-      lat: r.lat ?? null, lon: r.lon ?? null, accuracy_m: r.accuracy_m ?? null,
-      located: r.cached == null ? null : r.lat != null,
-    });
-  }
-  return out;
+    `SELECT t.device_serial, t.mcc, t.mnc, t.tac, t.cell_id, t.rat, t.rsrp, t.last_seen_at,
+            l.lat, l.lon, l.accuracy_m, l.resolved_at AS cached
+       FROM shipment_locations t
+       JOIN shipments s ON s.shipment_id = t.shipment_id AND s.org_id = ?
+       LEFT JOIN cell_locations l ON l.mcc = t.mcc AND l.mnc = t.mnc AND l.tac = t.tac AND l.cell_id = t.cell_id
+      WHERE t.shipment_id = ? AND t.source = 'cell'
+        AND t.id IN (SELECT MAX(id) FROM shipment_locations WHERE shipment_id = ? AND source = 'cell' GROUP BY device_serial)`
+  ).bind(org, String(shipmentId), String(shipmentId)).all();
+  return results.map((r) => ({
+    device_serial: r.device_serial,
+    at: r.last_seen_at ? r.last_seen_at.replace(" ", "T") + "Z" : null,
+    rat: r.rat ?? null,
+    rsrp: r.rsrp ?? null,
+    cell: { mcc: r.mcc, mnc: r.mnc, tac: r.tac, cell_id: r.cell_id, rat: r.rat ?? null },
+    lat: r.lat ?? null, lon: r.lon ?? null, accuracy_m: r.accuracy_m ?? null,
+    located: r.cached == null ? null : r.lat != null,
+  }));
 }
 
 /** Reading counts per shipment, this organization only. */
