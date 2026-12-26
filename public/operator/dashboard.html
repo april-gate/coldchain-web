@@ -371,6 +371,7 @@
   var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
   var deviceCell = {};    // serial → latest cell + approximate position (absent for the viewer role)
   var locationAllowed = null; // after the first readings load: may this role see location?
+  var route = [];         // shipment's location trail, oldest first (absent for the viewer role)
   var BAT = null;         // /shared/battery-status.js
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
   var PS = null;          // /shared/proof-strip.js: the proof bar, shared with /verify
@@ -513,6 +514,7 @@
         deviceCell = {};
         (j.device_cell || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceCell[k] = x; });
         locationAllowed = Array.isArray(j.device_cell);   // absent for the viewer role
+        route = j.route || [];
         deviceStatus = {};
         (j.device_status || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceStatus[k] = x; });
         allRows = first ? rows : rows.concat(allRows);
@@ -763,16 +765,22 @@
         (c.located ? '<div class="cellmap" data-loc="1"></div>' : emptyMap("No map for this cell tower yet."));
     }
     var html = "<h2>Location</h2>" + body;
-    if (html === card._html) return;     // unchanged: keep the map as it is
-    card.innerHTML = html;
-    card._html = html;
+    if (html !== card._html) { card.innerHTML = html; card._html = html; }
     if (c && c.located) mountCellMap(card.querySelector(".cellmap[data-loc]"), c);
   }
-  /** One map for the shipment, kept across refreshes (moved into the new slot, never redrawn). */
-  var shipMap = null;
+  /**
+   * One map for the shipment, kept across refreshes (moved into the new slot,
+   * never redrawn unless the route changes). The route is drawn as fuzzily as
+   * it is known: a wide soft blue band through the cells, each earlier cell as
+   * a faint circle of its true accuracy, the current one in green. The zoom is
+   * capped so the band is about as wide on the ground as a cell's accuracy:
+   * the drawing never looks more precise than the data.
+   */
+  var shipMap = null, ROUTE_BLUE = "#4a8cff", BAND_PX = 18;
+  function metersPerPixel(lat, zoom) { return 156543.03 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoom); }
   function mountCellMap(slot, c) {
     loadLeaflet().then(function (L) {
-      if (!slot.isConnected) return;
+      if (!slot || !slot.isConnected) return;
       if (!shipMap) {
         var node = document.createElement("div");
         node.style.height = "100%";
@@ -782,18 +790,52 @@
           attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · ' +
             'Cell data <a href="https://opencellid.org" target="_blank" rel="noopener">OpenCelliD</a>, ' +
             '<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>' }).addTo(map);
-        shipMap = { node: node, map: map, circle: null, key: "" };
+        shipMap = { node: node, map: map, layers: L.layerGroup().addTo(map), bands: [], acc: 1000, key: "" };
+        // Keep the band about one accuracy wide whatever the zoom.
+        map.on("zoomend", function () {
+          var px = Math.max(6, Math.min(60, shipMap.acc / metersPerPixel(map.getCenter().lat, map.getZoom())));
+          shipMap.bands.forEach(function (b) { b.layer.setStyle({ weight: px * b.k }); });
+        });
       }
       if (shipMap.node.parentNode !== slot) { slot.appendChild(shipMap.node); shipMap.map.invalidateSize(); }
-      var key = c.lat + "," + c.lon + "," + c.accuracy_m;
-      if (shipMap.key !== key) {
-        var r = Math.max(c.accuracy_m || 0, 300), at = L.latLng(c.lat, c.lon);
-        // Set the view first: a circle can only be measured on a map that has one.
-        shipMap.map.fitBounds(at.toBounds(r * 2), { padding: [12, 12] });
-        if (shipMap.circle) shipMap.circle.remove();
-        shipMap.circle = L.circle(at, { radius: r, color: "#0ca30c", weight: 1.5, fillOpacity: 0.15 }).addTo(shipMap.map);
-        shipMap.key = key;
+
+      var stops = route.filter(function (p) { return p.lat != null && p.lon != null; });
+      var key = JSON.stringify([c.lat, c.lon, c.accuracy_m, stops.map(function (p) { return [p.lat, p.lon, p.to]; })]);
+      if (shipMap.key === key) return;
+      shipMap.key = key;
+
+      var accOf = function (p) { return Math.max(p.accuracy_m || 0, 300); };
+      var accs = stops.map(accOf).concat([accOf(c)]).sort(function (a, b) { return a - b; });
+      shipMap.acc = accs[Math.floor(accs.length / 2)];
+      var now = L.latLng(c.lat, c.lon), bounds = now.toBounds(accOf(c) * 2);
+      stops.forEach(function (p) { bounds.extend(L.latLng(p.lat, p.lon).toBounds(accOf(p) * 2)); });
+      // Set the view first (a circle can only be measured on a map that has
+      // one), zoomed out far enough that BAND_PX on screen ≈ one accuracy.
+      var zCap = Math.floor(Math.log(156543.03 * Math.cos(c.lat * Math.PI / 180) * BAND_PX / shipMap.acc) / Math.LN2);
+      shipMap.map.fitBounds(bounds, { padding: [28, 28], maxZoom: Math.max(3, Math.min(16, zCap)) });
+
+      var g = shipMap.layers;
+      g.clearLayers();
+      shipMap.bands = [];
+      stops.forEach(function (p) {
+        var here = p.lat === c.lat && p.lon === c.lon && p === stops[stops.length - 1];
+        if (here) return;
+        L.circle([p.lat, p.lon], { radius: accOf(p), stroke: false, fillColor: ROUTE_BLUE, fillOpacity: 0.12 })
+          .bindTooltip(fmtDateTime(Date.parse(p.from)) + " to " + fmtDateTime(Date.parse(p.to))).addTo(g);
+      });
+      var line = stops.map(function (p) { return [p.lat, p.lon]; });
+      if (!line.length || line[line.length - 1][0] !== c.lat || line[line.length - 1][1] !== c.lon) line.push([c.lat, c.lon]);
+      if (line.length > 1) {
+        var px = Math.max(6, Math.min(60, shipMap.acc / metersPerPixel(shipMap.map.getCenter().lat, shipMap.map.getZoom())));
+        [[1.7, 0.12], [1, 0.25]].forEach(function (b) {        // soft edge, then the band
+          var layer = L.polyline(line, { color: ROUTE_BLUE, weight: px * b[0], opacity: b[1], lineCap: "round", lineJoin: "round", interactive: false }).addTo(g);
+          shipMap.bands.push({ layer: layer, k: b[0] });
+        });
       }
+      var tip = "Latest" + (c.at ? ": " + fmtDateTime(Date.parse(c.at)) : "");
+      L.circle(now, { radius: accOf(c), color: "#0ca30c", weight: 1.5, fillOpacity: 0.15, interactive: false }).addTo(g);
+      // A dot that stays visible when the true-size circle is too small to see.
+      L.circleMarker(now, { radius: 6, color: "#ffffff", weight: 2, fillColor: "#0ca30c", fillOpacity: 1 }).bindTooltip(tip).addTo(g);
     }, function () { /* map library failed to load: the text line still shows */ });
   }
 

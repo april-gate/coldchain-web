@@ -109,6 +109,30 @@ export async function listLatestCell(db, auth, shipmentId) {
   }));
 }
 
+/**
+ * The shipment's route: every stretch on its location trail, oldest first,
+ * with the cell's cached position (null while unknown). Same access rule as
+ * listLatestCell (auth.can.location; never the viewer role). Capped at the
+ * newest ROUTE_MAX stretches.
+ */
+const ROUTE_MAX = 500;
+export async function listRoute(db, auth, shipmentId) {
+  const org = orgOf(auth);
+  const { results } = await db.prepare(
+    `SELECT * FROM (
+       SELECT t.id, t.first_seen_at, t.last_seen_at, t.samples, l.lat, l.lon, l.accuracy_m
+         FROM shipment_locations t
+         JOIN shipments s ON s.shipment_id = t.shipment_id AND s.org_id = ?
+         LEFT JOIN cell_locations l ON l.mcc = t.mcc AND l.mnc = t.mnc AND l.tac = t.tac AND l.cell_id = t.cell_id
+        WHERE t.shipment_id = ? AND t.source = 'cell'
+        ORDER BY t.id DESC LIMIT ?)
+     ORDER BY id ASC`
+  ).bind(org, String(shipmentId), ROUTE_MAX).all();
+  const iso = (t) => (t ? t.replace(" ", "T") + "Z" : null);
+  return results.map((r) => ({ from: iso(r.first_seen_at), to: iso(r.last_seen_at), samples: r.samples,
+    lat: r.lat ?? null, lon: r.lon ?? null, accuracy_m: r.accuracy_m ?? null }));
+}
+
 /** Reading counts per shipment, this organization only. */
 export async function readingSummary(db, auth, limit = 100) {
   const org = orgOf(auth);

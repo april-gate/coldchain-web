@@ -31,7 +31,7 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
 import { resolveCell } from "../../server/cell-location.js";
-import { listReadings, listDeviceStatus, listLatestCell, ownedShipment } from "../../server/org-data.js";
+import { listReadings, listDeviceStatus, listLatestCell, listRoute, ownedShipment } from "../../server/org-data.js";
 
 /** Signed-in only, and only for this organization's shipments (public verify uses /api/monitoring). */
 export async function onRequestGet({ request, env, data, waitUntil }) {
@@ -75,6 +75,8 @@ export async function onRequestGet({ request, env, data, waitUntil }) {
           for (const c of body.device_cell) if (c.located === null) waitUntil(resolveCell(env, c.cell));
         }
       } catch (err) { console.error("D1 select (cell) failed:", err && err.message); body.device_cell = []; }
+      try { body.route = await listRoute(env.WAITLIST_DB, data.auth, shipmentId); }
+      catch (err) { console.error("D1 select (route) failed:", err && err.message); body.route = []; }
     }
     return json(body);
   } catch (err) {

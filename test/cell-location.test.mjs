@@ -74,10 +74,13 @@ test("/api/readings: latest cell + position for admin/operator/staff, never the 
     const c = j.device_cell[0];
     assert.deepEqual([c.device_serial, c.lat, c.lon, c.accuracy_m, c.located, c.at], ["288485385e74", 41.88, -87.62, 1695, true, "2026-12-25T21:00:00Z"]);
     assert.ok(j.readings.every((r) => !("gps_json" in r)));
+    assert.deepEqual(j.route.map((p) => [p.from, p.lat, p.accuracy_m]),
+      [["2026-12-25T20:00:00Z", null, null], ["2026-12-25T21:00:00Z", 41.88, 1695]], "route: oldest first, unknown cells without a position");
   }
   const viewer = await get(["viewer"]);
   assert.equal(viewer.ok, true);
   assert.equal("device_cell" in viewer, false, "the viewer role (public login) gets no location");
+  assert.equal("route" in viewer, false, "nor the route");
   const raw = JSON.stringify(viewer);
   for (const leak of ["41.88", "-87.62", "12345678", "18971", "lat", "lon", "cell_id", "rsrp"]) assert.ok(!raw.includes(leak), "viewer response leaks " + leak);
 
