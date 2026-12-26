@@ -274,15 +274,6 @@ export async function applyDeviceStatus(db, shipmentId, list, nowSec) {
          WHERE excluded.battery_at > device_status.battery_at`
       ).bind(shipmentId, s.serial, s.battery_pct, s.battery_mv, s.charging, s.status_at).run();
       out.accepted++;
-      // History: every entry, once (a repeat of the same status_at is ignored).
-      // Its own try: a missing table must not stop the latest-status writes.
-      try {
-        await db.prepare(
-          `INSERT OR IGNORE INTO device_status_history
-             (shipment_id, device_serial, battery_pct, battery_mv, charging, status_at)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        ).bind(shipmentId, s.serial, s.battery_pct, s.battery_mv, s.charging, s.status_at).run();
-      } catch (err) { console.error("[ingest] device_status_history write failed:", err && err.message); }
     }
   } catch (err) {
     console.error("[ingest] device_status write failed:", err && err.message);
@@ -400,7 +391,7 @@ async function ingest({ request, env, waitUntil }, raw) {
   }
 
   // Newest schema first; older column sets let this code run before its
-  // migration (schema/readings_boot_battery.sql, readings_device_identity.sql)
+  // migration (schema/readings_boot.sql, readings_device_identity.sql)
   // without losing the reading.
   const base = { shipment_id: row.shipment_id, device_id: row.device_id, device_serial: row.device_serial,
     proof_count: row.proof_count, timestamp: row.timestamp, temp_c: row.temp_c, ingest_v: row.ingest_v,

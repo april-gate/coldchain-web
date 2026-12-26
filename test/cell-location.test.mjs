@@ -13,7 +13,7 @@ function setup() {
              proof_count INTEGER, timestamp TEXT, temp_c REAL, ingest_v INTEGER, sensor_ok INTEGER, gps_json TEXT,
              received_at TEXT, source_ip TEXT, device_identity_pub TEXT);`);
   db.exec(readFileSync("schema/device_status.sql", "utf8"));
-  db.exec(readFileSync("schema/readings_boot_battery.sql", "utf8"));
+  db.exec(readFileSync("schema/readings_boot.sql", "utf8"));
   db.exec(readFileSync("schema/shipment_locations.sql", "utf8"));
   db.exec("INSERT INTO shipments VALUES ('S', 1, 'x', 'devnet'), ('OTHER', 2, 'x', 'devnet')");
   const wrap = { prepare: (sql) => { let a = []; const st = {

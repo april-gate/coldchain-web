@@ -46,7 +46,7 @@ Pages secret (`npx wrangler pages secret put INGEST_KEY`). It is never committed
 | `gps` | no | object, ≤1 KB as JSON | See [GPS](#gps). Absent from `no-gps` builds. |
 | `cell` | cellular readings only | object | Serving LTE cell at send time. See [Cell](#cell). Malformed → dropped, reading kept. |
 | `boot` | no | object | `{ reset_reason, uptime_s }`. See [Boot](#boot). |
-| `battery_pct`, `battery_mv`, `charging` | no | integer, integer, boolean | The uploading device's own battery, kept as its latest status and in `device_status_history`. 255 / 0 = unknown. |
+| `battery_pct`, `battery_mv`, `charging` | no | integer, integer, boolean | The uploading device's own battery, kept as its latest status (history: in the upload log only). 255 / 0 = unknown. |
 | `v` | no | integer | Format version. Not read by the backend yet; send `1`. |
 
 Any other field is ignored.
@@ -185,8 +185,8 @@ compliance.
 - An entry needs at least one battery field.
 - The latest value per device and shipment drives the dashboard
   (`device_status`); an entry older than the stored one doesn't replace it.
-- Every entry is also kept in `device_status_history`, once per
-  `(device_serial, status_at)`: a repeated entry is ignored.
+- Battery history is not kept in its own table: it is internal analytics,
+  and every upload is in the upload log (below) exactly as sent.
 - An entry is accepted only for a device that already has readings on this
   shipment (send the reading before, or in the same upload as, its status).
 - An invalid entry is dropped and logged; the reading and the other entries

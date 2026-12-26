@@ -16,7 +16,7 @@ function setup({ migrated = true } = {}) {
              received_at TEXT, source_ip TEXT, device_identity_pub TEXT);`);
   db.exec(readFileSync("schema/device_status.sql", "utf8"));
   if (migrated) {
-    db.exec(readFileSync("schema/readings_boot_battery.sql", "utf8"));
+    db.exec(readFileSync("schema/readings_boot.sql", "utf8"));
     db.exec(readFileSync("schema/shipment_locations.sql", "utf8"));
     db.exec(readFileSync("schema/ingest_log.sql", "utf8"));
   }
@@ -41,17 +41,19 @@ const example = (over = {}) => ({
 const last = (db) => ({ ...db.prepare("SELECT * FROM readings ORDER BY id DESC LIMIT 1").get() });
 const trail = (db) => db.prepare("SELECT device_serial, source, mcc, mnc, tac, cell_id, rat, rsrp, samples FROM shipment_locations ORDER BY id").all().map((x) => ({ ...x }));
 
-test("the example: 200, cell on the shipment's trail and battery in its history (neither on the reading), boot verbatim", async () => {
+test("the example: 200, cell on the shipment's trail, battery as the latest status, boot verbatim, all of it in the log", async () => {
   const { db, post } = setup();
   assert.equal((await post(example())).status, 200);
   const r = last(db);
   assert.equal("cell_json" in r, false);
-  assert.equal("battery_pct" in r, false, "battery lives in device_status_history only");
+  assert.equal("battery_pct" in r, false, "battery is not on readings");
   assert.deepEqual(trail(db), [{ device_serial: GW, source: "cell", mcc: 310, mnc: 410, tac: 18971, cell_id: 12345678,
     rat: "LTE CAT-M1", rsrp: -95, samples: 1 }]);
   assert.deepEqual(JSON.parse(r.boot_json), { reset_reason: "usb", uptime_s: 49210 });
-  assert.deepEqual(db.prepare("SELECT device_serial, battery_pct, battery_mv, charging, status_at FROM device_status_history").all().map((x) => ({ ...x })),
-    [{ device_serial: GW, battery_pct: 86, battery_mv: 3990, charging: 0, status_at: 1798238852 }]);
+  assert.deepEqual({ ...db.prepare("SELECT device_serial, battery_pct, battery_mv, charging, battery_at FROM device_status").get() },
+    { device_serial: GW, battery_pct: 86, battery_mv: 3990, charging: 0, battery_at: 1798238852 });
+  assert.equal(JSON.parse(db.prepare("SELECT body FROM ingest_log").get().body).battery_mv, 3990, "history: in the log");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'device_status_history'").get().n, 0);
 });
 
 test("over WiFi (no cell): 200, nothing on the trail", async () => {
@@ -84,21 +86,22 @@ test("a malformed cell is dropped, the reading kept", async () => {
   assert.equal(bootJson({ reset_reason: "panic", uptime_s: -1 }), null);
 });
 
-test("the same device_status entry twice: one history row", async () => {
+test("the same device_status entry twice: one latest status, two uploads in the log", async () => {
   const { db, post } = setup();
   await post(example());
   await post(example({ timestamp: "2026-12-25T23:02:32Z" }));
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM device_status_history").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM device_status").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ingest_log").get().n, 2);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM readings").get().n, 2);
 });
 
-test("unknown battery (255 / 0) is left out: no history row", async () => {
+test("unknown battery (255 / 0) is left out of the latest status", async () => {
   const { db, post } = setup();
   await post(example({ battery_pct: 255, battery_mv: 0, charging: undefined, device_status: undefined }));
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM device_status_history").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM device_status").get().n, 0);
 });
 
-test("before the migration: readings still stored (no boot/battery columns, no history or location tables)", async () => {
+test("before the migration: readings still stored (no boot column, no location or log tables)", async () => {
   const { db, post } = setup({ migrated: false });
   assert.equal((await post(example())).status, 200);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM readings").get().n, 1);
