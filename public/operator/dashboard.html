@@ -756,10 +756,11 @@
         if (m.node.parentNode !== slot) { slot.appendChild(m.node); m.map.invalidateSize(); }
         var key = c.lat + "," + c.lon + "," + c.accuracy_m;
         if (m.key !== key) {
-          var r = Math.max(c.accuracy_m || 0, 300);
+          var r = Math.max(c.accuracy_m || 0, 300), at = L.latLng(c.lat, c.lon);
+          // Set the view first: a circle can only be measured on a map that has one.
+          m.map.fitBounds(at.toBounds(r * 2), { padding: [8, 8] });
           if (m.circle) m.circle.remove();
-          m.circle = L.circle([c.lat, c.lon], { radius: r, color: "#0ca30c", weight: 1.5, fillOpacity: 0.15 }).addTo(m.map);
-          m.map.fitBounds(m.circle.getBounds(), { padding: [8, 8] });
+          m.circle = L.circle(at, { radius: r, color: "#0ca30c", weight: 1.5, fillOpacity: 0.15 }).addTo(m.map);
           m.key = key;
         }
       });
