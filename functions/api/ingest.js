@@ -148,15 +148,6 @@ export function bootJson(v) {
   return s.length <= BOOT_MAX_CHARS ? s : null;
 }
 
-/** The uploading device's own battery from the top-level fields; unknowns (255 / 0) → null. */
-export function ownBattery(data) {
-  return {
-    battery_pct: Number.isInteger(data.battery_pct) && data.battery_pct >= 0 && data.battery_pct <= 100 ? data.battery_pct : null,
-    battery_mv: Number.isInteger(data.battery_mv) && data.battery_mv > 0 && data.battery_mv <= 6000 ? data.battery_mv : null,
-    charging: typeof data.charging === "boolean" ? (data.charging ? 1 : 0) : null,
-  };
-}
-
 // Widest band any real cold-chain sensor can report. The DS18B20 spans
 // -55..+125 °C; the margin leaves room for other parts without ever admitting a
 // sentinel like -1000 °C.
@@ -299,17 +290,49 @@ export async function applyDeviceStatus(db, shipmentId, list, nowSec) {
   return out;
 }
 
-export async function onRequestPost({ request, env, waitUntil }) {
-  // Auth: constant header check (missing key config => always 401).
+/**
+ * Every authenticated upload exactly as received, with the status returned
+ * (schema/ingest_log.sql). Internal only: no page or API reads it. Never
+ * throws: logging must not cost a reading.
+ */
+const LOG_MAX_CHARS = 65536;
+export async function logIngest(env, raw, status, request) {
+  if (!env.WAITLIST_DB) return;
+  try {
+    let shipment = null, serial = null;
+    try { const d = JSON.parse(raw); shipment = str(d.shipment_id, 120); serial = hex(d.device_serial ?? d.device_id_hex); } catch { /* unreadable: body kept as is */ }
+    await env.WAITLIST_DB.prepare(
+      `INSERT INTO ingest_log (shipment_id, device_serial, status, body, truncated, source_ip)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(shipment, serial, status, raw.slice(0, LOG_MAX_CHARS), raw.length > LOG_MAX_CHARS ? 1 : 0,
+           request.headers.get("CF-Connecting-IP") || "").run();
+  } catch (err) {
+    console.error("[ingest] ingest_log write failed:", err && err.message);
+  }
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  // Auth: constant header check (missing key config => always 401). Unauthenticated
+  // requests are not logged: they are not ours.
   const provided = request.headers.get("X-Ingest-Key") || "";
   if (!env.INGEST_KEY || provided !== env.INGEST_KEY) {
     return json({ ok: false, error: "Unauthorized." }, 401);
   }
+  const raw = await request.text();
+  const res = await ingest(context, raw);
+  await logIngest(env, raw, res.status, request);
+  return res;
+}
 
+async function ingest({ request, env, waitUntil }, raw) {
   let data;
   try {
-    data = await request.json();
+    data = JSON.parse(raw);
   } catch {
+    return json({ ok: false, error: "Invalid JSON body." }, 400);
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
     return json({ ok: false, error: "Invalid JSON body." }, 400);
   }
 
@@ -356,7 +379,6 @@ export async function onRequestPost({ request, env, waitUntil }) {
     sensor_ok:     temp.sensor_ok,
     gps_json:      gpsJson(data.gps),
     boot_json:     bootJson(data.boot),
-    ...ownBattery(data),
     source_ip:     request.headers.get("CF-Connecting-IP") || "",
   };
 
@@ -384,8 +406,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     proof_count: row.proof_count, timestamp: row.timestamp, temp_c: row.temp_c, ingest_v: row.ingest_v,
     sensor_ok: row.sensor_ok, gps_json: row.gps_json, source_ip: row.source_ip };
   const withKey = { ...base, device_identity_pub: identityPub };
-  const full = { ...withKey, boot_json: row.boot_json,
-    battery_pct: row.battery_pct, battery_mv: row.battery_mv, charging: row.charging };
+  const full = { ...withKey, boot_json: row.boot_json };
   try {
     for (const [n, cols] of [full, withKey, base].entries()) {
       const names = Object.keys(cols);

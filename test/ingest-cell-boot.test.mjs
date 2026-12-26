@@ -18,6 +18,7 @@ function setup({ migrated = true } = {}) {
   if (migrated) {
     db.exec(readFileSync("schema/readings_boot_battery.sql", "utf8"));
     db.exec(readFileSync("schema/shipment_locations.sql", "utf8"));
+    db.exec(readFileSync("schema/ingest_log.sql", "utf8"));
   }
   db.prepare("INSERT INTO shipments VALUES (?, 1)").run(SHIP);
   const env = { INGEST_KEY: "k", WAITLIST_DB: { prepare: (sql) => { let a = []; const st = {
@@ -37,18 +38,18 @@ const example = (over = {}) => ({
   boot: { reset_reason: "usb", uptime_s: 49210 },
   cell: CELL, ...over,
 });
-const last = (db) => ({ ...db.prepare("SELECT boot_json, battery_pct, battery_mv, charging, temp_c FROM readings ORDER BY id DESC LIMIT 1").get() });
+const last = (db) => ({ ...db.prepare("SELECT * FROM readings ORDER BY id DESC LIMIT 1").get() });
 const trail = (db) => db.prepare("SELECT device_serial, source, mcc, mnc, tac, cell_id, rat, rsrp, samples FROM shipment_locations ORDER BY id").all().map((x) => ({ ...x }));
 
-test("the example: 200, cell on the shipment's trail (not the reading), boot verbatim, battery columns, one history row", async () => {
+test("the example: 200, cell on the shipment's trail and battery in its history (neither on the reading), boot verbatim", async () => {
   const { db, post } = setup();
   assert.equal((await post(example())).status, 200);
   const r = last(db);
   assert.equal("cell_json" in r, false);
+  assert.equal("battery_pct" in r, false, "battery lives in device_status_history only");
   assert.deepEqual(trail(db), [{ device_serial: GW, source: "cell", mcc: 310, mnc: 410, tac: 18971, cell_id: 12345678,
     rat: "LTE CAT-M1", rsrp: -95, samples: 1 }]);
   assert.deepEqual(JSON.parse(r.boot_json), { reset_reason: "usb", uptime_s: 49210 });
-  assert.deepEqual([r.battery_pct, r.battery_mv, r.charging], [86, 3990, 0]);
   assert.deepEqual(db.prepare("SELECT device_serial, battery_pct, battery_mv, charging, status_at FROM device_status_history").all().map((x) => ({ ...x })),
     [{ device_serial: GW, battery_pct: 86, battery_mv: 3990, charging: 0, status_at: 1798238852 }]);
 });
@@ -91,11 +92,10 @@ test("the same device_status entry twice: one history row", async () => {
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM readings").get().n, 2);
 });
 
-test("unknown battery (255 / 0) is stored as NULL", async () => {
+test("unknown battery (255 / 0) is left out: no history row", async () => {
   const { db, post } = setup();
   await post(example({ battery_pct: 255, battery_mv: 0, charging: undefined, device_status: undefined }));
-  const r = last(db);
-  assert.deepEqual([r.battery_pct, r.battery_mv, r.charging], [null, null, null]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM device_status_history").get().n, 0);
 });
 
 test("before the migration: readings still stored (no boot/battery columns, no history or location tables)", async () => {
@@ -103,4 +103,36 @@ test("before the migration: readings still stored (no boot/battery columns, no h
   assert.equal((await post(example())).status, 200);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM readings").get().n, 1);
   assert.equal(db.prepare("SELECT battery_pct FROM device_status").get().battery_pct, 86, "latest status still written");
+});
+
+test("ingest_log keeps every authenticated upload exactly as received, accepted or rejected", async () => {
+  const { db, post } = setup();
+  const body = example();
+  await post(body);
+  await post({ ...body, temp_c_centi: "hot", shipment_id: SHIP });            // 400: rejected, still logged
+  const rows = db.prepare("SELECT shipment_id, device_serial, status, body, truncated FROM ingest_log ORDER BY id").all().map((x) => ({ ...x }));
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((r) => [r.shipment_id, r.device_serial, r.status, r.truncated]), [[SHIP, GW, 200, 0], [SHIP, GW, 400, 0]]);
+  assert.deepEqual(JSON.parse(rows[0].body), body, "verbatim, cell and all");
+});
+
+test("ingest_log: unauthenticated requests are not logged; unreadable bodies are", async () => {
+  const { db, post } = setup();
+  const env = { INGEST_KEY: "k", WAITLIST_DB: { prepare: () => { throw new Error("must not touch the DB"); } } };
+  assert.equal((await onRequestPost({ env, request: new Request("https://x", { method: "POST", body: "{}" }) })).status, 401);
+  // garbage with the right key: 400, logged as sent
+  assert.equal((await post("not json")).status, 400);
+  const row = db.prepare("SELECT shipment_id, status, body FROM ingest_log").get();
+  assert.deepEqual({ ...row }, { shipment_id: null, status: 400, body: JSON.stringify("not json") });
+});
+
+test("ingest_log is internal: no code outside ingest and schema mentions it", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const files = [];
+  const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : files.push(p); } };
+  for (const d of ["functions", "server", "public", "src"]) walk(d);
+  const hits = files.filter((f) => /\.(js|mjs|ts|html)$/.test(f) && f !== join("functions", "api", "ingest.js") &&
+    readFileSync(f, "utf8").includes("ingest_log"));
+  assert.deepEqual(hits, []);
 });

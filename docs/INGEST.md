@@ -46,7 +46,7 @@ Pages secret (`npx wrangler pages secret put INGEST_KEY`). It is never committed
 | `gps` | no | object, ≤1 KB as JSON | See [GPS](#gps). Absent from `no-gps` builds. |
 | `cell` | cellular readings only | object | Serving LTE cell at send time. See [Cell](#cell). Malformed → dropped, reading kept. |
 | `boot` | no | object | `{ reset_reason, uptime_s }`. See [Boot](#boot). |
-| `battery_pct`, `battery_mv`, `charging` | no | integer, integer, boolean | The uploading device's own battery, stored on the reading (history) and as its latest status. 255 / 0 = unknown. |
+| `battery_pct`, `battery_mv`, `charging` | no | integer, integer, boolean | The uploading device's own battery, kept as its latest status and in `device_status_history`. 255 / 0 = unknown. |
 | `v` | no | integer | Format version. Not read by the backend yet; send `1`. |
 
 Any other field is ignored.
@@ -192,6 +192,14 @@ compliance.
 - An invalid entry is dropped and logged; the reading and the other entries
   are still stored. The response then carries
   `"device_status": {"accepted": n, "dropped": m}`.
+
+## Upload log
+
+Every authenticated upload is kept exactly as received in `ingest_log`
+(`schema/ingest_log.sql`), with the HTTP status returned, accepted or
+rejected: for our own troubleshooting and analytics. Internal only: no page or
+API reads it (it holds everything, location included). Nothing is deleted
+automatically; archive old rows by hand. Unauthenticated requests are not logged.
 
 ## Responses
 
