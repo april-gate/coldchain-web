@@ -612,6 +612,11 @@
 
     .team-card:hover { border-color: var(--accent); }
 
+    /* Who it's for: three large cards, so each reader spots their own at once */
+    .who-grid .team-card { padding: 2.6rem 2.4rem; border-top: 3px solid var(--accent); }
+    .who-grid .team-name { font-size: 2.6rem; line-height: 1.05; margin-bottom: 1.1rem; }
+    .who-grid .team-bio { font-size: 1.3rem; color: var(--text); }
+
     .team-card::after {
       content: '';
       position: absolute;
@@ -1035,20 +1040,20 @@
   <section id="who">
     <div class="container">
       <div class="section-tag">Who it's for</div>
-      <h2 class="section-title">BUILT FOR FOOD FIRST</h2>
+      <h2 class="section-title">FOR ANYONE SHIPPING VALUABLE COLD CARGO</h2>
 
-      <div class="team-grid">
+      <div class="team-grid who-grid">
         <div class="team-card">
-          <div class="team-name">Food distributors and producers</div>
-          <p class="team-bio">Chilled and frozen loads, rejected-load claims and buyer disputes, settled on one shared proof.</p>
+          <div class="team-name">Food and seafood</div>
+          <p class="team-bio">Chilled and frozen loads, rejected-load claims and buyer disputes, settled on one shared proof. Traceability fields for FSMA 204 are built in.</p>
         </div>
         <div class="team-card">
-          <div class="team-name">Seafood processors and shippers</div>
-          <p class="team-bio">High-value loads with little margin for argument. Our shipment setup already includes traceability fields for FSMA 204, which applies to seafood from July 2028.</p>
+          <div class="team-name">Pharma, labs and cryogenics</div>
+          <p class="team-bio">Vaccines, biologics and cryogenic samples with strict limits, in transit or in cold rooms and lab freezers.</p>
         </div>
         <div class="team-card">
-          <div class="team-name">Pharma, labs and cold storage</div>
-          <p class="team-bio">Strict temperature limits, cold rooms and lab fridges, and claims that need evidence every party accepts.</p>
+          <div class="team-name">Insurers and logistics</div>
+          <p class="team-bio">Carriers, cold storage and the insurers behind their claims: one proof every party can check, instead of competing logs.</p>
         </div>
       </div>
     </div>
