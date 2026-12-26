@@ -30,7 +30,7 @@ const JSON_HEADERS = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-import { listReadings, listDeviceStatus, listLatestGps, ownedShipment } from "../../server/org-data.js";
+import { listReadings, listDeviceStatus, ownedShipment } from "../../server/org-data.js";
 
 /** Signed-in only, and only for this organization's shipments (public verify uses /api/monitoring). */
 export async function onRequestGet({ request, env, data }) {
@@ -53,8 +53,7 @@ export async function onRequestGet({ request, env, data }) {
   }
 
   try {
-    // Reading rows never carry GPS (it reveals where a monitor is); the latest
-    // location per gateway comes separately below, for allowed roles only.
+    // Reading rows never carry GPS or the cell (they reveal where a monitor is).
     if (!(await ownedShipment(env.WAITLIST_DB, data.auth, shipmentId))) return json({ ok: false, error: "Shipment not found." }, 404);
     const results = await listReadings(env.WAITLIST_DB, data.auth, shipmentId, { order, limit, afterId });
 
@@ -64,14 +63,7 @@ export async function onRequestGet({ request, env, data }) {
     try { deviceStatus = await listDeviceStatus(env.WAITLIST_DB, data.auth, shipmentId); }
     catch (err) { console.error("D1 select (device_status) failed:", err && err.message); }
 
-    // Latest GPS per gateway, only for roles allowed to see location (never
-    // the viewer role). Readings rows themselves never carry GPS.
-    const body = { ok: true, shipment_id: shipmentId, count: results.length, readings: results, device_status: deviceStatus };
-    if (data.auth.can && data.auth.can.location) {
-      try { body.device_gps = await listLatestGps(env.WAITLIST_DB, data.auth, shipmentId); }
-      catch (err) { console.error("D1 select (gps) failed:", err && err.message); body.device_gps = []; }
-    }
-    return json(body);
+    return json({ ok: true, shipment_id: shipmentId, count: results.length, readings: results, device_status: deviceStatus });
   } catch (err) {
     console.error("D1 select (readings) failed:", err && err.message);
     return json({ ok: false, error: "Could not read telemetry." }, 500);

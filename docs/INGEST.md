@@ -43,7 +43,10 @@ Pages secret (`npx wrangler pages secret put INGEST_KEY`). It is never committed
 | `device_id` | no | string, ≤120 chars | Human label, display only. |
 | `proof_count` | no | integer | Non-integers are stored as empty. |
 | `timestamp` | send once the clock is synced | string, ≤40 chars | When the reading was taken, ISO-8601 UTC (`…Z`). Not validated. See [Time](#time). |
-| `gps` | no | object, ≤1 KB as JSON | See [GPS](#gps). |
+| `gps` | no | object, ≤1 KB as JSON | See [GPS](#gps). Absent from `no-gps` builds. |
+| `cell` | cellular readings only | object | Serving LTE cell at send time. See [Cell](#cell). Malformed → dropped, reading kept. |
+| `boot` | no | object | `{ reset_reason, uptime_s }`. See [Boot](#boot). |
+| `battery_pct`, `battery_mv`, `charging` | no | integer, integer, boolean | The uploading device's own battery, stored on the reading (history) and as its latest status. 255 / 0 = unknown. |
 | `v` | no | integer | Format version. Not read by the backend yet; send `1`. |
 
 Any other field is ignored.
@@ -103,8 +106,50 @@ Three states:
 `gps` is stored exactly as sent in `readings.gps_json` and is not validated. Any
 value that isn't an object, or is over 1 KB, is dropped.
 
-**GPS is private.** No page or API shows or returns it until the operator portal
-is behind login. `test/ingest-gps.test.mjs` enforces this.
+**GPS is private.** No page or API shows or returns it. The dashboard no longer
+shows a GPS location: devices are moving to cell-tower position (below).
+`test/ingest-gps.test.mjs` enforces this.
+
+## Cell
+
+The serving LTE cell when the reading was **sent** over cellular. An identity,
+not coordinates.
+
+```json
+"cell": { "rat": "LTE CAT-M1", "mcc": 310, "mnc": 410, "tac": 18971, "cell_id": 12345678, "rsrp": -95 }
+```
+
+| Field | Rule |
+|---|---|
+| `rat` | `"LTE CAT-M1"` or `"LTE NB-IOT"`, ≤24 chars, optional. |
+| `mcc` | Integer 1–999 (mobile country code; 310–316 = USA). |
+| `mnc` | Integer 0–999 (carrier). |
+| `tac` | Integer 0–65535 (LTE tracking area code). |
+| `cell_id` | Integer 1–268435455 (28-bit E-UTRAN cell id; eNodeB = `cell_id >> 8`). |
+| `rsrp` | Integer −160–0 dBm, optional; leave out when unknown. |
+
+- Present only on readings sent over cellular. Absent = sent over WiFi, or a
+  backlogged reading sent later (never stamped with a cell it wasn't taken in).
+- Never a placeholder: leave `cell` out rather than send zeros.
+- A malformed `cell` is dropped, never a 400; the reading is stored. Stored
+  verbatim in `readings.cell_json`.
+- Private like GPS: never returned with readings, never on Verify, never in
+  verdicts or evidence (a backend-resolved position is not device-attested).
+
+## Boot
+
+`{ "reset_reason": "brownout", "uptime_s": 49210 }`: why the board last started
+and how long ago. Stored verbatim in `readings.boot_json` when `reset_reason`
+is a non-empty string (≤32 chars) and `uptime_s` a non-negative integer;
+otherwise dropped, the reading kept.
+
+`reset_reason`: `power_on`, `brownout`, `panic`, `software`, `usb`,
+`power_glitch`, `task_watchdog`, `interrupt_watchdog`, `other_watchdog`,
+`deep_sleep`, `external_pin`, `cpu_lockup`, `jtag`, `sdio`, `efuse`, `unknown`.
+
+The dashboard's records table marks a reading "restarted: <reason>" when its
+`uptime_s` is shorter than the gap since that device's previous reading
+(`deep_sleep` wakes are routine and never marked).
 
 ## Battery status
 
@@ -127,8 +172,10 @@ compliance.
 | `status_at` | Unix seconds the device measured it (the round time). At most 5 minutes ahead of the server clock. |
 
 - An entry needs at least one battery field.
-- Only the latest value is kept per device and shipment. An entry whose
-  `status_at` is older than the stored one is ignored.
+- The latest value per device and shipment drives the dashboard
+  (`device_status`); an entry older than the stored one doesn't replace it.
+- Every entry is also kept in `device_status_history`, once per
+  `(device_serial, status_at)`: a repeated entry is ignored.
 - An entry is accepted only for a device that already has readings on this
   shipment (send the reading before, or in the same upload as, its status).
 - An invalid entry is dropped and logged; the reading and the other entries

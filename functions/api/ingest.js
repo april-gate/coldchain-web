@@ -87,6 +87,42 @@ export function gpsJson(v) {
   return s.length <= GPS_MAX_CHARS ? s : null;
 }
 
+/**
+ * The serving LTE cell (cellular readings only) as JSON text, or null. A
+ * malformed cell is dropped, never a 400: a bad location hint must not cost a
+ * temperature. An identity, not coordinates (schema/readings_cell_boot_battery.sql).
+ */
+const CELL_MAX_CHARS = 512;
+export function cellJson(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const inRange = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+  if (!inRange(v.mcc, 1, 999) || !inRange(v.mnc, 0, 999) || !inRange(v.tac, 0, 65535) ||
+      !inRange(v.cell_id, 1, 268435455)) return null;
+  if (v.rsrp !== undefined && v.rsrp !== null && !inRange(v.rsrp, -160, 0)) return null;
+  if (v.rat !== undefined && v.rat !== null && !(typeof v.rat === "string" && v.rat.length <= 24)) return null;
+  const s = JSON.stringify(v);
+  return s.length <= CELL_MAX_CHARS ? s : null;
+}
+
+/** { reset_reason, uptime_s } as JSON text, or null when absent or malformed. */
+const BOOT_MAX_CHARS = 256;
+export function bootJson(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  if (!(typeof v.reset_reason === "string" && v.reset_reason.length > 0 && v.reset_reason.length <= 32)) return null;
+  if (!(Number.isInteger(v.uptime_s) && v.uptime_s >= 0)) return null;
+  const s = JSON.stringify(v);
+  return s.length <= BOOT_MAX_CHARS ? s : null;
+}
+
+/** The uploading device's own battery from the top-level fields; unknowns (255 / 0) → null. */
+export function ownBattery(data) {
+  return {
+    battery_pct: Number.isInteger(data.battery_pct) && data.battery_pct >= 0 && data.battery_pct <= 100 ? data.battery_pct : null,
+    battery_mv: Number.isInteger(data.battery_mv) && data.battery_mv > 0 && data.battery_mv <= 6000 ? data.battery_mv : null,
+    charging: typeof data.charging === "boolean" ? (data.charging ? 1 : 0) : null,
+  };
+}
+
 // Widest band any real cold-chain sensor can report. The DS18B20 spans
 // -55..+125 °C; the margin leaves room for other parts without ever admitting a
 // sentinel like -1000 °C.
@@ -213,6 +249,15 @@ export async function applyDeviceStatus(db, shipmentId, list, nowSec) {
          WHERE excluded.battery_at > device_status.battery_at`
       ).bind(shipmentId, s.serial, s.battery_pct, s.battery_mv, s.charging, s.status_at).run();
       out.accepted++;
+      // History: every entry, once (a repeat of the same status_at is ignored).
+      // Its own try: a missing table must not stop the latest-status writes.
+      try {
+        await db.prepare(
+          `INSERT OR IGNORE INTO device_status_history
+             (shipment_id, device_serial, battery_pct, battery_mv, charging, status_at)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        ).bind(shipmentId, s.serial, s.battery_pct, s.battery_mv, s.charging, s.status_at).run();
+      } catch (err) { console.error("[ingest] device_status_history write failed:", err && err.message); }
     }
   } catch (err) {
     console.error("[ingest] device_status write failed:", err && err.message);
@@ -276,6 +321,9 @@ export async function onRequestPost({ request, env }) {
     ingest_v:      temp.ingest_v,
     sensor_ok:     temp.sensor_ok,
     gps_json:      gpsJson(data.gps),
+    cell_json:     cellJson(data.cell),
+    boot_json:     bootJson(data.boot),
+    ...ownBattery(data),
     source_ip:     request.headers.get("CF-Connecting-IP") || "",
   };
 
@@ -296,26 +344,27 @@ export async function onRequestPost({ request, env }) {
     } catch (err) { console.error("[ingest] identity lookup failed:", err && err.message); }
   }
 
+  // Newest schema first; older column sets let this code run before its
+  // migration (schema/readings_cell_boot_battery.sql, readings_device_identity.sql)
+  // without losing the reading.
+  const base = { shipment_id: row.shipment_id, device_id: row.device_id, device_serial: row.device_serial,
+    proof_count: row.proof_count, timestamp: row.timestamp, temp_c: row.temp_c, ingest_v: row.ingest_v,
+    sensor_ok: row.sensor_ok, gps_json: row.gps_json, source_ip: row.source_ip };
+  const withKey = { ...base, device_identity_pub: identityPub };
+  const full = { ...withKey, cell_json: row.cell_json, boot_json: row.boot_json,
+    battery_pct: row.battery_pct, battery_mv: row.battery_mv, charging: row.charging };
   try {
-    const values = [row.shipment_id, row.device_id, row.device_serial, row.proof_count,
-      row.timestamp, row.temp_c, row.ingest_v, row.sensor_ok, row.gps_json, row.source_ip];
-    try {
-      await env.WAITLIST_DB.prepare(
-        `INSERT INTO readings
-           (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
-            ingest_v, sensor_ok, gps_json, received_at, source_ip, device_identity_pub)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)`
-      ).bind(...values, identityPub).run();
-    } catch (err) {
-      // Column not added yet (code deployed before the migration): store the
-      // reading without the stamp rather than lose it.
-      if (!/no column named device_identity_pub|no such column/i.test(String(err && err.message))) throw err;
-      await env.WAITLIST_DB.prepare(
-        `INSERT INTO readings
-           (shipment_id, device_id, device_serial, proof_count, timestamp, temp_c,
-            ingest_v, sensor_ok, gps_json, received_at, source_ip)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
-      ).bind(...values).run();
+    for (const [n, cols] of [full, withKey, base].entries()) {
+      const names = Object.keys(cols);
+      try {
+        await env.WAITLIST_DB.prepare(
+          `INSERT INTO readings (${names.join(", ")}, received_at)
+           VALUES (${names.map(() => "?").join(", ")}, datetime('now'))`
+        ).bind(...Object.values(cols)).run();
+        break;
+      } catch (err) {
+        if (n === 2 || !/no column named|no such column|has no column/i.test(String(err && err.message))) throw err;
+      }
     }
   } catch (err) {
     console.error("D1 insert (readings) failed:", err && err.message);
