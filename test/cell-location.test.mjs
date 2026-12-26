@@ -78,6 +78,10 @@ test("/api/readings: latest cell + position for admin/operator/staff, never the 
   const viewer = await get(["viewer"]);
   assert.equal(viewer.ok, true);
   assert.equal("device_cell" in viewer, false, "the viewer role (public login) gets no location");
+  assert.deepEqual(viewer.device_located, ["288485385e74"], "only which device has a map");
+  const raw = JSON.stringify(viewer);
+  for (const leak of ["41.88", "-87.62", "12345678", "18971", "lat", "lon", "cell_id", "rsrp"]) assert.ok(!raw.includes(leak), "viewer response leaks " + leak);
+  assert.equal("device_located" in (await get(["admin"])), false);
 
   db.exec("DELETE FROM cell_locations");
   env.OPENCELLID_KEY = "";   // tests stay offline: the queued lookup returns without calling out

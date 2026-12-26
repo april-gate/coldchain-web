@@ -74,6 +74,13 @@
     .dev .loc { font-family:var(--mono); font-size:0.9rem; color:var(--text-dim); margin-top:0.35rem; }
     .cellmap { height:150px; margin-top:0.35rem; border:1px solid var(--border); background:var(--surface); }
     .cellmap .leaflet-control-attribution { font-size:0.68rem; }
+    /* viewer placeholder: drawn here, no tiles, nothing about where */
+    .cellmap.hidden-map { display:flex; align-items:center; justify-content:center; text-align:center; padding:0 1rem;
+      font-family:var(--mono); font-size:0.95rem; color:var(--text-dim);
+      background-color:var(--surface);
+      background-image:linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size:28px 28px; }
+    .cellmap.hidden-map span { background:var(--surface); padding:0.25rem 0.6rem; border:1px solid var(--border); }
     .dev .batt { font-family:var(--mono); font-size:1.02rem; color:var(--text-bright); margin:0.1rem 0 0.15rem; }
 
     .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.14rem; }
@@ -363,6 +370,7 @@
   var chainError = null;
   var deviceStatus = {};  // serial → latest battery { battery_pct, battery_mv, charging, battery_at }
   var deviceCell = {};    // serial → latest cell + approximate position (absent for the viewer role)
+  var deviceLocated = {}; // viewer role only: serial → true when it has a location (never where)
   var BAT = null;         // /shared/battery-status.js
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
   var PS = null;          // /shared/proof-strip.js: the proof bar, shared with /verify
@@ -504,6 +512,8 @@
         var rows = j.readings || [];
         deviceCell = {};
         (j.device_cell || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceCell[k] = x; });
+        deviceLocated = {};
+        (j.device_located || []).forEach(function (s) { var k = normSerial(s); if (k) deviceLocated[k] = true; });
         deviceStatus = {};
         (j.device_status || []).forEach(function (x) { var k = normSerial(x.device_serial); if (k) deviceStatus[k] = x; });
         allRows = first ? rows : rows.concat(allRows);
@@ -725,6 +735,9 @@
   function fmtKm(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km" : Math.round(m / 50) * 50 + " m"; }
   function cellLine(d) {
     var c = d.serial ? deviceCell[d.serial] : null;
+    if (!c && d.serial && deviceLocated[d.serial]) {
+      return '<div class="cellmap hidden-map"><span>Map hidden for viewer accounts.</span></div>';
+    }
     if (!c) return "";
     var ago = c.at ? " · " + fmtDur(Math.max(0, (Date.now() - Date.parse(c.at)) / 1000)) + " ago" : "";
     var text = c.located === null ? "Looking up the cell tower's location"
