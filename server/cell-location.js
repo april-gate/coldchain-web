@@ -1,6 +1,6 @@
 /**
  * April Gate — resolve a serving LTE cell to an approximate position, once per
- * cell, cached in cell_locations (schema/cell_locations.sql).
+ * cell, cached in cell_locations (schema/shipment_locations.sql).
  *
  * Provider: OpenCelliD (free key in secret OPENCELLID_KEY, 1,000 lookups/day,
  * data CC BY-SA 4.0, credited wherever it is shown). The device never holds a
