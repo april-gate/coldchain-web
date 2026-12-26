@@ -479,6 +479,10 @@
     }
 
     .log-entry:last-child { border-bottom: none; }
+    /* two parties' logs of the same load, side by side */
+    .log-entry.two { display: grid; grid-template-columns: 4.5rem 1fr 1fr auto; gap: 0.75rem; justify-content: stretch; }
+    .log-entry.two:nth-last-child(2) { border-bottom: none; }
+    .log-entry.log-head { font-size: 0.95rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-dim); }
 
     .log-time { color: var(--text-dim); }
     .log-value { color: var(--text-bright); }
@@ -954,35 +958,40 @@
 
         <div class="problem-visual">
           <div style="font-family:var(--mono);font-size:1.22rem;color:var(--text-dim);letter-spacing:0.15em;margin-bottom:1rem;">
-            // TRADITIONAL LOG — MUTABLE
+            // SAME LOAD, TWO LOGS · APR 15
           </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 08:14</span>
+          <div class="log-entry two log-head">
+            <span></span>
+            <span>Shipper</span>
+            <span>Receiver</span>
+            <span></span>
+          </div>
+          <div class="log-entry two">
+            <span class="log-time">08:14</span>
             <span class="log-value">4.2°C</span>
-            <span class="log-status status-ok">OK</span>
+            <span class="log-value">4.2°C</span>
+            <span class="log-status status-ok">MATCH</span>
           </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 09:22</span>
-            <span class="log-value">4.8°C</span>
-            <span class="log-status status-ok">OK</span>
-          </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 11:05</span>
+          <div class="log-entry two">
+            <span class="log-time">11:05</span>
+            <span class="log-value">4.6°C</span>
             <span class="log-value">??°C</span>
             <span class="log-status status-gap">GAP</span>
           </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 14:33</span>
-            <span class="log-value">12.7°C</span>
-            <span class="log-status status-tampered">TAMPERED?</span>
-          </div>
-          <div class="log-entry">
-            <span class="log-time">2026-04-15 15:01</span>
+          <div class="log-entry two">
+            <span class="log-time">14:33</span>
             <span class="log-value">4.1°C</span>
-            <span class="log-status status-ok">OK</span>
+            <span class="log-value">12.7°C</span>
+            <span class="log-status status-tampered">DISPUTED</span>
+          </div>
+          <div class="log-entry two">
+            <span class="log-time">15:01</span>
+            <span class="log-value">4.1°C</span>
+            <span class="log-value">4.3°C</span>
+            <span class="log-status status-ok">MATCH</span>
           </div>
           <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);font-family:var(--mono);font-size:1.22rem;color:var(--danger);">
-            ⚠ Who altered the 11:05 record? Nobody knows. Lawyers argue for months.
+            ⚠ Each side trusts its own records. Neither has to accept the other's. Lawyers argue for months.
           </div>
         </div>
       </div>
