@@ -120,7 +120,8 @@ export async function listRoute(db, auth, shipmentId) {
   const org = orgOf(auth);
   const { results } = await db.prepare(
     `SELECT * FROM (
-       SELECT t.id, t.first_seen_at, t.last_seen_at, t.samples, l.lat, l.lon, l.accuracy_m
+       SELECT t.id, t.first_seen_at, t.last_seen_at, t.samples, t.mcc, t.mnc, t.tac, t.cell_id, t.rat,
+              l.lat, l.lon, l.accuracy_m, l.resolved_at AS cached
          FROM shipment_locations t
          JOIN shipments s ON s.shipment_id = t.shipment_id AND s.org_id = ?
          LEFT JOIN cell_locations l ON l.mcc = t.mcc AND l.mnc = t.mnc AND l.tac = t.tac AND l.cell_id = t.cell_id
@@ -129,8 +130,12 @@ export async function listRoute(db, auth, shipmentId) {
      ORDER BY id ASC`
   ).bind(org, String(shipmentId), ROUTE_MAX).all();
   const iso = (t) => (t ? t.replace(" ", "T") + "Z" : null);
-  return results.map((r) => ({ from: iso(r.first_seen_at), to: iso(r.last_seen_at), samples: r.samples,
+  // `unresolved` (server-side only, removed before sending): cells never looked up.
+  const route = results.map((r) => ({ from: iso(r.first_seen_at), to: iso(r.last_seen_at), samples: r.samples,
     lat: r.lat ?? null, lon: r.lon ?? null, accuracy_m: r.accuracy_m ?? null }));
+  const unresolved = results.filter((r) => r.cached == null)
+    .map((r) => ({ mcc: r.mcc, mnc: r.mnc, tac: r.tac, cell_id: r.cell_id, rat: r.rat }));
+  return { route, unresolved };
 }
 
 /** Reading counts per shipment, this organization only. */

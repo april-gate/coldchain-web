@@ -89,6 +89,7 @@ test("/api/readings: latest cell + position for admin/operator/staff, never the 
   const queued = [];
   const j = await get(["admin"], (p) => queued.push(p));
   assert.equal(j.device_cell[0].located, null, "not looked up yet");
-  assert.equal(queued.length, 1, "lookup queued after the response");
+  assert.equal(queued.length, 2, "latest cell + the earlier route cell queued after the response");
+  assert.ok(j.route.every((p) => !("unresolved" in p) && !("cell_id" in p)), "route sends no cell ids");
   await Promise.all(queued);
 });

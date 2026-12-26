@@ -34,6 +34,8 @@ import { resolveCell } from "../../server/cell-location.js";
 import { listReadings, listDeviceStatus, listLatestCell, listRoute, ownedShipment } from "../../server/org-data.js";
 
 /** Signed-in only, and only for this organization's shipments (public verify uses /api/monitoring). */
+const ROUTE_LOOKUPS_PER_LOAD = 5;
+
 export async function onRequestGet({ request, env, data, waitUntil }) {
   const params = new URL(request.url).searchParams;
   const shipmentId = params.get("shipment_id");
@@ -75,8 +77,22 @@ export async function onRequestGet({ request, env, data, waitUntil }) {
           for (const c of body.device_cell) if (c.located === null) waitUntil(resolveCell(env, c.cell));
         }
       } catch (err) { console.error("D1 select (cell) failed:", err && err.message); body.device_cell = []; }
-      try { body.route = await listRoute(env.WAITLIST_DB, data.auth, shipmentId); }
-      catch (err) { console.error("D1 select (route) failed:", err && err.message); body.route = []; }
+      try {
+        const { route, unresolved } = await listRoute(env.WAITLIST_DB, data.auth, shipmentId);
+        body.route = route;
+        // Earlier cells never looked up (e.g. before the key was set): a few
+        // per page load, after the response, so the free quota is never at risk.
+        if (typeof waitUntil === "function") {
+          const seen = new Set(body.device_cell.map((c) => [c.cell.mcc, c.cell.mnc, c.cell.tac, c.cell.cell_id].join("/")));
+          for (const cell of unresolved) {
+            const k = [cell.mcc, cell.mnc, cell.tac, cell.cell_id].join("/");
+            if (seen.has(k)) continue;
+            seen.add(k);
+            if (seen.size > body.device_cell.length + ROUTE_LOOKUPS_PER_LOAD) break;
+            waitUntil(resolveCell(env, cell));
+          }
+        }
+      } catch (err) { console.error("D1 select (route) failed:", err && err.message); body.route = []; }
     }
     return json(body);
   } catch (err) {
