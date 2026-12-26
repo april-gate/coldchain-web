@@ -436,11 +436,8 @@
 
     /* ── PROBLEM ── */
     .problem-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4rem;
-      align-items: center;
-      margin-top: 3rem;
+      max-width: 46rem;
+      margin-top: 2.5rem;
     }
 
     .problem-text p {
@@ -451,71 +448,6 @@
     }
 
     .problem-text strong { color: var(--text-bright); font-weight: 500; }
-
-    .problem-visual {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 2rem;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .problem-visual::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, var(--accent), transparent);
-    }
-
-    .log-entry {
-      font-family: var(--mono);
-      font-size: 1.13rem;
-      padding: 0.6rem 0;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .log-entry:last-child { border-bottom: none; }
-    /* two parties' logs of the same load, side by side */
-    .log-entry.two { display: grid; grid-template-columns: 4.5rem 1fr 1fr auto; gap: 0.75rem; justify-content: stretch; }
-    .log-entry.two:nth-last-child(2) { border-bottom: none; }
-    .log-entry.log-head { font-size: 0.95rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-dim); }
-
-    .log-time { color: var(--text-dim); }
-    .log-value { color: var(--text-bright); }
-
-    .log-status {
-      font-size: 0.98rem;
-      padding: 0.2rem 0.5rem;
-      letter-spacing: 0.1em;
-    }
-
-    .status-ok {
-      background: rgba(79,214,255,0.1);
-      color: var(--accent);
-      border: 1px solid rgba(79,214,255,0.2);
-    }
-
-    .status-tampered {
-      background: rgba(255,59,48,0.1);
-      color: var(--danger);
-      border: 1px solid rgba(255,59,48,0.2);
-      animation: pulse-red 2s infinite;
-    }
-
-    .status-gap {
-      background: rgba(255,138,61,0.1);
-      color: var(--warn);
-      border: 1px solid rgba(255,138,61,0.2);
-    }
-
-    @keyframes pulse-red {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
-    }
 
     /* ── HOW IT WORKS ── */
     .how-bg {
@@ -833,7 +765,6 @@
 
     /* ── RESPONSIVE ── */
     @media (max-width: 768px) {
-      .problem-grid,
       .contact-inner,
       .team-grid { grid-template-columns: 1fr; }
 
@@ -956,44 +887,6 @@
           <p>April Gate gives every party the same proof to check.</p>
         </div>
 
-        <div class="problem-visual">
-          <div style="font-family:var(--mono);font-size:1.22rem;color:var(--text-dim);letter-spacing:0.15em;margin-bottom:1rem;">
-            // SAME LOAD, TWO LOGS · APR 15
-          </div>
-          <div class="log-entry two log-head">
-            <span></span>
-            <span>Shipper</span>
-            <span>Receiver</span>
-            <span></span>
-          </div>
-          <div class="log-entry two">
-            <span class="log-time">08:14</span>
-            <span class="log-value">4.2°C</span>
-            <span class="log-value">4.2°C</span>
-            <span class="log-status status-ok">MATCH</span>
-          </div>
-          <div class="log-entry two">
-            <span class="log-time">11:05</span>
-            <span class="log-value">4.6°C</span>
-            <span class="log-value">??°C</span>
-            <span class="log-status status-gap">GAP</span>
-          </div>
-          <div class="log-entry two">
-            <span class="log-time">14:33</span>
-            <span class="log-value">4.1°C</span>
-            <span class="log-value">12.7°C</span>
-            <span class="log-status status-tampered">DISPUTED</span>
-          </div>
-          <div class="log-entry two">
-            <span class="log-time">15:01</span>
-            <span class="log-value">4.1°C</span>
-            <span class="log-value">4.3°C</span>
-            <span class="log-status status-ok">MATCH</span>
-          </div>
-          <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);font-family:var(--mono);font-size:1.22rem;color:var(--danger);">
-            ⚠ Each side trusts its own records. Neither has to accept the other's. Lawyers argue for months.
-          </div>
-        </div>
       </div>
     </div>
   </section>
