@@ -84,6 +84,13 @@
     .dev .batt { font-family:var(--mono); font-size:1.02rem; color:var(--text-bright); margin:0.1rem 0 0.15rem; }
 
     .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.14rem; }
+    /* (i) with a tooltip, as on the new deployment and Verify pages */
+    .info { display:inline-grid; place-items:center; width:1.4rem; height:1.4rem; border:1px solid var(--text-dim); border-radius:50%;
+      color:var(--text-dim); background:none; font:italic 700 0.85rem/1 Georgia, serif; cursor:help; padding:0; vertical-align:middle; margin-left:0.35rem; }
+    .info:hover, .info:focus-visible { color:var(--text-bright); border-color:var(--text-bright); outline:none; }
+    .tip { position:fixed; z-index:200; max-width:min(24rem, calc(100vw - 2rem)); background:var(--text-bright); color:var(--bg);
+      font-family:var(--body); font-size:1.05rem; line-height:1.5; padding:0.7rem 0.85rem; border-radius:6px; pointer-events:none;
+      box-shadow:0 6px 24px rgba(0,0,0,0.25); }
     .warnbox { border:1px solid var(--warn); color:var(--text-bright); background:var(--warn-bg,transparent); font-family:var(--mono); font-size:1.08rem; padding:0.7rem 0.95rem; margin-bottom:1.4rem; }
 
     .chartwrap { position:relative; }
@@ -623,9 +630,10 @@
     var rs = readingsFor(d);
     return rs.length && rs[0].battery_critical === 1 ? msOf(rs[0]) : null;
   }
-  function pauseText(n) {
-    return (n > 1 ? "These devices have" : "This device has") + " stopped reporting to save " + (n > 1 ? "their batteries" : "its battery") +
-      " and will resume once charged above 10 %. Readings and proofs are not recorded until then.";
+  var PAUSE_TIP = "At 5 % battery a device sends one last reading and stops reporting to save its battery. " +
+    "No readings or proofs are recorded until it is charged above 10 %; then it resumes on its own.";
+  function infoTip(text) {
+    return '<button type="button" class="info" aria-label="More about this" data-tip="' + esc(text) + '">i</button>';
   }
 
   /**
@@ -681,9 +689,11 @@
     }).length;
     var pausedDs = ds.filter(function (d) { return pausedSince(d) != null; });
     el("batteryAlert").innerHTML = !pausedDs.length ? "" :
-      '<div class="warnbox"><b>Battery critically low.</b> ' +
+      '<div class="warnbox"><b>Battery critically low</b> on ' +
       esc(pausedDs.map(function (d) { return devName(d) + " since " + fmtDateTime(pausedSince(d)); }).join(", ")) + ". " +
-      esc(pauseText(pausedDs.length)) + "</div>";
+      (pausedDs.length > 1 ? "These devices won't report until their batteries are charged above 10 %."
+                           : "Device won't be reporting until the battery is charged above 10 %.") +
+      infoTip(PAUSE_TIP) + "</div>";
 
     var latest = ds.map(function (d) { var rs = readingsFor(d); return rs.length ? degC(rs[0]) : null; })
                    .filter(function (t) { return t != null; });
@@ -897,8 +907,7 @@
         }
         if (paused != null) {
           cls += " batt-crit";
-          battHtml = '<div class="batt" style="color:var(--warn)">Battery critically low</div>' +
-            '<div class="m">' + esc(pauseText(1)) + "</div>";
+          battHtml = '<div class="batt" style="color:var(--warn)">Battery critically low' + infoTip(PAUSE_TIP) + "</div>";
         }
         var tempHtml = faulted
           ? '<div class="t none" style="color:var(--warn)">SENSOR FAULT</div>'
@@ -1282,6 +1291,33 @@
     setInterval(function () { loadProofs().then(renderAll); }, POLL_PROOFS_MS);
   })();
 })();
+
+  // ── (i) tooltips: hover or keyboard focus shows one; tap toggles it on touch. ──
+  (function () {
+    var tip = document.createElement("div");
+    tip.className = "tip"; tip.setAttribute("role", "tooltip"); tip.id = "agTip"; tip.hidden = true;
+    document.body.appendChild(tip);
+    var owner = null;
+    function show(btn) {
+      var text = btn.getAttribute("data-tip"); if (!text) return;
+      owner = btn; tip.textContent = text; tip.hidden = false; btn.setAttribute("aria-describedby", "agTip");
+      var r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      var top = r.bottom + 8; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+      tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
+      tip.style.top = top + "px";
+    }
+    function hide() { if (owner) owner.removeAttribute("aria-describedby"); owner = null; tip.hidden = true; }
+    document.addEventListener("mouseover", function (e) { var b = e.target.closest && e.target.closest(".info"); if (b) show(b); });
+    document.addEventListener("mouseout", function (e) { if (e.target.closest && e.target.closest(".info")) hide(); });
+    document.addEventListener("focusin", function (e) { if (e.target.classList && e.target.classList.contains("info")) show(e.target); });
+    document.addEventListener("focusout", function (e) { if (e.target === owner) hide(); });
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest(".info");
+      if (b) { e.preventDefault(); owner === b ? hide() : show(b); } else hide();
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+    addEventListener("scroll", hide, { passive: true });
+  })();
 </script>
 </body>
 </html>
