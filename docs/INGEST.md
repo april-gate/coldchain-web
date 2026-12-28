@@ -208,9 +208,14 @@ reading after that leaves the field out.
   means "not critical" and is never a 400.
 - Stored as `readings.battery_critical` (1, else NULL;
   `schema/readings_battery_critical.sql`).
-- While a device's **latest** reading carries it, the dashboard shows
-  "Battery critically low" with the time of that reading, and treats the
-  device's silence as a pause, not an outage. A newer reading clears it.
+- **Long-term monitors** (can be charged): while a device's **latest**
+  reading carries it, the dashboard shows "Battery critically low" with the
+  time of that reading, and treats the device's silence as a pause, not an
+  outage. A newer reading clears it.
+- **Shipments** (nobody can charge them on the way): the device should keep
+  reporting to the last breath. The dashboard shows "Battery critically low"
+  while the latest reading is flagged or the latest battery is 5 % or less,
+  and never treats the device as paused.
 - Not on-chain, not in the config, never on the Verify page. On chain the
   paused period shows as rounds without this device.
 
