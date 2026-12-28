@@ -81,7 +81,7 @@ function renderLocked() {
     ["Proof cadence", CADENCE[doc.anchor_cadence] || doc.anchor_cadence],
     ["Location", doc.deployment_location],
     ["Mobility", MOBILITY[doc.mobility] || doc.mobility],
-    ["GPS policy", GPS[doc.gps_policy] || doc.gps_policy],
+    ["Location tracking", GPS[doc.gps_policy] || doc.gps_policy],
     ["Provisioning key", "fingerprint " + fingerprintShort(keyFp)],
     ["Notes", doc.notes || "—"],
   ];

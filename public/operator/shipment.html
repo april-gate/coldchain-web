@@ -159,7 +159,7 @@
         if (d.type === "long_term_monitoring") {
           out += row("Location", esc(d.deployment_location||"—")) +
                  row("Mobility", esc(MOBILITY_LABEL[d.mobility] || d.mobility)) +
-                 row("GPS policy", esc(GPS_LABEL[d.gps_policy] || d.gps_policy)) +
+                 row("Location tracking", esc(GPS_LABEL[d.gps_policy] || d.gps_policy)) +
                  (d.provisioning_key
                    ? row("Provisioning key", '<span data-keyfp="'+esc(d.provisioning_key)+'">…</span>') : "");
         } else {
