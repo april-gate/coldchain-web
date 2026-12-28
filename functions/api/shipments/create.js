@@ -211,6 +211,9 @@ export async function onRequestPost({ request, env, data: ctxData }) {
   if (tempMin > tempMax) {
     return json({ ok: false, error: "Temperature min cannot exceed max." }, 200);
   }
+  // Display preference only, never part of the config: temperatures arrive and
+  // are anchored in °C whatever the person typed in.
+  const tempDisplayUnit = data.temp_display_unit === "F" ? "F" : "C";
   const numDevices = parseInt(data.num_devices, 10);
   // Sanity bounds. These values are committed permanently, so a typo'd 100000
   // is worth rejecting at the door rather than anchoring forever.
@@ -370,19 +373,27 @@ export async function onRequestPost({ request, env, data: ctxData }) {
   // ── Store metadata (keyed by the PDA). Chain write already succeeded; a
   //    metadata failure shouldn't hide a real shipment_id from the operator. ──
   try {
-    await env.WAITLIST_DB.prepare(
+    // temp_display_unit goes in only once schema/shipments_temp_display_unit.sql has run.
+    const insert = (unit) => env.WAITLIST_DB.prepare(
       `INSERT INTO shipments
          (shipment_id, name, tier, temp_c_min, temp_c_max, num_devices, duration_days,
           origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
-          authority, config_json, config_version, type, program_id, org_id, network, blockchain_url, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+          authority, config_json, config_version, type, program_id, org_id, network, blockchain_url,
+          ${unit ? "temp_display_unit, " : ""}created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${unit ? "?, " : ""}datetime('now'))`
     )
       .bind(
         shipmentId, name, tier, tempMin, tempMax, numDevices, durationDays,
         origin, destination, notes, toHex(nonce), toHex(commitment), signature,
-        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CHAIN.programId, orgId, network, network
+        authorityB58, configJson, CONFIG_VERSION_FOR[type], type, CHAIN.programId, orgId, network, network,
+        ...(unit ? [unit] : [])
       )
       .run();
+    try { await insert(tempDisplayUnit); }
+    catch (err) {
+      if (!/no column named|no such column|has no column/i.test(String(err && err.message))) throw err;
+      await insert(null);
+    }
   } catch (err) {
     console.error("D1 insert (shipments) failed:", err && err.message);
     return json({

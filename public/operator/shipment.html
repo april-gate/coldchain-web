@@ -61,6 +61,7 @@
   </style>
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js"></script>
+  <script src="/shared/temp-units.js"></script>
   <link rel="stylesheet" href="/operator/session.css">
   <script src="/operator/session.js" defer></script>
   <link rel="icon" type="image/png" href="/favicon.png">
@@ -301,7 +302,11 @@
           } else {
             headHtml = '<h1>'+esc(s.name)+'</h1><span class="tier-badge tier-'+esc(s.tier)+'">'+esc(s.tier)+'</span>' +
               (CHAIN_TEST ? '<span class="net-badge">Test network (devnet)</span>' : '');
-            var tempR = (s.temp_c_min==null&&s.temp_c_max==null)?"—":(s.temp_c_min+" to "+s.temp_c_max+" °C");
+            // Shown in the shipment's display unit; the config below stays °C.
+            var tunit = s.temp_display_unit === "F" ? "F" : "C";
+            var tempR = (s.temp_c_min==null&&s.temp_c_max==null) ? "—"
+              : AGTemp.fmtRange(s.temp_c_min, s.temp_c_max, tunit) +
+                (tunit === "F" ? " (" + AGTemp.fmtRange(s.temp_c_min, s.temp_c_max, "C") + " in the configuration)" : "");
             metaHtml =
               '<div class="card"><h2>'+(isMonitor(s)?"Long term monitor":"Shipment")+'</h2>' +
                 row("Shipment ID", '<span title="'+esc(s.shipment_id)+'">'+esc(s.shipment_id)+'</span><button class="copy-btn" onclick="copyId(this,\''+esc(s.shipment_id)+'\')">copy</button>') +
@@ -325,7 +330,8 @@
                 (manifestJson(s)
                   ? '<p class="muted" style="margin-bottom:0.9rem">Share with verifiers to enable independent ' +
                     'verification. This whole document is hashed into the on-chain commitment; only that ' +
-                    'hash is on-chain, never the document itself.</p>' +
+                    'hash is on-chain, never the document itself.' +
+                    (tunit === "F" ? ' Its temperatures are always in °C, as on the Verify page.' : '') + '</p>' +
                     '<pre id="manifestJson" style="font-family:var(--mono);font-size:1.05rem;color:var(--text-bright);' +
                     'background:var(--bg);border:1px solid var(--border);padding:0.85rem;overflow-x:auto;' +
                     'white-space:pre-wrap;word-break:break-word;margin-bottom:0.8rem;">'+esc(manifestJson(s))+'</pre>' +
