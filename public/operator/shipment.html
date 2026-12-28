@@ -123,7 +123,7 @@
                              gt_1w:"> 1 week", "2w":"2 weeks", "3w":"3 weeks", gt_1m:"> 1 month" };
       var CADENCE_LABEL = { per_reading:"Per reading", hourly:"Hourly", six_hour:"Every 6 hours", daily:"Daily", weekly:"Weekly" };
       var MOBILITY_LABEL = { stays_put:"Stays put", travels:"Travels with its contents" };
-      var GPS_LABEL = { at_install_then_on_command:"At install, then on command", always_on:"Always on" };
+      var GPS_LABEL = { at_install_then_on_command: "On request", always_on:"Always on" };
       function v3doc(s){
         try { var d = s.config_json ? JSON.parse(s.config_json) : null; return d && /^v3\./.test(d.version) ? d : null; }
         catch (e) { return null; }
@@ -160,7 +160,7 @@
         if (d.type === "long_term_monitoring") {
           out += row("Location", esc(d.deployment_location||"—")) +
                  row("Mobility", esc(MOBILITY_LABEL[d.mobility] || d.mobility)) +
-                 row("GPS policy", esc(GPS_LABEL[d.gps_policy] || d.gps_policy)) +
+                 row("Location tracking", esc(GPS_LABEL[d.gps_policy] || d.gps_policy)) +
                  (d.provisioning_key
                    ? row("Provisioning key", '<span data-keyfp="'+esc(d.provisioning_key)+'">…</span>') : "");
         } else {

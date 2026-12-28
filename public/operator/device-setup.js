@@ -36,7 +36,7 @@ el("themeToggle").addEventListener("click", () => window.toggleTheme && window.t
 
 const CADENCE = { per_reading: "Per reading", hourly: "Hourly", six_hour: "Every 6 hours", daily: "Daily", weekly: "Weekly" };
 const MOBILITY = { stays_put: "Stays put", travels: "Travels with its contents" };
-const GPS = { at_install_then_on_command: "At install, then on command", always_on: "Always on" };
+const GPS = { at_install_then_on_command: "On request", always_on: "Always on" };
 const LOCK_TIP = "Locked: anchored on-chain when this monitor was created.";
 
 let doc = null;          // the monitor's committed config, verified against the chain
@@ -81,7 +81,7 @@ function renderLocked() {
     ["Proof cadence", CADENCE[doc.anchor_cadence] || doc.anchor_cadence],
     ["Location", doc.deployment_location],
     ["Mobility", MOBILITY[doc.mobility] || doc.mobility],
-    ["GPS policy", GPS[doc.gps_policy] || doc.gps_policy],
+    ["Location tracking", GPS[doc.gps_policy] || doc.gps_policy],
     ["Provisioning key", "fingerprint " + fingerprintShort(keyFp)],
     ["Notes", doc.notes || "—"],
   ];

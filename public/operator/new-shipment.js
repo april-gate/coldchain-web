@@ -78,7 +78,7 @@ el("origin").addEventListener("input", syncRoute);
 el("destination").addEventListener("input", syncRoute);
 syncRoute();
 
-// ── Mobility → GPS policy (derived; the server derives it too) ──
+// ── Mobility → location tracking (stored as gps_policy, an anchored key; derived, the server derives it too) ──
 function onMobilityChange(){
   const travels = el("mobility").value === "travels";
   el("mobilityHelp").classList.toggle("hidden", !travels);

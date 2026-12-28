@@ -113,7 +113,7 @@
   <link rel="stylesheet" href="/operator/session.css">
   <script src="/operator/session.js" defer integrity="sha384-+oluJKGfWUAqBFjF0XaQnlberIWh8R5GWvPq7ttc7eXipGID/hCzjcxuwNqffDX1"></script>
   <script src="/shared/temp-units.js" integrity="sha384-Il94jkUClERUG8e14JEnZMrXZ/sTrxWpcNoI3ctocWIbqlK8oCjCQznXZVD6aTKl"></script>
-  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-EV3BRUiPXdwUaRKr8c3HP4DPajEWWtGXx8fwLIYeTr/CiecBjT9y8zItYiYXjw47" />
+  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-DlBRodcXlz1keYaJg2qw1kQ80nZMhfFSteJJtyT9ymP2W+M3uIc8QsORpAvblb6i" />
   <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-CxJr5d2eL1PMtJt9+2nVLpNb3KsS/N67e9FyUbJIo35AeFN+KUbVZiSaGKe36CN5" />
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
@@ -261,8 +261,8 @@
         <div class="field" data-for="long_term_monitoring">
           <label for="mobility">Mobility <span class="req">*</span></label>
           <select id="mobility"></select>
-          <div class="helper hidden" id="mobilityHelp">Devices that travel need GPS enabled continuously (for location tracking and theft deterrence) and may meet several WiFi networks (add them under Private provisioning). Enable this if the device moves between locations as part of its normal use.</div>
-          <div class="trace-route hidden" id="gpsLine" style="margin:0.6rem 0 0;">GPS policy: <b>Always on</b></div>
+          <div class="helper hidden" id="mobilityHelp">Depending on the device, location comes from GPS or from nearby cell towers.</div>
+          <div class="trace-route hidden" id="gpsLine" style="margin:0.6rem 0 0;">Location tracking: <b>Always on</b></div>
         </div>
 
         <div class="field">
@@ -376,6 +376,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-t4yppBUZacdqi8pLgavZj6O3XJ+/orxVsw1IInVdbNpzTCb+kdFuCwQkTw7G97Ah"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-RjGPczcab/IJORNAiwldGPNpuXHzCKgwh7SCcLbOW8RMVEWtKN6ReRMyJnr1IB39"></script>
 </body>
 </html>
