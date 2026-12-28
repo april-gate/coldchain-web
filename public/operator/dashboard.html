@@ -99,7 +99,7 @@
     td .warn { color:var(--warn); white-space:nowrap; }
     .tablewrap { max-height:340px; overflow:auto; }
 
-    /* Per-device small multiples share one time axis and one °C scale. */
+    /* Per-device small multiples share one time axis and one temperature scale. */
     .dev-charts { display:grid; gap:1.1rem; }
     .dev-chart h3 { font-family:var(--mono); font-size:1.02rem; letter-spacing:0.08em; color:var(--label); font-weight:400; margin-bottom:0.25rem; display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
     .dev-chart h3 b { color:var(--text-bright); font-weight:400; }
@@ -136,6 +136,7 @@
   </style>
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js"></script>
+  <script src="/shared/temp-units.js"></script>
   <link rel="stylesheet" href="/operator/session.css">
   <script src="/operator/session.js" defer></script>
   <link rel="icon" type="image/png" href="/favicon.png">
@@ -553,7 +554,11 @@
     if (meta.temp_c_max != null && t > meta.temp_c_max) return false;
     return true;
   }
-  function rangeText() { return hasRange() ? meta.temp_c_min + " to " + meta.temp_c_max + " °C" : "not set"; }
+  function rangeText() { return hasRange() ? AGTemp.fmtRange(meta.temp_c_min, meta.temp_c_max, unitPref()) : "not set"; }
+  // The shipment's display unit. Readings and limits are always °C; only what
+  // is shown here changes.
+  function unitPref() { return meta && meta.temp_display_unit === "F" ? "F" : "C"; }
+  function showT(c, digits) { return AGTemp.fmt(c, unitPref(), digits == null ? 2 : digits); }
   // Empty state names the cadence from the anchored config, so "no proofs yet" reads as expected, not as a fault.
   var CADENCE_TEXT = { hourly: "hourly", six_hour: "every 6 hours", daily: "daily", weekly: "weekly" };
   function noProofsText(short) {
@@ -633,7 +638,7 @@
     var fault = ds.filter(function (x) { return x.state === "fault"; });
     var silent = ds.filter(function (x) { return x.state === "silent"; });
     var parts = [];
-    if (out.length) parts.push(out.map(function (x) { return devName(x.d) + " read " + x.t.toFixed(2) + " °C"; }).join(", ") +
+    if (out.length) parts.push(out.map(function (x) { return devName(x.d) + " read " + showT(x.t); }).join(", ") +
                                " (range " + rangeText() + ")");
     if (fault.length) parts.push(fault.map(function (x) { return devName(x.d); }).join(", ") + ": sensor fault");
     if (silent.length) parts.push(silent.map(function (x) { return devName(x.d); }).join(", ") + ": no reading received");
@@ -662,7 +667,7 @@
     if (!latest.length) latest = readings.slice(0, 1).map(degC).filter(function (t) { return t != null; });
     var lo = Math.min.apply(null, latest), hi = Math.max.apply(null, latest);
     var latestTxt = !latest.length ? (readingsLoaded ? "—" : "…")
-      : (latest.length > 1 && hi - lo >= 0.005 ? lo.toFixed(1) + " to " + hi.toFixed(1) + " °C" : latest[0].toFixed(2) + "°C");
+      : (latest.length > 1 && hi - lo >= 0.005 ? AGTemp.axis(lo, unitPref()) + " to " + showT(hi, 1) : showT(latest[0]));
 
     var ps = proofs();
     var counted = ps.length && ps[0].verdict !== "anchored";
@@ -868,7 +873,7 @@
           ? '<div class="t none" style="color:var(--warn)">SENSOR FAULT</div>'
           : (t == null
             ? '<div class="t none">' + "no readings yet" + "</div>"
-            : '<div class="t ' + (bad ? "warn" : "") + '">' + t.toFixed(2) + "°C</div>");
+            : '<div class="t ' + (bad ? "warn" : "") + '">' + showT(t) + "</div>");
         var name = last && last.device_id ? " · " + last.device_id : "";
         return '<div class="dev ' + cls + '">' +
           '<div class="id"><b style="color:var(--text-bright);font-weight:400">' + esc(devName(d)) + "</b>" + esc(name) + "</div>" +
@@ -914,7 +919,7 @@
       svg += '<line x1="' + PADL + '" y1="' + y(t) + '" x2="' + (W - PADR) + '" y2="' + y(t) +
              '" stroke="var(--border)" stroke-width="1" vector-effect="non-scaling-stroke"/>';
       // Axis numbers live in HTML: SVG text would stretch with the non-uniform viewBox.
-      labels += '<span class="yl" style="top:' + (y(t) / H * 100).toFixed(2) + '%">' + t.toFixed(1) + "</span>";
+      labels += '<span class="yl" style="top:' + (y(t) / H * 100).toFixed(2) + '%">' + AGTemp.axis(t, unitPref()) + "</span>";
     });
     // One line per device; break it where the device skipped a reading
     // (gap over 1.5 reading intervals), so a gap reads as a gap.
@@ -971,7 +976,7 @@
       var lastT = rs.length ? degC(rs[0]) : null;
       return '<div class="dev-chart"><h3><span><b>' + esc(devName(d)) + "</b> · " +
         esc(d.serial ? d.serial : "serial unknown") + "</span><span>" +
-        (lastT != null ? "now <b>" + lastT.toFixed(2) + " °C</b> · " : "") + temps.length + " readings" +
+        (lastT != null ? "now <b>" + showT(lastT) + "</b> · " : "") + temps.length + " readings" +
         (outN ? ' · <span class="warn">' + outN + " out of range</span>" : "") + "</span></h3>" +
         miniChart(d, dom, rs) + "</div>";
     });
@@ -1021,7 +1026,7 @@
       devices().forEach(function (d) {
         var best = null, bd2 = Infinity;
         readingsFor(d).forEach(function (r) { var dd = Math.abs(msOf(r) - t); if (dd < bd2) { bd2 = dd; best = r; } });
-        var v = !best || bd2 > Math.max(iv * 0.6, 45000) ? "—" : (isFault(best) ? "sensor fault" : degC(best).toFixed(2) + " °C");
+        var v = !best || bd2 > Math.max(iv * 0.6, 45000) ? "—" : (isFault(best) ? "sensor fault" : showT(degC(best)));
         html += "<div><span class=\"k\">" + esc(devName(d)) + "</span> " + esc(v) + "</div>";
       });
       tip.innerHTML = html;
@@ -1136,7 +1141,7 @@
         "<th>Received</th></tr></thead><tbody>" +
         cur.rows.slice(0, 300).map(function (r) {
           var t = degC(r), bad = t != null && !inRange(t);
-          var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : t.toFixed(2) + "°C");
+          var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : showT(t));
           return '<tr data-id="' + Number(r.id) + '"><td>' + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
             "<td>" + esc(nameOf(r)) + (restarts[r.id] ? ' <span class="warn">' + esc(restarts[r.id]) + "</span>" : "") + "</td>" +
             '<td class="t ' + (bad || isFault(r) ? "warn" : "") + '">' + cell + "</td>" +

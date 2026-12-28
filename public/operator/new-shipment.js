@@ -78,7 +78,7 @@ el("origin").addEventListener("input", syncRoute);
 el("destination").addEventListener("input", syncRoute);
 syncRoute();
 
-// ── Mobility → GPS policy (derived; the server derives it too) ──
+// ── Mobility → location tracking (stored as gps_policy, an anchored key; derived, the server derives it too) ──
 function onMobilityChange(){
   const travels = el("mobility").value === "travels";
   el("mobilityHelp").classList.toggle("hidden", !travels);
@@ -87,14 +87,61 @@ function onMobilityChange(){
 el("mobility").addEventListener("change", onMobilityChange);
 onMobilityChange();
 
-function resolveTemp(){
-  if (tempPreset.value === "custom") {
-    const mn = parseFloat(el("tempMin").value), mx = parseFloat(el("tempMax").value);
-    if (Number.isNaN(mn) || Number.isNaN(mx)) return null;
-    return { min:mn, max:mx };
-  }
-  return PRESETS[tempPreset.value];
+// ── Temperature unit. °F only changes what is shown and how a custom range is
+//    typed: presets keep their exact °C values, a typed °F range becomes °C once
+//    here, and the config, database and Verify are always °C. The unit is saved
+//    with the shipment as its display preference (temp_display_unit, never anchored). ──
+const T = window.AGTemp;
+const PRESET_NAMES = { frozen:"Frozen", refrigerated:"Refrigerated", cool:"Cool", ambient:"Ambient" };
+let unit = T.getUnit();
+const minus = (s) => s.replace(/-/g, "−");
+function customTyped(){
+  const mn = parseFloat(el("tempMin").value), mx = parseFloat(el("tempMax").value);
+  return Number.isNaN(mn) || Number.isNaN(mx) ? null : { min:mn, max:mx };
 }
+function resolveTemp(){
+  if (tempPreset.value !== "custom") return PRESETS[tempPreset.value];
+  const t = customTyped();
+  return t ? T.toAnchoredC(t.min, t.max, unit) : null;
+}
+function renderUnit(){
+  document.querySelectorAll(".unit-toggle button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.unit === unit)));
+  for (const opt of tempPreset.options) {
+    const p = PRESETS[opt.value];
+    if (p) opt.textContent = PRESET_NAMES[opt.value] + " · " + minus(T.fmtRange(p.min, p.max, unit));
+  }
+  const u = unit === "F" ? "°F" : "°C";
+  el("tempMinLabel").textContent = "Min " + u;
+  el("tempMaxLabel").textContent = "Max " + u;
+  const lim = unit === "F" ? [-112, 176] : [-80, 80];
+  ["tempMin", "tempMax"].forEach(id => { el(id).min = lim[0]; el(id).max = lim[1]; });
+  el("err-temp").textContent = "Enter a min below the max, both between " + minus(String(lim[0])) + " and +" + lim[1] + " " + u + ".";
+  updateTempNote();
+}
+function updateTempNote(){
+  const t = resolveTemp(), typed = tempPreset.value === "custom" ? customTyped() : null;
+  const warn = typed ? minus(T.unitWarning(typed.min, typed.max, unit)) : "";
+  el("unitWarn").textContent = warn;
+  el("unitWarn").classList.toggle("hidden", !warn);
+  const note = el("unitNote");
+  note.classList.toggle("hidden", unit !== "F");
+  if (unit === "F") note.textContent = "Shown in °F for you. The shipment configuration and the Verify page always use °C" +
+    (t ? ": " + minus(T.fmtRange(t.min, t.max, "C")) + "." : ".");
+}
+function setUnit(next){
+  if (next === unit) return;
+  // Convert what was typed; never reread the same numbers in the new unit.
+  ["tempMin", "tempMax"].forEach(id => {
+    const v = parseFloat(el(id).value);
+    if (Number.isNaN(v)) return;
+    el(id).value = next === "F" ? T.num(T.cToF(v), 1) : T.num(T.fToC(v), 2);
+  });
+  unit = next; T.setUnit(next); renderUnit();
+}
+document.querySelectorAll(".unit-toggle button").forEach(b => b.addEventListener("click", () => setUnit(b.dataset.unit)));
+tempPreset.addEventListener("change", updateTempNote);
+["tempMin", "tempMax"].forEach(id => el(id).addEventListener("input", updateTempNote));
+renderUnit();
 function showInline(errId, msg, section){
   const span = el(errId);
   span.textContent = msg || "";
@@ -192,6 +239,7 @@ form.addEventListener("submit", async (e) => {
   const payload = {
     type, name, tier: tier.value,
     temp_c_min: temp ? temp.min : null, temp_c_max: temp ? temp.max : null,
+    temp_display_unit: unit,
     num_devices: nd,
     reading_interval_min: Number(el("interval").value),
     ...(staffNetwork && { network: el("network").value }),

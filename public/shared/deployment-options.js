@@ -54,7 +54,7 @@ export const MOBILITY_OPTIONS = [
 ];
 
 export const GPS_POLICY_LABELS = {
-  at_install_then_on_command: "At install, then on command",
+  at_install_then_on_command: "On request",
   always_on: "Always on",
 };
 

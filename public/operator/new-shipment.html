@@ -40,6 +40,15 @@
     .field.has-error input, .field.has-error select { border-color:var(--danger); }
 
     .two-col { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    /* °C / °F switch beside the temperature range label */
+    .temp-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:0.45rem; }
+    .temp-head label { margin-bottom:0; }
+    .unit-toggle { display:inline-flex; border:1px solid var(--border); border-radius:2px; overflow:hidden; }
+    .unit-toggle button { font-family:var(--mono); font-size:1.05rem; padding:0.25rem 0.8rem; background:var(--bg); color:var(--text-dim); border:0; cursor:pointer; }
+    .unit-toggle button + button { border-left:1px solid var(--border); }
+    .unit-toggle button[aria-checked="true"] { background:var(--accent); color:var(--bg); }
+    .unit-toggle button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+    .unit-warn { font-family:var(--mono); font-size:0.99rem; color:var(--warn); border:1px solid var(--warn); padding:0.5rem 0.7rem; margin-top:0.6rem; border-radius:2px; }
     .tier-soon { opacity:0.8; }
     .tier-help { font-family:var(--mono); font-size:0.99rem; color:var(--text-dim); letter-spacing:0.04em; margin-top:0.4rem; line-height:1.5; }
     #customTemp { margin-top:0.75rem; }
@@ -103,7 +112,8 @@
   <script src="/theme.js" integrity="sha384-d2xcfrHxhtaF6o8PqwGi9HibqxACG/mj89IOVmdn+DU1s4Ge9rOdv7hirHvc3cfE"></script>
   <link rel="stylesheet" href="/operator/session.css">
   <script src="/operator/session.js" defer integrity="sha384-+oluJKGfWUAqBFjF0XaQnlberIWh8R5GWvPq7ttc7eXipGID/hCzjcxuwNqffDX1"></script>
-  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-EV3BRUiPXdwUaRKr8c3HP4DPajEWWtGXx8fwLIYeTr/CiecBjT9y8zItYiYXjw47" />
+  <script src="/shared/temp-units.js" integrity="sha384-Il94jkUClERUG8e14JEnZMrXZ/sTrxWpcNoI3ctocWIbqlK8oCjCQznXZVD6aTKl"></script>
+  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-DlBRodcXlz1keYaJg2qw1kQ80nZMhfFSteJJtyT9ymP2W+M3uIc8QsORpAvblb6i" />
   <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-CxJr5d2eL1PMtJt9+2nVLpNb3KsS/N67e9FyUbJIo35AeFN+KUbVZiSaGKe36CN5" />
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
@@ -177,18 +187,26 @@
         </div>
 
         <div class="field">
-          <label for="tempPreset">Temperature range <span class="req">*</span></label>
+          <div class="temp-head">
+            <label for="tempPreset">Temperature range <span class="req">*</span></label>
+            <div class="unit-toggle" role="radiogroup" aria-label="Temperature unit">
+              <button type="button" role="radio" data-unit="C" aria-checked="true">°C</button>
+              <button type="button" role="radio" data-unit="F" aria-checked="false">°F</button>
+            </div>
+          </div>
           <select id="tempPreset">
-            <option value="frozen">Frozen (−20 °C) · −25 to −15</option>
-            <option value="refrigerated" selected>Refrigerated (2–8 °C)</option>
-            <option value="cool">Cool (8–15 °C)</option>
-            <option value="ambient">Ambient (15–25 °C)</option>
+            <option value="frozen">Frozen · −25 to −15 °C</option>
+            <option value="refrigerated" selected>Refrigerated · 2 to 8 °C</option>
+            <option value="cool">Cool · 8 to 15 °C</option>
+            <option value="ambient">Ambient · 15 to 25 °C</option>
             <option value="custom">Custom…</option>
           </select>
           <div class="two-col hidden" id="customTemp">
-            <div><label for="tempMin" style="margin-top:0.5rem">Min °C</label><input type="number" id="tempMin" step="0.1" min="-80" max="80" placeholder="min" /></div>
-            <div><label for="tempMax" style="margin-top:0.5rem">Max °C</label><input type="number" id="tempMax" step="0.1" min="-80" max="80" placeholder="max" /></div>
+            <div><label for="tempMin" id="tempMinLabel" style="margin-top:0.5rem">Min °C</label><input type="number" id="tempMin" step="0.1" min="-80" max="80" placeholder="min" /></div>
+            <div><label for="tempMax" id="tempMaxLabel" style="margin-top:0.5rem">Max °C</label><input type="number" id="tempMax" step="0.1" min="-80" max="80" placeholder="max" /></div>
           </div>
+          <div class="unit-warn hidden" id="unitWarn" role="alert"></div>
+          <div class="helper hidden" id="unitNote"></div>
           <span class="field-error" id="err-temp">Enter a min below the max, both between −80 and +80 °C.</span>
         </div>
 
@@ -243,8 +261,8 @@
         <div class="field" data-for="long_term_monitoring">
           <label for="mobility">Mobility <span class="req">*</span></label>
           <select id="mobility"></select>
-          <div class="helper hidden" id="mobilityHelp">Devices that travel need GPS enabled continuously (for location tracking and theft deterrence) and may meet several WiFi networks (add them under Private provisioning). Enable this if the device moves between locations as part of its normal use.</div>
-          <div class="trace-route hidden" id="gpsLine" style="margin:0.6rem 0 0;">GPS policy: <b>Always on</b></div>
+          <div class="helper hidden" id="mobilityHelp">Depending on the device, location comes from GPS or from nearby cell towers.</div>
+          <div class="trace-route hidden" id="gpsLine" style="margin:0.6rem 0 0;">Location tracking: <b>Always on</b></div>
         </div>
 
         <div class="field">
@@ -358,6 +376,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-Jw3R588hMUJyx7G2OtrwNie9w21BM3RA6T24cSHo799K1RMwLifN2rfnGVgK/U68"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-RjGPczcab/IJORNAiwldGPNpuXHzCKgwh7SCcLbOW8RMVEWtKN6ReRMyJnr1IB39"></script>
 </body>
 </html>

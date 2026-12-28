@@ -65,6 +65,7 @@
   </style>
   <link rel="stylesheet" href="/theme.css">
   <script src="/theme.js"></script>
+  <script src="/shared/temp-units.js"></script>
   <link rel="stylesheet" href="/operator/session.css">
   <script src="/operator/session.js" defer></script>
   <link rel="icon" type="image/png" href="/favicon.png">
@@ -114,7 +115,8 @@
       function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
       function trunc(id){ return id.length>16 ? id.slice(0,6)+"…"+id.slice(-6) : id; }
       function fmtDate(s){ if(!s) return "—"; var d=new Date(s.replace(" ","T")+"Z"); return isNaN(d)?s:d.toLocaleDateString([], {year:"numeric",month:"short",day:"numeric"}); }
-      function tempRange(a,b){ return (a==null&&b==null)?"—":(a+" to "+b+" °C"); }
+      // In each shipment's display unit (stored values are always °C).
+      function tempRange(a,b,u){ return (a==null&&b==null)?"—":AGTemp.fmtRange(a,b,u==="F"?"F":"C"); }
 
       window.copyId = function(btn, id){
         navigator.clipboard.writeText(id).then(function(){ var t=btn.textContent; btn.textContent="✓"; setTimeout(function(){btn.textContent=t;},1200); });
@@ -128,7 +130,7 @@
             '<div class="sc-sub"><span title="'+esc(s.shipment_id)+'">'+esc(trunc(s.shipment_id))+'</span>' +
             '<button class="copy-btn" onclick="copyId(this,\''+esc(s.shipment_id)+'\')" title="Copy shipment ID">copy</button></div></div>' +
           '<div><div class="sc-k">Tier</div><span class="tier-badge tier-'+esc(s.tier)+'">'+esc(s.tier)+'</span></div>' +
-          '<div><div class="sc-k">Temp range</div><div class="sc-v">'+esc(tempRange(s.temp_c_min,s.temp_c_max))+'</div></div>' +
+          '<div><div class="sc-k">Temp range</div><div class="sc-v">'+esc(tempRange(s.temp_c_min,s.temp_c_max,s.temp_display_unit))+'</div></div>' +
           '<div><div class="sc-k">Duration</div><div class="sc-v">'+(mon?'Ongoing':esc(s.duration_days)+' d')+'</div></div>' +
           '<div><div class="sc-k">Devices</div><div class="sc-v">'+esc(s.num_devices)+'</div></div>' +
           '<div class="card-links">' +

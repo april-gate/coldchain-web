@@ -22,21 +22,34 @@ const SHIPMENT_COLUMNS = `shipment_id, name, tier, temp_c_min, temp_c_max, num_d
   duration_days, origin, destination, notes, nonce_hex, manifest_commitment_hex, create_sig,
   authority, config_json, config_version, network, created_at, type, program_id, blockchain_url`;
 
+// temp_display_unit ('C' or 'F') is the shipment's display preference. Until
+// schema/shipments_temp_display_unit.sql runs there is no such column: read without it
+// and report 'C', which is how every earlier shipment was entered.
+async function withTempUnit(run) {
+  try { return await run(", temp_display_unit"); }
+  catch (err) {
+    if (!/no such column/i.test(String(err && err.message))) throw err;
+    return run("");
+  }
+}
+const unitOf = (row) => (row ? { ...row, temp_display_unit: row.temp_display_unit === "F" ? "F" : "C" } : row);
+
 export async function listShipments(db, auth, limit = 200) {
   const org = orgOf(auth);
-  const { results } = await db.prepare(
+  const { results } = await withTempUnit((unit) => db.prepare(
     `SELECT shipment_id, name, tier, temp_c_min, temp_c_max, num_devices,
             duration_days, origin, destination, create_sig, network, created_at, type, config_version, program_id,
-            blockchain_url
+            blockchain_url${unit}
        FROM shipments WHERE org_id = ? ORDER BY created_at DESC LIMIT ?`
-  ).bind(org, limit).all();
-  return results;
+  ).bind(org, limit).all());
+  return results.map(unitOf);
 }
 
 export async function getShipment(db, auth, shipmentId) {
   const org = orgOf(auth);
-  return db.prepare(`SELECT ${SHIPMENT_COLUMNS} FROM shipments WHERE shipment_id = ? AND org_id = ?`)
-    .bind(String(shipmentId), org).first();
+  return unitOf(await withTempUnit((unit) =>
+    db.prepare(`SELECT ${SHIPMENT_COLUMNS}${unit} FROM shipments WHERE shipment_id = ? AND org_id = ?`)
+      .bind(String(shipmentId), org).first()));
 }
 
 /** Minimal ownership check: { shipment_id, type, blockchain_url } or null. */
