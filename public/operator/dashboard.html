@@ -615,6 +615,19 @@
   // (the same rule as the battery card colour). Readings only, never proofs.
   function staleMs() { var iv = readingIntervalSec(readings); return Math.max(STALE_MS, iv ? 2 * iv * 1000 : 0); }
 
+  // At 5 % battery or less the gateway sends one last reading flagged
+  // battery_critical, then stops reporting until it is charged above 10 %.
+  // While a device's latest reading carries the flag, its silence is a pause,
+  // not an outage. Returns that reading's time, or null.
+  function pausedSince(d) {
+    var rs = readingsFor(d);
+    return rs.length && rs[0].battery_critical === 1 ? msOf(rs[0]) : null;
+  }
+  function pauseText(n) {
+    return (n > 1 ? "These devices have" : "This device has") + " stopped reporting to save " + (n > 1 ? "their batteries" : "its battery") +
+      " and will resume once charged above 10 %. Readings and proofs are not recorded until then.";
+  }
+
   /**
    * Why an interval failed, from telemetry. The verdict itself is the devices'
    * and is on-chain; this only looks at what each device sent around that time.
@@ -626,7 +639,10 @@
       var best = null, bd = Infinity;
       readingsFor(d).forEach(function (r) { var dd = Math.abs(msOf(r) - t); if (dd < bd) { bd = dd; best = r; } });
       if (!d.serial) return { d: d, state: "unlinked" };
-      if (!best || bd > tol) return { d: d, state: "silent" };
+      if (!best || bd > tol) {
+        var ps = pausedSince(d);
+        return { d: d, state: ps != null && t >= ps ? "paused" : "silent" };
+      }
       if (isFault(best)) return { d: d, state: "fault" };
       var c = degC(best);
       return { d: d, state: c != null && !inRange(c) ? "out" : "ok", t: c };
@@ -637,11 +653,13 @@
     var out = ds.filter(function (x) { return x.state === "out"; });
     var fault = ds.filter(function (x) { return x.state === "fault"; });
     var silent = ds.filter(function (x) { return x.state === "silent"; });
+    var paused = ds.filter(function (x) { return x.state === "paused"; });
     var parts = [];
     if (out.length) parts.push(out.map(function (x) { return devName(x.d) + " read " + showT(x.t); }).join(", ") +
                                " (range " + rangeText() + ")");
     if (fault.length) parts.push(fault.map(function (x) { return devName(x.d); }).join(", ") + ": sensor fault");
     if (silent.length) parts.push(silent.map(function (x) { return devName(x.d); }).join(", ") + ": no reading received");
+    if (paused.length) parts.push(paused.map(function (x) { return devName(x.d); }).join(", ") + ": paused, battery critical");
     if (!parts.length) {
       if (ds.some(function (x) { return x.state === "unlinked"; })) return "Telemetry not linked to every device yet, so the cause can't be read.";
       return "All devices' readings around this time were within range; the devices' own comparison disagreed.";
@@ -661,6 +679,11 @@
       var rs = readingsFor(d);
       return rs.length && (Date.now() - msOf(rs[0])) < stale;
     }).length;
+    var pausedDs = ds.filter(function (d) { return pausedSince(d) != null; });
+    el("batteryAlert").innerHTML = !pausedDs.length ? "" :
+      '<div class="warnbox"><b>Battery critically low.</b> ' +
+      esc(pausedDs.map(function (d) { return devName(d) + " since " + fmtDateTime(pausedSince(d)); }).join(", ")) + ". " +
+      esc(pauseText(pausedDs.length)) + "</div>";
 
     var latest = ds.map(function (d) { var rs = readingsFor(d); return rs.length ? degC(rs[0]) : null; })
                    .filter(function (t) { return t != null; });
@@ -677,8 +700,10 @@
 
     el("stats").innerHTML =
       stat("Devices reporting", chainLoaded ? reporting + (N ? " / " + N : "") : "…",
-           "",
-           chainLoaded && N && reporting === N ? "accent" : (chainLoaded && N ? "warn" : "")) +
+           pausedDs.length ? pausedDs.length + " paused: battery critical" : "",
+           // A battery pause is expected, not an outage: no warning colour for it.
+           chainLoaded && N && reporting === N ? "accent"
+             : (chainLoaded && N && reporting + pausedDs.length < N ? "warn" : "")) +
       (counted
         ? stat("Intervals compliant", ok + " / " + ps.length, "", ok === ps.length ? "accent" : "warn")
         : stat("Proofs on-chain", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"), "", "accent")) +
@@ -859,15 +884,21 @@
         var t = last ? degC(last) : null;
         var age = last ? Date.now() - msOf(last) : null;
         var isStale = age == null || age > stale;
+        var paused = pausedSince(d);
         var faulted = last ? isFault(last) : false;
         var bad = t != null && !inRange(t);
-        var cls = (bad || faulted) ? "excursion" : (isStale ? "stale" : "");
+        var cls = (bad || faulted) ? "excursion" : (isStale && paused == null ? "stale" : "");
         var battHtml = "";
         if (BAT) {
           var bv = BAT.batteryView({ status: d.serial ? deviceStatus[d.serial] || null : null,
                                      lastReadingMs: last ? msOf(last) : null, intervalSec: readingIntervalSec(rs) });
           battHtml = '<div class="batt">' + esc(bv.text) + "</div>";
-          if (bv.state !== "gray") cls += " batt-" + bv.state;
+          if (bv.state !== "gray" && paused == null) cls += " batt-" + bv.state;
+        }
+        if (paused != null) {
+          cls += " batt-crit";
+          battHtml = '<div class="batt" style="color:var(--warn)">Battery critically low</div>' +
+            '<div class="m">' + esc(pauseText(1)) + "</div>";
         }
         var tempHtml = faulted
           ? '<div class="t none" style="color:var(--warn)">SENSOR FAULT</div>'
@@ -880,7 +911,8 @@
           '<div class="id">' + esc(d.serial ? "serial " + d.serial : "key " + shortId(d.key)) + "</div>" +
           tempHtml +
           battHtml +
-          '<div class="m">' + (last ? (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago") + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
+          '<div class="m">' + (last ? (paused != null ? "paused since " + esc(fmtDateTime(paused))
+              : (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago")) + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
           '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
         "</div>";
       }).join("") + "</div>";
@@ -1143,7 +1175,8 @@
           var t = degC(r), bad = t != null && !inRange(t);
           var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : showT(t));
           return '<tr data-id="' + Number(r.id) + '"><td>' + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
-            "<td>" + esc(nameOf(r)) + (restarts[r.id] ? ' <span class="warn">' + esc(restarts[r.id]) + "</span>" : "") + "</td>" +
+            "<td>" + esc(nameOf(r)) + (restarts[r.id] ? ' <span class="warn">' + esc(restarts[r.id]) + "</span>" : "") +
+              (r.battery_critical === 1 ? ' <span class="warn">battery critical: pausing</span>' : "") + "</td>" +
             '<td class="t ' + (bad || isFault(r) ? "warn" : "") + '">' + cell + "</td>" +
             "<td>" + esc(fmtTime(r.received_at)) + "</td></tr>";
         }).join("") + "</tbody></table></div>" +
@@ -1201,6 +1234,7 @@
       (route ? '<div class="sub">' + route + "</div>" : "") +
       '<div class="sub">' + esc(shipmentId) + "</div>" +
       (meta ? "" : '<div class="warnbox">Shipment details not found. The Solana record below is still complete.</div>') +
+      '<div id="batteryAlert"></div>' +
       '<div class="stats" id="stats"></div>' +
       '<div class="card" id="chartCard"></div>' +
       '<div class="card" id="intervalCard"></div>' +
