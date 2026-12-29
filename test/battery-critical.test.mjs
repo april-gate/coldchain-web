@@ -65,11 +65,11 @@ test("before the migration the reading is still stored", async () => {
 
 test("the dashboard pauses only monitors, on a latest reading flagged exactly 1; Verify never sees it", () => {
   const dash = readFileSync("public/operator/dashboard.html", "utf8");
-  const paused = dash.slice(dash.indexOf("function pausedSince"), dash.indexOf("function shipCritical"));
+  const paused = dash.slice(dash.indexOf("function pausedSince"), dash.indexOf("var PAUSE_TIP"));
   assert.match(paused, /if \(!isMonitor\(\)\) return null;/, "shipments are never paused");
   assert.match(paused, /rs\[0\]\.battery_critical === 1/);
   assert.match(dash, /meta\.type === "long_term_monitoring"/);
-  assert.match(dash, /keeps reporting until the battery runs out/);
+  assert.ok(!/shipCritical|SHIP_CRIT_TIP|battery_pct <= 5/.test(dash), "no battery alert for shipments");
   assert.match(dash, /Battery critically low/);
   assert.match(dash, /paused, battery critical/);
   assert.ok(!/battery_critical/.test(readFileSync("public/verify.html", "utf8")));

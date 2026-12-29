@@ -626,7 +626,8 @@
   // gateway sends one last reading flagged battery_critical, then pauses until
   // charged above 10 %, so its silence is a pause, not an outage. Shipment
   // devices can't be charged on the way: they keep reporting to the last
-  // breath, so they are only marked critically low, never paused.
+  // breath, so they get no battery alert. Their colour-coded battery and
+  // last-reading time show a dying device.
   function isMonitor() { return !!meta && meta.type === "long_term_monitoring"; }
   /** Monitors only: the time of the flagged last reading while it is still the latest, or null. */
   function pausedSince(d) {
@@ -634,16 +635,8 @@
     var rs = readingsFor(d);
     return rs.length && rs[0].battery_critical === 1 ? msOf(rs[0]) : null;
   }
-  /** Shipments only: true while the latest reading is flagged or the latest battery is 5 % or less. */
-  function shipCritical(d) {
-    if (isMonitor()) return false;
-    var rs = readingsFor(d), st = d.serial ? deviceStatus[d.serial] : null;
-    return !!(rs.length && rs[0].battery_critical === 1) || !!(st && st.battery_pct != null && st.battery_pct <= 5);
-  }
   var PAUSE_TIP = "At 5 % battery a device sends one last reading and stops reporting to save its battery. " +
     "No readings or proofs are recorded until it is charged above 10 %; then it resumes on its own.";
-  var SHIP_CRIT_TIP = "The battery is at 5 % or less. On a shipment nobody can charge it on the way, " +
-    "so the device keeps reporting until the battery runs out.";
   function infoTip(text) {
     return '<button type="button" class="info" aria-label="More about this" data-tip="' + esc(text) + '">i</button>';
   }
@@ -700,17 +693,12 @@
       return rs.length && (Date.now() - msOf(rs[0])) < stale;
     }).length;
     var pausedDs = ds.filter(function (d) { return pausedSince(d) != null; });
-    var critDs = ds.filter(shipCritical);
     el("batteryAlert").innerHTML =
       (pausedDs.length ? '<div class="warnbox"><b>Battery critically low</b> on ' +
         esc(pausedDs.map(function (d) { return devName(d) + " since " + fmtDateTime(pausedSince(d)); }).join(", ")) + ". " +
         (pausedDs.length > 1 ? "These devices won't report until their batteries are charged above 10 %."
                              : "Device won't be reporting until the battery is charged above 10 %.") +
-        infoTip(PAUSE_TIP) + "</div>" : "") +
-      (critDs.length ? '<div class="warnbox"><b>Battery critically low</b> on ' +
-        esc(critDs.map(devName).join(", ")) + ". " +
-        (critDs.length > 1 ? "They keep reporting until their batteries run out." : "It keeps reporting until the battery runs out.") +
-        infoTip(SHIP_CRIT_TIP) + "</div>" : "");
+        infoTip(PAUSE_TIP) + "</div>" : "");
 
     var latest = ds.map(function (d) { var rs = readingsFor(d); return rs.length ? degC(rs[0]) : null; })
                    .filter(function (t) { return t != null; });
@@ -920,12 +908,12 @@
           var bv = BAT.batteryView({ status: d.serial ? deviceStatus[d.serial] || null : null,
                                      lastReadingMs: last ? msOf(last) : null, intervalSec: readingIntervalSec(rs) });
           battHtml = '<div class="batt">' + esc(bv.text) + "</div>";
-          if (bv.state !== "gray" && paused == null && !shipCritical(d)) cls += " batt-" + bv.state;
+          if (bv.state !== "gray" && paused == null) cls += " batt-" + bv.state;
         }
-        if (paused != null || shipCritical(d)) {
+        if (paused != null) {
           cls += " batt-crit";
           battHtml = '<div class="batt" style="color:var(--warn)">Battery critically low' +
-            infoTip(paused != null ? PAUSE_TIP : SHIP_CRIT_TIP) + "</div>";
+            infoTip(PAUSE_TIP) + "</div>";
         }
         var tempHtml = faulted
           ? '<div class="t none" style="color:var(--warn)">SENSOR FAULT</div>'
@@ -1203,7 +1191,7 @@
           var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : showT(t));
           return '<tr data-id="' + Number(r.id) + '"><td>' + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
             "<td>" + esc(nameOf(r)) + (restarts[r.id] ? ' <span class="warn">' + esc(restarts[r.id]) + "</span>" : "") +
-              (r.battery_critical === 1 ? ' <span class="warn">' + (isMonitor() ? "battery critical: pausing" : "battery critical") + "</span>" : "") + "</td>" +
+              (r.battery_critical === 1 && isMonitor() ? ' <span class="warn">battery critical: pausing</span>' : "") + "</td>" +
             '<td class="t ' + (bad || isFault(r) ? "warn" : "") + '">' + cell + "</td>" +
             "<td>" + esc(fmtTime(r.received_at)) + "</td></tr>";
         }).join("") + "</tbody></table></div>" +

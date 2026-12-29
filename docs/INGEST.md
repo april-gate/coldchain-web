@@ -212,10 +212,11 @@ reading after that leaves the field out.
   reading carries it, the dashboard shows "Battery critically low" with the
   time of that reading, and treats the device's silence as a pause, not an
   outage. A newer reading clears it.
-- **Shipments** (nobody can charge them on the way): the device should keep
-  reporting to the last breath. The dashboard shows "Battery critically low"
-  while the latest reading is flagged or the latest battery is 5 % or less,
-  and never treats the device as paused.
+- **Shipments** (nobody can charge them on the way): the firmware never sends
+  the flag; the device keeps reporting to the last breath. The dashboard shows
+  no battery alert and never treats the device as paused: the colour-coded
+  battery (below 10 %) and the last-reading time show a dying device. The web
+  holds no battery threshold of its own.
 - Not on-chain, not in the config, never on the Verify page. On chain the
   paused period shows as rounds without this device.
 
