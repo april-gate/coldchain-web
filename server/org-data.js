@@ -72,10 +72,13 @@ export async function listReadings(db, auth, shipmentId, { order = "DESC", limit
   ).bind(org, String(shipmentId), afterId, limit).all();
   // device_identity_pub: the key the device had when the reading arrived
   // (schema/readings_device_identity.sql). boot_json: why/when the board last
-  // started (schema/readings_boot.sql). Neither is location:
+  // started (schema/readings_boot.sql). battery_critical: the gateway's last
+  // reading before it pauses to save its battery
+  // (schema/readings_battery_critical.sql). None of them is location:
   // gps_json is never selected here, and the cell lives in shipment_locations.
   // Older column sets keep the dashboard working before a migration.
-  for (const extra of [", r.device_identity_pub, r.boot_json", ", r.device_identity_pub", ""]) {
+  for (const extra of [", r.device_identity_pub, r.boot_json, r.battery_critical",
+                       ", r.device_identity_pub, r.boot_json", ", r.device_identity_pub", ""]) {
     try { return (await query(extra)).results; }
     catch (err) { if (!extra || !/no such column/i.test(String(err && err.message))) throw err; }
   }

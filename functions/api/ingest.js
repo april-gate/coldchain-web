@@ -370,6 +370,8 @@ async function ingest({ request, env, waitUntil }, raw) {
     sensor_ok:     temp.sensor_ok,
     gps_json:      gpsJson(data.gps),
     boot_json:     bootJson(data.boot),
+    // Only a JSON true counts: "yes", 1 or false are "not critical", never a 400.
+    battery_critical: data.battery_critical === true ? 1 : null,
     source_ip:     request.headers.get("CF-Connecting-IP") || "",
   };
 
@@ -391,15 +393,17 @@ async function ingest({ request, env, waitUntil }, raw) {
   }
 
   // Newest schema first; older column sets let this code run before its
-  // migration (schema/readings_boot.sql, readings_device_identity.sql)
-  // without losing the reading.
+  // migration (schema/readings_battery_critical.sql, readings_boot.sql,
+  // readings_device_identity.sql) without losing the reading.
   const base = { shipment_id: row.shipment_id, device_id: row.device_id, device_serial: row.device_serial,
     proof_count: row.proof_count, timestamp: row.timestamp, temp_c: row.temp_c, ingest_v: row.ingest_v,
     sensor_ok: row.sensor_ok, gps_json: row.gps_json, source_ip: row.source_ip };
   const withKey = { ...base, device_identity_pub: identityPub };
   const full = { ...withKey, boot_json: row.boot_json };
+  const critical = { ...full, battery_critical: row.battery_critical };
+  const sets = [critical, full, withKey, base];
   try {
-    for (const [n, cols] of [full, withKey, base].entries()) {
+    for (const [n, cols] of sets.entries()) {
       const names = Object.keys(cols);
       try {
         await env.WAITLIST_DB.prepare(
@@ -408,7 +412,7 @@ async function ingest({ request, env, waitUntil }, raw) {
         ).bind(...Object.values(cols)).run();
         break;
       } catch (err) {
-        if (n === 2 || !/no column named|no such column|has no column/i.test(String(err && err.message))) throw err;
+        if (n === sets.length - 1 || !/no column named|no such column|has no column/i.test(String(err && err.message))) throw err;
       }
     }
   } catch (err) {

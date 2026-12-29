@@ -84,6 +84,13 @@
     .dev .batt { font-family:var(--mono); font-size:1.02rem; color:var(--text-bright); margin:0.1rem 0 0.15rem; }
 
     .muted { color:var(--text-dim); font-family:var(--mono); font-size:1.14rem; }
+    /* (i) with a tooltip, as on the new deployment and Verify pages */
+    .info { display:inline-grid; place-items:center; width:1.4rem; height:1.4rem; border:1px solid var(--text-dim); border-radius:50%;
+      color:var(--text-dim); background:none; font:italic 700 0.85rem/1 Georgia, serif; cursor:help; padding:0; vertical-align:middle; margin-left:0.35rem; }
+    .info:hover, .info:focus-visible { color:var(--text-bright); border-color:var(--text-bright); outline:none; }
+    .tip { position:fixed; z-index:200; max-width:min(24rem, calc(100vw - 2rem)); background:var(--text-bright); color:var(--bg);
+      font-family:var(--body); font-size:1.05rem; line-height:1.5; padding:0.7rem 0.85rem; border-radius:6px; pointer-events:none;
+      box-shadow:0 6px 24px rgba(0,0,0,0.25); }
     .warnbox { border:1px solid var(--warn); color:var(--text-bright); background:var(--warn-bg,transparent); font-family:var(--mono); font-size:1.08rem; padding:0.7rem 0.95rem; margin-bottom:1.4rem; }
 
     .chartwrap { position:relative; }
@@ -615,6 +622,25 @@
   // (the same rule as the battery card colour). Readings only, never proofs.
   function staleMs() { var iv = readingIntervalSec(readings); return Math.max(STALE_MS, iv ? 2 * iv * 1000 : 0); }
 
+  // Battery critical (5 % or less). Long-term monitors can be charged: the
+  // gateway sends one last reading flagged battery_critical, then pauses until
+  // charged above 10 %, so its silence is a pause, not an outage. Shipment
+  // devices can't be charged on the way: they keep reporting to the last
+  // breath, so they get no battery alert. Their colour-coded battery and
+  // last-reading time show a dying device.
+  function isMonitor() { return !!meta && meta.type === "long_term_monitoring"; }
+  /** Monitors only: the time of the flagged last reading while it is still the latest, or null. */
+  function pausedSince(d) {
+    if (!isMonitor()) return null;
+    var rs = readingsFor(d);
+    return rs.length && rs[0].battery_critical === 1 ? msOf(rs[0]) : null;
+  }
+  var PAUSE_TIP = "At 5 % battery a device sends one last reading and stops reporting to save its battery. " +
+    "No readings or proofs are recorded until it is charged above 10 %; then it resumes on its own.";
+  function infoTip(text) {
+    return '<button type="button" class="info" aria-label="More about this" data-tip="' + esc(text) + '">i</button>';
+  }
+
   /**
    * Why an interval failed, from telemetry. The verdict itself is the devices'
    * and is on-chain; this only looks at what each device sent around that time.
@@ -626,7 +652,10 @@
       var best = null, bd = Infinity;
       readingsFor(d).forEach(function (r) { var dd = Math.abs(msOf(r) - t); if (dd < bd) { bd = dd; best = r; } });
       if (!d.serial) return { d: d, state: "unlinked" };
-      if (!best || bd > tol) return { d: d, state: "silent" };
+      if (!best || bd > tol) {
+        var ps = pausedSince(d);
+        return { d: d, state: ps != null && t >= ps ? "paused" : "silent" };
+      }
       if (isFault(best)) return { d: d, state: "fault" };
       var c = degC(best);
       return { d: d, state: c != null && !inRange(c) ? "out" : "ok", t: c };
@@ -637,11 +666,13 @@
     var out = ds.filter(function (x) { return x.state === "out"; });
     var fault = ds.filter(function (x) { return x.state === "fault"; });
     var silent = ds.filter(function (x) { return x.state === "silent"; });
+    var paused = ds.filter(function (x) { return x.state === "paused"; });
     var parts = [];
     if (out.length) parts.push(out.map(function (x) { return devName(x.d) + " read " + showT(x.t); }).join(", ") +
                                " (range " + rangeText() + ")");
     if (fault.length) parts.push(fault.map(function (x) { return devName(x.d); }).join(", ") + ": sensor fault");
     if (silent.length) parts.push(silent.map(function (x) { return devName(x.d); }).join(", ") + ": no reading received");
+    if (paused.length) parts.push(paused.map(function (x) { return devName(x.d); }).join(", ") + ": paused, battery critical");
     if (!parts.length) {
       if (ds.some(function (x) { return x.state === "unlinked"; })) return "Telemetry not linked to every device yet, so the cause can't be read.";
       return "All devices' readings around this time were within range; the devices' own comparison disagreed.";
@@ -661,6 +692,13 @@
       var rs = readingsFor(d);
       return rs.length && (Date.now() - msOf(rs[0])) < stale;
     }).length;
+    var pausedDs = ds.filter(function (d) { return pausedSince(d) != null; });
+    el("batteryAlert").innerHTML =
+      (pausedDs.length ? '<div class="warnbox"><b>Battery critically low</b> on ' +
+        esc(pausedDs.map(function (d) { return devName(d) + " since " + fmtDateTime(pausedSince(d)); }).join(", ")) + ". " +
+        (pausedDs.length > 1 ? "These devices won't report until their batteries are charged above 10 %."
+                             : "Device won't be reporting until the battery is charged above 10 %.") +
+        infoTip(PAUSE_TIP) + "</div>" : "");
 
     var latest = ds.map(function (d) { var rs = readingsFor(d); return rs.length ? degC(rs[0]) : null; })
                    .filter(function (t) { return t != null; });
@@ -677,8 +715,10 @@
 
     el("stats").innerHTML =
       stat("Devices reporting", chainLoaded ? reporting + (N ? " / " + N : "") : "…",
-           "",
-           chainLoaded && N && reporting === N ? "accent" : (chainLoaded && N ? "warn" : "")) +
+           pausedDs.length ? pausedDs.length + " paused: battery critical" : "",
+           // A battery pause is expected, not an outage: no warning colour for it.
+           chainLoaded && N && reporting === N ? "accent"
+             : (chainLoaded && N && reporting + pausedDs.length < N ? "warn" : "")) +
       (counted
         ? stat("Intervals compliant", ok + " / " + ps.length, "", ok === ps.length ? "accent" : "warn")
         : stat("Proofs on-chain", chain ? chain.shipment.proofCount : (chainLoaded ? "—" : "…"), "", "accent")) +
@@ -859,15 +899,21 @@
         var t = last ? degC(last) : null;
         var age = last ? Date.now() - msOf(last) : null;
         var isStale = age == null || age > stale;
+        var paused = pausedSince(d);
         var faulted = last ? isFault(last) : false;
         var bad = t != null && !inRange(t);
-        var cls = (bad || faulted) ? "excursion" : (isStale ? "stale" : "");
+        var cls = (bad || faulted) ? "excursion" : (isStale && paused == null ? "stale" : "");
         var battHtml = "";
         if (BAT) {
           var bv = BAT.batteryView({ status: d.serial ? deviceStatus[d.serial] || null : null,
                                      lastReadingMs: last ? msOf(last) : null, intervalSec: readingIntervalSec(rs) });
           battHtml = '<div class="batt">' + esc(bv.text) + "</div>";
-          if (bv.state !== "gray") cls += " batt-" + bv.state;
+          if (bv.state !== "gray" && paused == null) cls += " batt-" + bv.state;
+        }
+        if (paused != null) {
+          cls += " batt-crit";
+          battHtml = '<div class="batt" style="color:var(--warn)">Battery critically low' +
+            infoTip(PAUSE_TIP) + "</div>";
         }
         var tempHtml = faulted
           ? '<div class="t none" style="color:var(--warn)">SENSOR FAULT</div>'
@@ -880,7 +926,8 @@
           '<div class="id">' + esc(d.serial ? "serial " + d.serial : "key " + shortId(d.key)) + "</div>" +
           tempHtml +
           battHtml +
-          '<div class="m">' + (last ? (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago") + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
+          '<div class="m">' + (last ? (paused != null ? "paused since " + esc(fmtDateTime(paused))
+              : (isStale ? "silent for " + fmtDur(age / 1000) : fmtDur(age / 1000) + " ago")) + " · " + rs.length + " readings" : "awaiting first reading") + "</div>" +
           '<div class="m">' + d.proofCount + " proof(s) submitted" + (d.endedAt ? " · ENDED" : "") + "</div>" +
         "</div>";
       }).join("") + "</div>";
@@ -1143,7 +1190,8 @@
           var t = degC(r), bad = t != null && !inRange(t);
           var cell = isFault(r) ? "SENSOR FAULT" : (t == null ? "—" : showT(t));
           return '<tr data-id="' + Number(r.id) + '"><td>' + esc(new Date(msOf(r)).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + fmtClock(msOf(r))) + "</td>" +
-            "<td>" + esc(nameOf(r)) + (restarts[r.id] ? ' <span class="warn">' + esc(restarts[r.id]) + "</span>" : "") + "</td>" +
+            "<td>" + esc(nameOf(r)) + (restarts[r.id] ? ' <span class="warn">' + esc(restarts[r.id]) + "</span>" : "") +
+              (r.battery_critical === 1 && isMonitor() ? ' <span class="warn">battery critical: pausing</span>' : "") + "</td>" +
             '<td class="t ' + (bad || isFault(r) ? "warn" : "") + '">' + cell + "</td>" +
             "<td>" + esc(fmtTime(r.received_at)) + "</td></tr>";
         }).join("") + "</tbody></table></div>" +
@@ -1201,6 +1249,7 @@
       (route ? '<div class="sub">' + route + "</div>" : "") +
       '<div class="sub">' + esc(shipmentId) + "</div>" +
       (meta ? "" : '<div class="warnbox">Shipment details not found. The Solana record below is still complete.</div>') +
+      '<div id="batteryAlert"></div>' +
       '<div class="stats" id="stats"></div>' +
       '<div class="card" id="chartCard"></div>' +
       '<div class="card" id="intervalCard"></div>' +
@@ -1248,6 +1297,33 @@
     setInterval(function () { loadProofs().then(renderAll); }, POLL_PROOFS_MS);
   })();
 })();
+
+  // ── (i) tooltips: hover or keyboard focus shows one; tap toggles it on touch. ──
+  (function () {
+    var tip = document.createElement("div");
+    tip.className = "tip"; tip.setAttribute("role", "tooltip"); tip.id = "agTip"; tip.hidden = true;
+    document.body.appendChild(tip);
+    var owner = null;
+    function show(btn) {
+      var text = btn.getAttribute("data-tip"); if (!text) return;
+      owner = btn; tip.textContent = text; tip.hidden = false; btn.setAttribute("aria-describedby", "agTip");
+      var r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      var top = r.bottom + 8; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+      tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
+      tip.style.top = top + "px";
+    }
+    function hide() { if (owner) owner.removeAttribute("aria-describedby"); owner = null; tip.hidden = true; }
+    document.addEventListener("mouseover", function (e) { var b = e.target.closest && e.target.closest(".info"); if (b) show(b); });
+    document.addEventListener("mouseout", function (e) { if (e.target.closest && e.target.closest(".info")) hide(); });
+    document.addEventListener("focusin", function (e) { if (e.target.classList && e.target.classList.contains("info")) show(e.target); });
+    document.addEventListener("focusout", function (e) { if (e.target === owner) hide(); });
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest(".info");
+      if (b) { e.preventDefault(); owner === b ? hide() : show(b); } else hide();
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+    addEventListener("scroll", hide, { passive: true });
+  })();
 </script>
 </body>
 </html>

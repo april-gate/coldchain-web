@@ -193,6 +193,33 @@ compliance.
   are still stored. The response then carries
   `"device_status": {"accepted": n, "dropped": m}`.
 
+## Battery critical
+
+At **5 % battery or less** the gateway sends one last reading with
+`"battery_critical": true`, then stops reporting (no readings, proofs,
+cellular or WiFi) until it is charged back to **10 % or more**. The first
+reading after that leaves the field out.
+
+```json
+{ "device_serial": "288485385e74", "temp_c": -18.2, "unit": "C", "battery_pct": 5, "battery_critical": true }
+```
+
+- Only a JSON `true` counts. Anything else (`"yes"`, `1`, `false`, absent)
+  means "not critical" and is never a 400.
+- Stored as `readings.battery_critical` (1, else NULL;
+  `schema/readings_battery_critical.sql`).
+- **Long-term monitors** (can be charged): while a device's **latest**
+  reading carries it, the dashboard shows "Battery critically low" with the
+  time of that reading, and treats the device's silence as a pause, not an
+  outage. A newer reading clears it.
+- **Shipments** (nobody can charge them on the way): the firmware never sends
+  the flag; the device keeps reporting to the last breath. The dashboard shows
+  no battery alert and never treats the device as paused: the colour-coded
+  battery (below 10 %) and the last-reading time show a dying device. The web
+  holds no battery threshold of its own.
+- Not on-chain, not in the config, never on the Verify page. On chain the
+  paused period shows as rounds without this device.
+
 ## Upload log
 
 Every authenticated upload is kept exactly as received in `ingest_log`
