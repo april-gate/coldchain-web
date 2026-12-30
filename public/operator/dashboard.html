@@ -567,15 +567,14 @@
   function unitPref() { return meta && meta.temp_display_unit === "F" ? "F" : "C"; }
   function showT(c, digits) { return AGTemp.fmt(c, unitPref(), digits == null ? 2 : digits); }
   // Empty state names the cadence from the anchored config, so "no proofs yet" reads as expected, not as a fault.
-  // The figure is what really happens (shared rule in deployment-options.js):
-  // a full 20-proof transaction goes before the cadence when readings are frequent.
+  // Cadence names from the shared module (deployment-options.js).
   var OPTS = null;
   import("/shared/deployment-options.js").then(function (m) { OPTS = m; }, function () { OPTS = null; });
   function noProofsText(short) {
     var c = null;
     try { c = meta && meta.config_json ? JSON.parse(meta.config_json) : null; } catch (e) { c = null; }
-    var est = OPTS && c ? OPTS.anchorEstimate(c.anchor_cadence, c.reading_interval_min) : null;
-    var phrase = est ? "about every " + OPTS.fmtDuration(est.everySec) : "";
+    var label = OPTS && c ? OPTS.CADENCE_LABELS[c.anchor_cadence] : "";
+    var phrase = label ? label.toLowerCase() : "";
     if (short) return "Waiting for first proof." + (phrase ? " Proofs are anchored " + phrase + "." : "");
     return "No proofs have been submitted yet." + (phrase ? " Proofs are anchored on chain " + phrase + "." : "");
   }

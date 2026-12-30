@@ -1,6 +1,6 @@
 import {
   READING_INTERVALS_MIN, DEFAULT_READING_INTERVAL_MIN, ESTIMATED_DURATIONS,
-  allowedCadences, defaultCadence, anchorSummary, MOBILITY_OPTIONS,
+  allowedCadences, defaultCadence, MOBILITY_OPTIONS,
   validateDeploymentFields, validatePrivateProvisioning,
 } from "/shared/deployment-options.js";
 import { generateProvisioningKey, fingerprintShort } from "/shared/provisioning.js";
@@ -49,7 +49,6 @@ function fillCadences(){
 function onCadenceChange(){
   const c = allowedCadences(intervalMin()).find(o => o.value === el("cadence").value);
   el("cadenceHelp").textContent = (type === "shipment" ? "" : (c && c.help) || "");
-  el("cadenceEst").textContent = c ? anchorSummary(c.value, intervalMin()) : "";
   setError("cadence", false);
 }
 function applyType(){

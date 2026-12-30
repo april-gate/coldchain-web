@@ -31,7 +31,7 @@ export const ESTIMATED_DURATIONS = [
   { value: "gt_1m", label: "> 1 month", days: 31 },
 ];
 
-/* ── Anchor cadence ("Anchor at least every") ──────────────────────────────
+/* ── Anchor cadence ("On-chain cadence") ──────────────────────────────
  * The gateway anchors proofs in batches. One Solana transaction holds at most
  * MAX_PROOFS_PER_TX proofs (firmware MAX_PROOFS_PER_TX, ~1.2 KB transaction).
  * A batch goes when it is full OR its oldest proof is one cadence old, so the
@@ -42,8 +42,10 @@ export const ESTIMATED_DURATIONS = [
  * included): fewer sends nearly empty transactions (fee waste), more is always
  * cut short by a full transaction. per_reading (one transaction per reading)
  * is outside the rule, as its own labelled choice.
+ * Labels are deliberately approximate ("Twice a day", "Daily"): the cadence
+ * is a maximum, and a full transaction may go sooner. No estimate is shown.
  * Anchored configs are never rewritten: older shipments outside the rule keep
- * their cadence; only the "about every" figure shown for them changes.
+ * their cadence.
  * The firmware maps these names to seconds in provision.py
  * (ANCHOR_CADENCE_SECS); a new name must be added there too. */
 export const MAX_PROOFS_PER_TX = 20;
@@ -58,20 +60,20 @@ export const CADENCE_SECONDS = {
 
 /** Short names for any cadence, offered or not (pages showing older shipments use them too). */
 export const CADENCE_LABELS = {
-  per_reading: "Every reading", hourly: "1 hour", two_hour: "2 hours", four_hour: "4 hours",
-  six_hour: "6 hours", twelve_hour: "12 hours", daily: "24 hours", weekly: "7 days",
+  per_reading: "Every reading", hourly: "Hourly", two_hour: "Every 2 hours", four_hour: "Every 4 hours",
+  six_hour: "Every 6 hours", twelve_hour: "Twice a day", daily: "Daily", weekly: "Weekly",
 };
 
 const PER_READING_LABEL = "Every reading (one transaction per reading: highest cost)";
 
 /** Offered for both deployment types, shortest first; filtered by the reading interval. */
 export const CADENCES = [
-  { value: "hourly", label: "1 hour", help: "Regulated compliance, insurer contracts" },
-  { value: "two_hour", label: "2 hours" },
-  { value: "four_hour", label: "4 hours" },
-  { value: "six_hour", label: "6 hours", help: "Tighter audit windows" },
-  { value: "twelve_hour", label: "12 hours" },
-  { value: "daily", label: "24 hours", help: "Internal monitoring, routine audits" },
+  { value: "hourly", label: CADENCE_LABELS.hourly, help: "Regulated compliance, insurer contracts" },
+  { value: "two_hour", label: CADENCE_LABELS.two_hour },
+  { value: "four_hour", label: CADENCE_LABELS.four_hour },
+  { value: "six_hour", label: CADENCE_LABELS.six_hour, help: "Tighter audit windows" },
+  { value: "twelve_hour", label: CADENCE_LABELS.twelve_hour },
+  { value: "daily", label: CADENCE_LABELS.daily, help: "Internal monitoring, routine audits" },
   { value: "per_reading", label: PER_READING_LABEL, help: "Parametric insurance, critical events" },
 ];
 
@@ -104,47 +106,13 @@ export function defaultCadence(type, intervalMin) {
   return batched.length ? batched[batched.length - 1].value : "per_reading";
 }
 
-/** What really happens: { everySec, txPerDay } or null (unknown cadence or interval). */
-export function anchorEstimate(cadence, intervalMin) {
-  const n = readingsPerCadence(cadence, intervalMin);
-  if (n == null) return null;
-  const iv = intervalMin * 60;
-  const everySec = cadence === "per_reading" ? iv : Math.min(CADENCE_SECONDS[cadence], MAX_PROOFS_PER_TX * iv);
-  const txPerDay = (86400 / iv) / Math.min(MAX_PROOFS_PER_TX, Math.max(1, n));
-  return { everySec, txPerDay };
-}
-
-/** 300 → "5 min", 6000 → "1 h 40 min", 18000 → "5 hours", 3600 → "1 hour". */
-export function fmtDuration(sec) {
-  const m = Math.round(sec / 60);
-  if (m < 60) return m + " min";
-  const h = Math.floor(m / 60), r = m % 60;
-  if (r) return h + " h " + r + " min";
-  return h + (h === 1 ? " hour" : " hours");
-}
-
-/** "about every 5 hours, about 5 transactions a day" ("" if unknown). */
-export function anchorEstimateText(cadence, intervalMin) {
-  const e = anchorEstimate(cadence, intervalMin);
-  if (!e) return "";
-  const tx = Math.max(1, Math.round(e.txPerDay));
-  return "about every " + fmtDuration(e.everySec) +
-    ", about " + tx + (tx === 1 ? " transaction" : " transactions") + " a day";
-}
-
-/** "Anchored on chain about every 5 hours, about 5 transactions a day." ("" if unknown). */
-export function anchorSummary(cadence, intervalMin) {
-  const t = anchorEstimateText(cadence, intervalMin);
-  return t ? "Anchored on chain " + t + "." : "";
-}
-
 /** Refusal naming the shortest and longest batch allowed for the interval. */
 export function cadenceRangeMessage(intervalMin) {
   const batched = allowedCadences(intervalMin).filter((c) => c.value !== "per_reading");
   if (!batched.length) return "With " + intervalMin + " min readings, anchor every reading.";
   const lo = batched[0].label, hi = batched[batched.length - 1].label;
-  return "With " + intervalMin + " min readings, anchor at least every " +
-    (lo === hi ? lo : lo + " to " + hi) + ", or every reading.";
+  return "With " + intervalMin + " min readings, choose " +
+    (lo === hi ? lo : lo + " to " + hi).toLowerCase() + ", or every reading.";
 }
 
 export const MOBILITY_OPTIONS = [

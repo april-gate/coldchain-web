@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   validateDeploymentFields, cadenceAllowed, allowedCadences, defaultCadence,
-  anchorEstimate, anchorSummary, fmtDuration, cadenceRangeMessage, CADENCE_LABELS,
+  cadenceRangeMessage, CADENCE_LABELS,
   MAX_PROOFS_PER_TX, MIN_READINGS_PER_ANCHOR, MAX_READINGS_PER_ANCHOR,
 } from "../public/shared/deployment-options.js";
 
@@ -26,29 +26,19 @@ test("5 min + six_hour is refused; the message names the shortest and longest al
   const r = ship(5, "six_hour");
   assert.equal(r.ok, false);
   assert.equal(r.field, "cadence");
-  assert.equal(r.error, "With 5 min readings, anchor at least every 1 hour to 2 hours, or every reading.");
+  assert.equal(r.error, "With 5 min readings, choose hourly to every 2 hours, or every reading.");
   assert.equal(mon(5, "six_hour").ok, false, "same rule for monitors");
 });
 
-test("15 min + six_hour is accepted: about every 5 hours, about 5 transactions a day", () => {
+test("15 min + six_hour and 1 h + daily are accepted", () => {
   assert.ok(ship(15, "six_hour").ok);
-  const e = anchorEstimate("six_hour", 15);
-  assert.equal(e.everySec, 5 * 3600);
-  assert.equal(e.txPerDay, 4.8);
-  assert.equal(anchorSummary("six_hour", 15), "Anchored on chain about every 5 hours, about 5 transactions a day.");
-});
-
-test("1 h + daily is accepted: about every 20 hours", () => {
   assert.ok(mon(60, "daily").ok);
-  assert.equal(anchorEstimate("daily", 60).everySec, 20 * 3600);
-  assert.equal(anchorSummary("daily", 60), "Anchored on chain about every 20 hours, about 1 transaction a day.");
 });
 
 test("exactly 4 readings is allowed (15 min + hourly); fewer is refused", () => {
   assert.ok(ship(15, "hourly").ok);
   assert.ok(!cadenceAllowed("hourly", 30), "2 readings");
-  assert.match(ship(30, "hourly").error, /^With 30 min readings, anchor at least every 2 hours to 12 hours, or every reading\.$/);
-  assert.equal(anchorEstimate("hourly", 15).txPerDay, 24, "4 proofs a transaction: 24 a day");
+  assert.equal(ship(30, "hourly").error, "With 30 min readings, choose every 2 hours to twice a day, or every reading.");
 });
 
 test("per_reading is accepted at every interval, only as its own labelled choice", () => {
@@ -58,7 +48,6 @@ test("per_reading is accepted at every interval, only as its own labelled choice
   }
   const pr = allowedCadences(15).find((c) => c.value === "per_reading");
   assert.match(pr.label, /one transaction per reading: highest cost/);
-  assert.deepEqual(anchorEstimate("per_reading", 15), { everySec: 900, txPerDay: 96 });
 });
 
 test("choices offered per interval (30 readings is the upper bound, included)", () => {
@@ -77,33 +66,26 @@ test("default: the type's preference when allowed, else the longest allowed batc
   assert.equal(defaultCadence("long_term_monitoring", 5), "two_hour");
 });
 
-test("existing shipments outside the rule only get the real figure (Space Shuttle Pilot Test: 5 min, six_hour)", () => {
-  assert.equal(anchorEstimate("six_hour", 5).everySec, 100 * 60);
-  assert.equal(anchorSummary("six_hour", 5), "Anchored on chain about every 1 h 40 min, about 14 transactions a day.");
-  assert.equal(anchorEstimate("weekly", 60).everySec, 20 * 3600, "weekly monitors too");
-  assert.equal(CADENCE_LABELS.weekly, "7 days");
-  assert.equal(anchorSummary("immediate", 5), "", "unknown cadence: no figure");
-  assert.equal(anchorSummary("hourly", undefined), "");
-});
-
-test("durations read naturally", () => {
-  assert.equal(fmtDuration(300), "5 min");
-  assert.equal(fmtDuration(3600), "1 hour");
-  assert.equal(fmtDuration(7200), "2 hours");
-  assert.equal(fmtDuration(6000), "1 h 40 min");
-  assert.equal(cadenceRangeMessage(60), "With 60 min readings, anchor at least every 4 hours to 24 hours, or every reading.");
+test("labels are approximate and distinct, with no estimate shown", () => {
+  assert.deepEqual(allowedCadences(60).map((c) => c.label),
+    ["Every 4 hours", "Every 6 hours", "Twice a day", "Daily", "Every reading (one transaction per reading: highest cost)"]);
+  assert.equal(CADENCE_LABELS.hourly, "Hourly");
+  assert.equal(CADENCE_LABELS.weekly, "Weekly", "older monitors still display");
+  assert.equal(cadenceRangeMessage(60), "With 60 min readings, choose every 4 hours to daily, or every reading.");
+  assert.ok(!/cadenceEst|anchorSummary/.test(readFileSync("public/operator/new-shipment.js", "utf8")));
+  assert.ok(!/about every/.test(readFileSync("public/operator/shipment.html", "utf8")));
 });
 
 test("form, server and pages share the rule; no em-dashes in the new text", () => {
   const form = readFileSync("public/operator/new-shipment.js", "utf8");
-  assert.match(form, /allowedCadences, defaultCadence, anchorSummary/);
+  assert.match(form, /allowedCadences, defaultCadence/);
   assert.match(form, /el\("interval"\)\.addEventListener\("change", fillCadences\)/);
-  assert.match(readFileSync("public/operator/new-shipment.html", "utf8"), /Anchor at least every/);
+  assert.match(readFileSync("public/operator/new-shipment.html", "utf8"), /On-chain cadence/);
   assert.match(readFileSync("functions/api/shipments/create.js", "utf8"), /validateDeploymentFields/);
   assert.match(readFileSync("public/operator/shipment.html", "utf8"), /import\("\/shared\/deployment-options\.js"\)/);
   assert.match(readFileSync("public/operator/dashboard.html", "utf8"), /import\("\/shared\/deployment-options\.js"\)/);
   const src = readFileSync("public/shared/deployment-options.js", "utf8");
-  for (const fn of [cadenceRangeMessage(5), anchorSummary("six_hour", 5), ...allowedCadences(15).map((c) => c.label)]) {
+  for (const fn of [cadenceRangeMessage(5), ...allowedCadences(15).map((c) => c.label)]) {
     assert.ok(!fn.includes("—"), fn);
   }
   assert.ok(src.includes("ANCHOR_CADENCE_SECS"), "points at the firmware's name table");
