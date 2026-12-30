@@ -1,5 +1,5 @@
 import {
-  READING_INTERVALS_MIN, DEFAULT_READING_INTERVAL_MIN, ESTIMATED_DURATIONS,
+  READING_INTERVALS_MIN, DEFAULT_READING_INTERVAL_MIN, intervalLabel, ESTIMATED_DURATIONS,
   allowedCadences, defaultCadence, MOBILITY_OPTIONS,
   validateDeploymentFields, validatePrivateProvisioning,
 } from "/shared/deployment-options.js";
@@ -29,7 +29,7 @@ fetch("/api/me", { cache:"no-store", credentials:"same-origin" })
 const fillSelect = (sel, opts, def) => {
   sel.innerHTML = opts.map(o => '<option value="' + o.value + '"' + (o.value === def ? " selected" : "") + ">" + o.label + "</option>").join("");
 };
-fillSelect(el("interval"), READING_INTERVALS_MIN.map(m => ({ value:String(m), label:m + " min" })), String(DEFAULT_READING_INTERVAL_MIN));
+fillSelect(el("interval"), READING_INTERVALS_MIN.map(m => ({ value:String(m), label:intervalLabel(m) })), String(DEFAULT_READING_INTERVAL_MIN));
 fillSelect(el("duration"), ESTIMATED_DURATIONS, "2_4d");
 fillSelect(el("mobility"), MOBILITY_OPTIONS, "stays_put");
 

@@ -26,7 +26,7 @@ test("5 min + six_hour is refused; the message names the shortest and longest al
   const r = ship(5, "six_hour");
   assert.equal(r.ok, false);
   assert.equal(r.field, "cadence");
-  assert.equal(r.error, "With 5 min readings, choose hourly to every 2 hours, or every reading.");
+  assert.equal(r.error, "With 5 min readings, choose hourly to every 2 hours, or on every reading.");
   assert.equal(mon(5, "six_hour").ok, false, "same rule for monitors");
 });
 
@@ -38,7 +38,7 @@ test("15 min + six_hour and 1 h + daily are accepted", () => {
 test("exactly 4 readings is allowed (15 min + hourly); fewer is refused", () => {
   assert.ok(ship(15, "hourly").ok);
   assert.ok(!cadenceAllowed("hourly", 30), "2 readings");
-  assert.equal(ship(30, "hourly").error, "With 30 min readings, choose every 2 hours to twice a day, or every reading.");
+  assert.equal(ship(30, "hourly").error, "With 30 min readings, choose every 2 hours to twice a day, or on every reading.");
 });
 
 test("per_reading is accepted at every interval, only as its own labelled choice", () => {
@@ -47,7 +47,7 @@ test("per_reading is accepted at every interval, only as its own labelled choice
     assert.ok(values(iv).includes("per_reading"));
   }
   const pr = allowedCadences(15).find((c) => c.value === "per_reading");
-  assert.match(pr.label, /one transaction per reading: highest cost/);
+  assert.equal(pr.label, "On every reading (highest cost)");
 });
 
 test("choices offered per interval (30 readings is the upper bound, included)", () => {
@@ -68,10 +68,10 @@ test("default: the type's preference when allowed, else the longest allowed batc
 
 test("labels are approximate and distinct, with no estimate shown", () => {
   assert.deepEqual(allowedCadences(60).map((c) => c.label),
-    ["Every 4 hours", "Every 6 hours", "Twice a day", "Daily", "Every reading (one transaction per reading: highest cost)"]);
+    ["Every 4 hours", "Every 6 hours", "Twice a day", "Daily", "On every reading (highest cost)"]);
   assert.equal(CADENCE_LABELS.hourly, "Hourly");
   assert.equal(CADENCE_LABELS.weekly, "Weekly", "older monitors still display");
-  assert.equal(cadenceRangeMessage(60), "With 60 min readings, choose every 4 hours to daily, or every reading.");
+  assert.equal(cadenceRangeMessage(60), "With hourly readings, choose every 4 hours to daily, or on every reading.");
   assert.ok(!/cadenceEst|anchorSummary/.test(readFileSync("public/operator/new-shipment.js", "utf8")));
   assert.ok(!/about every/.test(readFileSync("public/operator/shipment.html", "utf8")));
 });

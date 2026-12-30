@@ -19,6 +19,9 @@ export const TEMP_MAX_C = 80;
 export const READING_INTERVALS_MIN = [5, 15, 30, 60];
 export const DEFAULT_READING_INTERVAL_MIN = 15;
 
+/** "5 min", "15 min", "30 min", "Hourly". */
+export const intervalLabel = (m) => (Number(m) === 60 ? "Hourly" : m + " min");
+
 /** Shipment "Estimated duration". `days` fills the legacy duration_days column. */
 export const ESTIMATED_DURATIONS = [
   { value: "lt_12h", label: "< 12 hours", days: 1 },
@@ -60,11 +63,11 @@ export const CADENCE_SECONDS = {
 
 /** Short names for any cadence, offered or not (pages showing older shipments use them too). */
 export const CADENCE_LABELS = {
-  per_reading: "Every reading", hourly: "Hourly", two_hour: "Every 2 hours", four_hour: "Every 4 hours",
+  per_reading: "On every reading", hourly: "Hourly", two_hour: "Every 2 hours", four_hour: "Every 4 hours",
   six_hour: "Every 6 hours", twelve_hour: "Twice a day", daily: "Daily", weekly: "Weekly",
 };
 
-const PER_READING_LABEL = "Every reading (one transaction per reading: highest cost)";
+const PER_READING_LABEL = "On every reading (highest cost)";
 
 /** Offered for both deployment types, shortest first; filtered by the reading interval. */
 export const CADENCES = [
@@ -109,10 +112,10 @@ export function defaultCadence(type, intervalMin) {
 /** Refusal naming the shortest and longest batch allowed for the interval. */
 export function cadenceRangeMessage(intervalMin) {
   const batched = allowedCadences(intervalMin).filter((c) => c.value !== "per_reading");
-  if (!batched.length) return "With " + intervalMin + " min readings, anchor every reading.";
+  const with_ = "With " + intervalLabel(intervalMin).toLowerCase() + " readings, ";
+  if (!batched.length) return with_ + "anchor on every reading.";
   const lo = batched[0].label, hi = batched[batched.length - 1].label;
-  return "With " + intervalMin + " min readings, choose " +
-    (lo === hi ? lo : lo + " to " + hi).toLowerCase() + ", or every reading.";
+  return with_ + "choose " + (lo === hi ? lo : lo + " to " + hi).toLowerCase() + ", or on every reading.";
 }
 
 export const MOBILITY_OPTIONS = [

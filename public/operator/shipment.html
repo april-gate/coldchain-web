@@ -163,7 +163,7 @@
                  row("Destination", esc(s.destination||"—"));
         }
         var out = row("Devices", esc(d.num_devices)) +
-                  row("Reading interval", esc(d.reading_interval_min)+" min") +
+                  row("Reading interval", esc(Number(d.reading_interval_min) === 60 ? "Hourly" : d.reading_interval_min+" min")) +
                   row("On-chain proof frequency",
                       '<span data-cad="'+esc(d.anchor_cadence)+'">'+esc(d.anchor_cadence)+'</span>');
         if (d.type === "long_term_monitoring") {
