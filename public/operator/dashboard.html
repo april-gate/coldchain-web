@@ -567,16 +567,17 @@
   function unitPref() { return meta && meta.temp_display_unit === "F" ? "F" : "C"; }
   function showT(c, digits) { return AGTemp.fmt(c, unitPref(), digits == null ? 2 : digits); }
   // Empty state names the cadence from the anchored config, so "no proofs yet" reads as expected, not as a fault.
-  var CADENCE_TEXT = { hourly: "hourly", six_hour: "every 6 hours", daily: "daily", weekly: "weekly" };
+  // The figure is what really happens (shared rule in deployment-options.js):
+  // a full 20-proof transaction goes before the cadence when readings are frequent.
+  var OPTS = null;
+  import("/shared/deployment-options.js").then(function (m) { OPTS = m; }, function () { OPTS = null; });
   function noProofsText(short) {
     var c = null;
     try { c = meta && meta.config_json ? JSON.parse(meta.config_json) : null; } catch (e) { c = null; }
-    var cad = c && c.anchor_cadence;
-    var phrase = cad === "per_reading"
-      ? "per reading" + (c.reading_interval_min ? " (every " + c.reading_interval_min + " min)" : "")
-      : CADENCE_TEXT[cad];
-    if (short) return "Waiting for first proof." + (phrase ? " Submission is " + phrase + "." : "");
-    return "No proofs have been submitted yet." + (phrase ? " Proof submission is " + phrase + "." : "");
+    var est = OPTS && c ? OPTS.anchorEstimate(c.anchor_cadence, c.reading_interval_min) : null;
+    var phrase = est ? "about every " + OPTS.fmtDuration(est.everySec) : "";
+    if (short) return "Waiting for first proof." + (phrase ? " Proofs are anchored " + phrase + "." : "");
+    return "No proofs have been submitted yet." + (phrase ? " Proofs are anchored on chain " + phrase + "." : "");
   }
   function devices() { return (chain && chain.devices) || []; }
   function expectedN() {

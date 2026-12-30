@@ -113,7 +113,7 @@
   <link rel="stylesheet" href="/operator/session.css">
   <script src="/operator/session.js" defer integrity="sha384-+oluJKGfWUAqBFjF0XaQnlberIWh8R5GWvPq7ttc7eXipGID/hCzjcxuwNqffDX1"></script>
   <script src="/shared/temp-units.js" integrity="sha384-Il94jkUClERUG8e14JEnZMrXZ/sTrxWpcNoI3ctocWIbqlK8oCjCQznXZVD6aTKl"></script>
-  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-DlBRodcXlz1keYaJg2qw1kQ80nZMhfFSteJJtyT9ymP2W+M3uIc8QsORpAvblb6i" />
+  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-ODB9ms3KTC6xXhPbjdc3rK1mNIWSBMvAN+AOZdm7YVKb2A8nKjsHZbS96bZWoFfg" />
   <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-CxJr5d2eL1PMtJt9+2nVLpNb3KsS/N67e9FyUbJIo35AeFN+KUbVZiSaGKe36CN5" />
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
@@ -228,16 +228,18 @@
         </div>
 
         <div class="field">
-          <label for="cadence"><span id="cadenceLabel">Chain anchor cadence</span> <span class="req">*</span></label>
+          <label for="cadence">Anchor at least every <span class="req">*</span></label>
           <select id="cadence"></select>
+          <div class="helper" id="cadenceEst" aria-live="polite"></div>
           <div class="helper" id="cadenceHelp"></div>
           <details class="why" data-for="long_term_monitoring">
             <summary>Why does this matter?</summary>
             <p>Every temperature reading is signed by the device the moment it's captured, so that part is always tamper-evident. This setting controls how often the device batches those signed readings and anchors them to the public blockchain.</p>
-            <p>Daily anchoring is enough for most internal monitoring and routine audits. Shorter intervals (hourly, real-time) are useful if you need faster dispute resolution, regulatory compliance with specific attestation deadlines, or insurance policies that trigger on verified excursions.</p>
+            <p>Daily anchoring is enough for most internal monitoring and routine audits. Shorter intervals (hourly, every reading) are useful if you need faster dispute resolution, regulatory compliance with specific attestation deadlines, or insurance policies that trigger on verified excursions.</p>
             <p>Readings during an offline period are still captured locally and anchored when connectivity returns, regardless of this setting. This cadence is the maximum time between chain anchors while the device has connectivity, not a blackout window.</p>
+            <p>One blockchain transaction holds up to 20 readings, so with frequent readings proofs are anchored sooner than this. The choices offered depend on the reading interval.</p>
           </details>
-          <span class="field-error" id="err-cadence">Proof cadence cannot be shorter than the reading interval.</span>
+          <span class="field-error" id="err-cadence"></span>
         </div>
 
         <!-- Shipment: route -->
@@ -376,6 +378,6 @@
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-RjGPczcab/IJORNAiwldGPNpuXHzCKgwh7SCcLbOW8RMVEWtKN6ReRMyJnr1IB39"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-wvkHOdnBaUkRBlcTq900NyjR4mwSiIaxOT/1W6ZLctPnn834/molEFpACu4eVepB"></script>
 </body>
 </html>

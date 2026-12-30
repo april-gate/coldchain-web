@@ -85,7 +85,7 @@ test("traceability fields are not part of a monitor's config", async () => {
 // ── Shared validation (enforced server-side in create.js) ──
 
 const shipIn = { temp_c_min: 2, temp_c_max: 8, reading_interval_min: 15, anchor_cadence: "hourly", estimated_duration: "2_4d" };
-const monIn = { temp_c_min: 2, temp_c_max: 8, reading_interval_min: 15, anchor_cadence: "daily",
+const monIn = { temp_c_min: 2, temp_c_max: 8, reading_interval_min: 60, anchor_cadence: "daily",
                 deployment_location: "Lab 3", mobility: "stays_put" };
 
 test("valid inputs pass and GPS policy is derived from mobility", () => {
@@ -104,8 +104,9 @@ test("temperature rules: min < max, both within −80..+80 °C", () => {
 
 test("only the listed intervals, cadences and durations are accepted, per type", () => {
   assert.equal(validateDeploymentFields("shipment", { ...shipIn, reading_interval_min: 10 }).ok, false);
-  assert.equal(validateDeploymentFields("shipment", { ...shipIn, anchor_cadence: "weekly" }).ok, false, "weekly is monitor-only");
-  assert.equal(validateDeploymentFields("long_term_monitoring", { ...monIn, anchor_cadence: "weekly" }).ok, true);
+  assert.equal(validateDeploymentFields("shipment", { ...shipIn, anchor_cadence: "weekly" }).ok, false, "weekly is no longer offered");
+  assert.equal(validateDeploymentFields("long_term_monitoring", { ...monIn, anchor_cadence: "weekly" }).ok, false, "weekly: 168 readings at 1 h");
+  assert.equal(validateDeploymentFields("shipment", { ...shipIn, anchor_cadence: "immediate" }).ok, false);
   assert.equal(validateDeploymentFields("shipment", { ...shipIn, estimated_duration: "5d" }).ok, false);
   assert.equal(validateDeploymentFields("long_term_monitoring", { ...monIn, deployment_location: " " }).ok, false);
   assert.equal(validateDeploymentFields("long_term_monitoring", { ...monIn, mobility: "flies" }).ok, false);

@@ -31,22 +31,121 @@ export const ESTIMATED_DURATIONS = [
   { value: "gt_1m", label: "> 1 month", days: 31 },
 ];
 
-/** Seconds between chain anchors; per_reading = the reading interval itself. */
-const CADENCE_SECONDS = { hourly: 3600, six_hour: 21600, daily: 86400, weekly: 604800 };
+/* ── Anchor cadence ("Anchor at least every") ──────────────────────────────
+ * The gateway anchors proofs in batches. One Solana transaction holds at most
+ * MAX_PROOFS_PER_TX proofs (firmware MAX_PROOFS_PER_TX, ~1.2 KB transaction).
+ * A batch goes when it is full OR its oldest proof is one cadence old, so the
+ * cadence is the longest a proof waits, not how often transactions come:
+ *   anchored about every  min(cadence, 20 x reading interval)
+ *   transactions per day  readings per day / min(20, readings per cadence)
+ * A cadence is offered only if it covers MIN..MAX readings (4..30, both
+ * included): fewer sends nearly empty transactions (fee waste), more is always
+ * cut short by a full transaction. per_reading (one transaction per reading)
+ * is outside the rule, as its own labelled choice.
+ * Anchored configs are never rewritten: older shipments outside the rule keep
+ * their cadence; only the "about every" figure shown for them changes.
+ * The firmware maps these names to seconds in provision.py
+ * (ANCHOR_CADENCE_SECS); a new name must be added there too. */
+export const MAX_PROOFS_PER_TX = 20;
+export const MIN_READINGS_PER_ANCHOR = 4;
+export const MAX_READINGS_PER_ANCHOR = 30;
 
-export const SHIPMENT_CADENCES = [
-  { value: "hourly", label: "Hourly batched", isDefault: true },
-  { value: "daily", label: "Daily batched (lowest cost)" },
-  { value: "per_reading", label: "Per reading (recommended for parametric insurance)" },
+/** Seconds a proof may wait; per_reading = 0 (sent at once). weekly: older monitors only. */
+export const CADENCE_SECONDS = {
+  hourly: 3600, two_hour: 7200, four_hour: 14400, six_hour: 21600,
+  twelve_hour: 43200, daily: 86400, weekly: 604800,
+};
+
+/** Short names for any cadence, offered or not (pages showing older shipments use them too). */
+export const CADENCE_LABELS = {
+  per_reading: "Every reading", hourly: "1 hour", two_hour: "2 hours", four_hour: "4 hours",
+  six_hour: "6 hours", twelve_hour: "12 hours", daily: "24 hours", weekly: "7 days",
+};
+
+const PER_READING_LABEL = "Every reading (one transaction per reading: highest cost)";
+
+/** Offered for both deployment types, shortest first; filtered by the reading interval. */
+export const CADENCES = [
+  { value: "hourly", label: "1 hour", help: "Regulated compliance, insurer contracts" },
+  { value: "two_hour", label: "2 hours" },
+  { value: "four_hour", label: "4 hours" },
+  { value: "six_hour", label: "6 hours", help: "Tighter audit windows" },
+  { value: "twelve_hour", label: "12 hours" },
+  { value: "daily", label: "24 hours", help: "Internal monitoring, routine audits" },
+  { value: "per_reading", label: PER_READING_LABEL, help: "Parametric insurance, critical events" },
 ];
 
-export const MONITOR_CADENCES = [
-  { value: "weekly", label: "Weekly (cheapest)", help: "Non-regulated, internal use" },
-  { value: "daily", label: "Daily (recommended)", help: "Internal monitoring, routine audits", isDefault: true },
-  { value: "six_hour", label: "Every 6 hours", help: "Tighter audit windows" },
-  { value: "hourly", label: "Hourly", help: "Regulated compliance, insurer contracts" },
-  { value: "per_reading", label: "Per reading", help: "Parametric insurance, critical events" },
-];
+/** Preferred default per type, when the reading interval allows it. */
+export const DEFAULT_CADENCE = { shipment: "hourly", long_term_monitoring: "daily" };
+
+/** Readings one cadence covers (per_reading: 1), or null for an unknown cadence. */
+export function readingsPerCadence(cadence, intervalMin) {
+  if (cadence === "per_reading") return 1;
+  const sec = CADENCE_SECONDS[cadence];
+  return sec && intervalMin > 0 ? sec / (intervalMin * 60) : null;
+}
+
+/** May a new deployment use this cadence with this reading interval? */
+export function cadenceAllowed(cadence, intervalMin) {
+  if (!CADENCES.some((c) => c.value === cadence)) return false;
+  if (cadence === "per_reading") return true;
+  const n = readingsPerCadence(cadence, intervalMin);
+  return n != null && n >= MIN_READINGS_PER_ANCHOR && n <= MAX_READINGS_PER_ANCHOR;
+}
+
+/** The choices for a reading interval, in list order. */
+export const allowedCadences = (intervalMin) => CADENCES.filter((c) => cadenceAllowed(c.value, intervalMin));
+
+/** The type's default if allowed, else the longest allowed batch (lowest cost). */
+export function defaultCadence(type, intervalMin) {
+  const pref = DEFAULT_CADENCE[type];
+  if (cadenceAllowed(pref, intervalMin)) return pref;
+  const batched = allowedCadences(intervalMin).filter((c) => c.value !== "per_reading");
+  return batched.length ? batched[batched.length - 1].value : "per_reading";
+}
+
+/** What really happens: { everySec, txPerDay } or null (unknown cadence or interval). */
+export function anchorEstimate(cadence, intervalMin) {
+  const n = readingsPerCadence(cadence, intervalMin);
+  if (n == null) return null;
+  const iv = intervalMin * 60;
+  const everySec = cadence === "per_reading" ? iv : Math.min(CADENCE_SECONDS[cadence], MAX_PROOFS_PER_TX * iv);
+  const txPerDay = (86400 / iv) / Math.min(MAX_PROOFS_PER_TX, Math.max(1, n));
+  return { everySec, txPerDay };
+}
+
+/** 300 → "5 min", 6000 → "1 h 40 min", 18000 → "5 hours", 3600 → "1 hour". */
+export function fmtDuration(sec) {
+  const m = Math.round(sec / 60);
+  if (m < 60) return m + " min";
+  const h = Math.floor(m / 60), r = m % 60;
+  if (r) return h + " h " + r + " min";
+  return h + (h === 1 ? " hour" : " hours");
+}
+
+/** "about every 5 hours, about 5 transactions a day" ("" if unknown). */
+export function anchorEstimateText(cadence, intervalMin) {
+  const e = anchorEstimate(cadence, intervalMin);
+  if (!e) return "";
+  const tx = Math.max(1, Math.round(e.txPerDay));
+  return "about every " + fmtDuration(e.everySec) +
+    ", about " + tx + (tx === 1 ? " transaction" : " transactions") + " a day";
+}
+
+/** "Anchored on chain about every 5 hours, about 5 transactions a day." ("" if unknown). */
+export function anchorSummary(cadence, intervalMin) {
+  const t = anchorEstimateText(cadence, intervalMin);
+  return t ? "Anchored on chain " + t + "." : "";
+}
+
+/** Refusal naming the shortest and longest batch allowed for the interval. */
+export function cadenceRangeMessage(intervalMin) {
+  const batched = allowedCadences(intervalMin).filter((c) => c.value !== "per_reading");
+  if (!batched.length) return "With " + intervalMin + " min readings, anchor every reading.";
+  const lo = batched[0].label, hi = batched[batched.length - 1].label;
+  return "With " + intervalMin + " min readings, anchor at least every " +
+    (lo === hi ? lo : lo + " to " + hi) + ", or every reading.";
+}
 
 export const MOBILITY_OPTIONS = [
   { value: "stays_put", label: "Stays put (warehouse, lab, cold room)", gps: "at_install_then_on_command" },
@@ -84,11 +183,9 @@ export function validateDeploymentFields(type, data) {
     return fail("Reading interval must be 5, 15, 30 or 60 minutes.");
   }
 
-  const cadences = type === "shipment" ? SHIPMENT_CADENCES : MONITOR_CADENCES;
   const cadence = str(data.anchor_cadence, 20);
-  if (!cadences.some((c) => c.value === cadence)) return fail("Choose a blockchain proof cadence from the list.");
-  const cadenceSec = cadence === "per_reading" ? interval * 60 : CADENCE_SECONDS[cadence];
-  if (cadenceSec < interval * 60) return fail("Proof cadence cannot be shorter than the reading interval.");
+  if (!CADENCES.some((c) => c.value === cadence)) return { ...fail("Choose how often to anchor from the list."), field: "cadence" };
+  if (!cadenceAllowed(cadence, interval)) return { ...fail(cadenceRangeMessage(interval)), field: "cadence" };
 
   const fields = { reading_interval_min: interval, anchor_cadence: cadence };
 
