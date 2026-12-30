@@ -31,7 +31,7 @@ export const ESTIMATED_DURATIONS = [
   { value: "gt_1m", label: "> 1 month", days: 31 },
 ];
 
-/* ── Anchor cadence ("On-chain cadence") ──────────────────────────────
+/* ── Anchor cadence ("On-chain proof frequency") ──────────────────────────────
  * The gateway anchors proofs in batches. One Solana transaction holds at most
  * MAX_PROOFS_PER_TX proofs (firmware MAX_PROOFS_PER_TX, ~1.2 KB transaction).
  * A batch goes when it is full OR its oldest proof is one cadence old, so the

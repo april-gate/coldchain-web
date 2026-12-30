@@ -80,7 +80,7 @@ test("form, server and pages share the rule; no em-dashes in the new text", () =
   const form = readFileSync("public/operator/new-shipment.js", "utf8");
   assert.match(form, /allowedCadences, defaultCadence/);
   assert.match(form, /el\("interval"\)\.addEventListener\("change", fillCadences\)/);
-  assert.match(readFileSync("public/operator/new-shipment.html", "utf8"), /On-chain cadence/);
+  assert.match(readFileSync("public/operator/new-shipment.html", "utf8"), /On-chain proof frequency/);
   assert.match(readFileSync("functions/api/shipments/create.js", "utf8"), /validateDeploymentFields/);
   assert.match(readFileSync("public/operator/shipment.html", "utf8"), /import\("\/shared\/deployment-options\.js"\)/);
   assert.match(readFileSync("public/operator/dashboard.html", "utf8"), /import\("\/shared\/deployment-options\.js"\)/);

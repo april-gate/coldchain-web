@@ -78,7 +78,7 @@ function renderLocked() {
     ["Temperature range", doc.temp_c_min + " to " + doc.temp_c_max + " °C"],
     ["Devices", doc.num_devices],
     ["Reading interval", doc.reading_interval_min + " min"],
-    ["On-chain cadence", CADENCE_LABELS[doc.anchor_cadence] || doc.anchor_cadence],
+    ["On-chain proof frequency", CADENCE_LABELS[doc.anchor_cadence] || doc.anchor_cadence],
     ["Location", doc.deployment_location],
     ["Mobility", MOBILITY[doc.mobility] || doc.mobility],
     ["Location tracking", GPS[doc.gps_policy] || doc.gps_policy],
