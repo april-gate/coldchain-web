@@ -52,13 +52,13 @@ test("access tokens: valid RS256 accepted; forged, expired, wrong alg rejected",
   } finally { globalThis.fetch = realFetch; _clearJwksCache(); }
 });
 
-test("role rules: viewer reads; operator/admin write; staff: device setup in pilots, demo deployments; demo login never writes", () => {
+test("role rules: viewer reads; operator/admin write; staff: test deployments and device setup everywhere; demo login never writes", () => {
   const P = (roles, status) => permissions(roles, status);
   assert.deepEqual(P(["viewer"], "pilot"), { read: true, writeDeployments: false, deviceSetup: false, admin: false, location: false });
   assert.deepEqual(P(["operator"], "pilot"), { read: true, writeDeployments: true, deviceSetup: true, admin: false, location: true });
   assert.deepEqual(P(["admin"], "customer"), { read: true, writeDeployments: true, deviceSetup: true, admin: true, location: true });
-  assert.deepEqual(P(["staff"], "pilot"), { read: true, writeDeployments: false, deviceSetup: true, admin: false, location: true });
-  assert.deepEqual(P(["staff"], "customer"), { read: true, writeDeployments: false, deviceSetup: false, admin: false, location: true });
+  assert.deepEqual(P(["staff"], "pilot"), { read: true, writeDeployments: true, deviceSetup: true, admin: false, location: true });
+  assert.deepEqual(P(["staff"], "customer"), { read: true, writeDeployments: true, deviceSetup: true, admin: false, location: true });
   for (const r of ["admin", "operator", "viewer"]) {
     const p = P([r], "demo");
     assert.equal(p.writeDeployments || p.deviceSetup || p.admin, false, r + " in demo");
