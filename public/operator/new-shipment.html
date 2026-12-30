@@ -56,6 +56,12 @@
 
     .submit-btn { display:inline-flex; align-items:center; justify-content:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:1.21rem; letter-spacing:0.14em; text-transform:uppercase; padding:0.95rem 2.5rem; border:none; cursor:pointer; margin-top:0.5rem; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
     .submit-btn:disabled { opacity:0.6; cursor:wait; }
+    /* Provisioning key actions: real, obvious buttons (were unstyled browser defaults). */
+    .key-btn { display:inline-flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:1.15rem; letter-spacing:0.06em; padding:0.8rem 1.6rem; border:1px solid var(--accent); background:var(--accent); color:var(--bg); cursor:pointer; margin:0.4rem 0 1.1rem; }
+    .key-btn:hover:not(:disabled) { filter:brightness(1.1); }
+    .key-btn.secondary { background:transparent; color:var(--accent); }
+    .key-btn:disabled { opacity:0.45; cursor:not-allowed; }
+    .dlg-actions .key-btn { margin:0; }
     .form-toperror { display:none; font-family:var(--mono); font-size:1.08rem; color:var(--danger); background:var(--danger-bg); border:1px solid var(--danger); padding:0.75rem 1rem; border-radius:2px; margin-bottom:1.4rem; }
     .form-toperror.show { display:block; }
 
@@ -317,14 +323,14 @@
 
             <div id="orgKeyNote" class="trace-route" hidden></div>
             <div id="newKeyArea">
-              <button type="button" class="add-btn" id="genKey"
+              <button type="button" class="key-btn" id="genKey"
                       title="Needed to set or change WiFi on your devices after they arrive.">Generate provisioning key</button>
               <div class="field">
                 <label for="provKeyPub">Provisioning key <span class="opt">(public key)</span></label>
                 <input type="text" id="provKeyPub" readonly placeholder="Not generated yet" />
                 <div class="helper" id="provKeyFp"></div>
               </div>
-              <button type="button" class="add-btn" id="saveKey" disabled>Save key</button>
+              <button type="button" class="key-btn secondary" id="saveKey" disabled>Save key</button>
               <label class="check"><input type="checkbox" id="keySaved" disabled /> I've saved the provisioning key</label>
             </div>
             <span id="err-provkey"></span>
@@ -368,16 +374,16 @@
           <p class="dlg-warn">Save this in your company password manager (1Password or similar). April Gate can't recover it.</p>
           <textarea id="keyText" readonly rows="2" spellcheck="false" autocomplete="off"></textarea>
           <div class="dlg-actions">
-            <button type="button" class="add-btn" id="copyKey">Copy</button>
-            <button type="button" class="add-btn" id="downloadKey">Download</button>
+            <button type="button" class="key-btn secondary" id="copyKey">Copy</button>
+            <button type="button" class="key-btn secondary" id="downloadKey">Download</button>
           </div>
           <p class="helper">This is the only time it's shown. Once you close this window it's gone from this page.</p>
         </div>
-        <div class="dlg-actions" style="justify-content:flex-end;"><button type="button" class="add-btn" id="closeKey">Close</button></div>
+        <div class="dlg-actions" style="justify-content:flex-end;"><button type="button" class="key-btn secondary" id="closeKey">Close</button></div>
       </dialog>
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-wvkHOdnBaUkRBlcTq900NyjR4mwSiIaxOT/1W6ZLctPnn834/molEFpACu4eVepB"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-KDR/qZISVUMUoKF1rTE+ZNGXgmGkViZIZglAcG2WwEP9tuTMjM9RgsDhUGNZUkh6"></script>
 </body>
 </html>

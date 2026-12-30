@@ -190,7 +190,9 @@ el("genKey").addEventListener("click", async () => {
   privateKeyText = k.privateKeyText;
   el("provKeyPub").value = k.publicKey;
   el("provKeyFp").textContent = "Fingerprint " + fingerprintShort(k.fingerprint);
-  el("genKey").textContent = "Generate a different key";
+  el("genKey").textContent = "Re-generate provisioning key";
+  el("genKey").classList.add("secondary");      // the next step is Save key
+  el("saveKey").classList.remove("secondary");
   el("saveKey").disabled = false;
   el("saveKey").textContent = "Save key";
   el("keySaved").checked = false;
