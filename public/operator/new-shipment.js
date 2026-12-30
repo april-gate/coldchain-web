@@ -47,8 +47,6 @@ function fillCadences(){
   onCadenceChange();
 }
 function onCadenceChange(){
-  const c = allowedCadences(intervalMin()).find(o => o.value === el("cadence").value);
-  el("cadenceHelp").textContent = (type === "shipment" ? "" : (c && c.help) || "");
   setError("cadence", false);
 }
 function applyType(){

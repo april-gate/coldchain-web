@@ -68,13 +68,13 @@ const PER_READING_LABEL = "Every reading (one transaction per reading: highest c
 
 /** Offered for both deployment types, shortest first; filtered by the reading interval. */
 export const CADENCES = [
-  { value: "hourly", label: CADENCE_LABELS.hourly, help: "Regulated compliance, insurer contracts" },
+  { value: "hourly", label: CADENCE_LABELS.hourly },
   { value: "two_hour", label: CADENCE_LABELS.two_hour },
   { value: "four_hour", label: CADENCE_LABELS.four_hour },
-  { value: "six_hour", label: CADENCE_LABELS.six_hour, help: "Tighter audit windows" },
+  { value: "six_hour", label: CADENCE_LABELS.six_hour },
   { value: "twelve_hour", label: CADENCE_LABELS.twelve_hour },
-  { value: "daily", label: CADENCE_LABELS.daily, help: "Internal monitoring, routine audits" },
-  { value: "per_reading", label: PER_READING_LABEL, help: "Parametric insurance, critical events" },
+  { value: "daily", label: CADENCE_LABELS.daily },
+  { value: "per_reading", label: PER_READING_LABEL },
 ];
 
 /** Preferred default per type, when the reading interval allows it. */
