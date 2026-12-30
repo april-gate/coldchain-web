@@ -40,10 +40,10 @@ function setError(id, on){ el(id).closest(".field").classList.toggle("has-error"
 // deployment-options.js, enforced by the server too). Changing the interval
 // keeps the chosen cadence if it is still allowed.
 const intervalMin = () => Number(el("interval").value);
+// A new reading interval (or type) always selects that interval's default frequency.
 function fillCadences(){
-  const iv = intervalMin(), cur = el("cadence").value;
-  const opts = allowedCadences(iv);
-  fillSelect(el("cadence"), opts, opts.some(o => o.value === cur) ? cur : defaultCadence(type, iv));
+  const iv = intervalMin();
+  fillSelect(el("cadence"), allowedCadences(iv), defaultCadence(type, iv));
   onCadenceChange();
 }
 function onCadenceChange(){
