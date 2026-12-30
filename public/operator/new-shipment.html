@@ -237,12 +237,6 @@
         <div class="field">
           <label for="cadence">On-chain proof frequency <span class="req">*</span></label>
           <select id="cadence"></select>
-          <details class="why" data-for="long_term_monitoring">
-            <summary>Why does this matter?</summary>
-            <p>Every temperature reading is signed by the device the moment it's captured, so that part is always tamper-evident. This setting controls how often the device batches those signed readings and anchors them to the public blockchain.</p>
-            <p>Daily anchoring is enough for most internal monitoring and routine audits. Shorter intervals (hourly, every reading) are useful if you need faster dispute resolution, regulatory compliance with specific attestation deadlines, or insurance policies that trigger on verified excursions.</p>
-            <p>Readings during an offline period are still captured locally and anchored when connectivity returns, regardless of this setting. This cadence is the maximum time between chain anchors while the device has connectivity, not a blackout window.</p>
-          </details>
           <span class="field-error" id="err-cadence"></span>
         </div>
 
