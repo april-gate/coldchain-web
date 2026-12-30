@@ -62,6 +62,7 @@
     .key-btn.secondary { background:transparent; color:var(--accent); }
     .key-btn:disabled { opacity:0.45; cursor:not-allowed; }
     .dlg-actions .key-btn { margin:0; }
+    .field label.key-label { font-size:0.99rem; letter-spacing:0.04em; text-transform:none; color:var(--text-dim); margin-bottom:0.3rem; }
     .form-toperror { display:none; font-family:var(--mono); font-size:1.08rem; color:var(--danger); background:var(--danger-bg); border:1px solid var(--danger); padding:0.75rem 1rem; border-radius:2px; margin-bottom:1.4rem; }
     .form-toperror.show { display:block; }
 
@@ -327,7 +328,7 @@
               <button type="button" class="key-btn" id="genKey"
                       title="Needed to set or change WiFi on your devices after they arrive.">Generate provisioning key</button>
               <div class="field">
-                <label for="provKeyPub">Provisioning key <span class="opt">(public key)</span></label>
+                <label for="provKeyPub" class="key-label">Public key</label>
                 <input type="text" id="provKeyPub" readonly placeholder="Not generated yet" />
                 <div class="helper" id="provKeyFp"></div>
               </div>
