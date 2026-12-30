@@ -51,7 +51,11 @@ export function rolesFrom(claims) {
  *   viewer   read
  *   operator viewer + create/edit deployments, device setup
  *   admin    operator + alert contacts, invitations
- *   staff    read; device setup in pilot organizations; audited
+ *   staff    April Gate staff: read, create test deployments (choosing
+ *            devnet or mainnet) and set up devices in every organization;
+ *            audited. Decided 2026-12-30 (founder).
+ *   Organization roles (admin, operator) never choose the network: their
+ *     deployments go to the organization's default network (mainnet).
  *   demo organization: only April Gate staff write (create demo deployments,
  *     set up demo devices). Everyone else, including the shared demo login,
  *     is read-only whatever the role. Decided 2026-12-13 (founder).
@@ -62,8 +66,8 @@ export function permissions(roles, orgStatus) {
   const member = has("admin") || has("operator") || has("viewer") || has("staff");
   return {
     read: member,
-    writeDeployments: demo ? has("staff") : (has("admin") || has("operator")),
-    deviceSetup: demo ? has("staff") : (has("admin") || has("operator") || (has("staff") && orgStatus === "pilot")),
+    writeDeployments: has("staff") || (!demo && (has("admin") || has("operator"))),
+    deviceSetup: has("staff") || (!demo && (has("admin") || has("operator"))),
     admin: !demo && has("admin"),
     // Device GPS: never the viewer role (the shared demo login is a viewer).
     location: has("admin") || has("operator") || has("staff"),
