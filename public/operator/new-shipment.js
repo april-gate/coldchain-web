@@ -191,10 +191,10 @@ el("genKey").addEventListener("click", async () => {
   el("provKeyPub").value = k.publicKey;
   el("provKeyFp").textContent = "Fingerprint " + fingerprintShort(k.fingerprint);
   el("genKey").textContent = "Re-generate provisioning key";
-  el("genKey").classList.add("secondary");      // the next step is Save key
+  el("genKey").classList.add("secondary");      // the next step is Save private key
   el("saveKey").classList.remove("secondary");
   el("saveKey").disabled = false;
-  el("saveKey").textContent = "Save key";
+  el("saveKey").textContent = "Save private key";
   el("keySaved").checked = false;
   el("keySaved").disabled = true;       // enabled once the key has been shown
   showInline("err-provkey", "");
@@ -226,7 +226,8 @@ function closeKeyDialog(){
   el("keyText").value = "";
   privateKeyText = null;
   el("saveKey").disabled = true;
-  el("saveKey").textContent = "Key shown. Saved?";
+  el("saveKey").textContent = "Private key shown. Saved?";
+  el("saveKey").classList.add("secondary");     // the next step is the checkbox
   el("keySaved").disabled = false;
   el("copyKey").textContent = "Copy";
   if (dialog.open) dialog.close();
