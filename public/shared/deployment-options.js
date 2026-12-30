@@ -41,10 +41,12 @@ export const ESTIMATED_DURATIONS = [
  * cadence is the longest a proof waits, not how often transactions come:
  *   anchored about every  min(cadence, 20 x reading interval)
  *   transactions per day  readings per day / min(20, readings per cadence)
- * A cadence is offered only if it covers MIN..MAX readings (4..30, both
- * included): fewer sends nearly empty transactions (fee waste), more is always
- * cut short by a full transaction. per_reading (one transaction per reading)
- * is outside the rule, as its own labelled choice.
+ * A cadence is offered only if it covers MIN..MAX readings (1..30, both
+ * included): never shorter than the reading interval, and more than 30 is
+ * always cut short by a full transaction. No fee-waste minimum: per_reading
+ * (the costliest) is offered anyway, so hiding cheaper choices helped no one
+ * (decided 2026-12-30). A cadence covering exactly 1 reading (hourly at hourly
+ * readings) is labelled "(on every reading)" and replaces per_reading there.
  * Labels are deliberately approximate ("Twice a day", "Daily"): the cadence
  * is a maximum, and a full transaction may go sooner. No estimate is shown.
  * Anchored configs are never rewritten: older shipments outside the rule keep
@@ -52,7 +54,7 @@ export const ESTIMATED_DURATIONS = [
  * The firmware maps these names to seconds in provision.py
  * (ANCHOR_CADENCE_SECS); a new name must be added there too. */
 export const MAX_PROOFS_PER_TX = 20;
-export const MIN_READINGS_PER_ANCHOR = 4;
+export const MIN_READINGS_PER_ANCHOR = 1;
 export const MAX_READINGS_PER_ANCHOR = 30;
 
 /** Seconds a proof may wait; per_reading = 0 (sent at once). weekly: older monitors only. */
@@ -90,16 +92,22 @@ export function readingsPerCadence(cadence, intervalMin) {
   return sec && intervalMin > 0 ? sec / (intervalMin * 60) : null;
 }
 
-/** May a new deployment use this cadence with this reading interval? */
-export function cadenceAllowed(cadence, intervalMin) {
-  if (!CADENCES.some((c) => c.value === cadence)) return false;
-  if (cadence === "per_reading") return true;
+function inRange(cadence, intervalMin) {
   const n = readingsPerCadence(cadence, intervalMin);
   return n != null && n >= MIN_READINGS_PER_ANCHOR && n <= MAX_READINGS_PER_ANCHOR;
 }
 
-/** The choices for a reading interval, in list order. */
-export const allowedCadences = (intervalMin) => CADENCES.filter((c) => cadenceAllowed(c.value, intervalMin));
+/** The choices for a reading interval, in list order. A batch of exactly one
+ *  reading is labelled "(on every reading)" and per_reading is then left out. */
+export function allowedCadences(intervalMin) {
+  const batched = CADENCES.filter((c) => c.value !== "per_reading" && inRange(c.value, intervalMin))
+    .map((c) => (readingsPerCadence(c.value, intervalMin) === 1 ? { ...c, label: c.label + " (on every reading)" } : c));
+  const single = batched.some((c) => readingsPerCadence(c.value, intervalMin) === 1);
+  return single ? batched : batched.concat(CADENCES.filter((c) => c.value === "per_reading"));
+}
+
+/** May a new deployment use this cadence with this reading interval? */
+export const cadenceAllowed = (cadence, intervalMin) => allowedCadences(intervalMin).some((c) => c.value === cadence);
 
 /** The type's default if allowed, else the longest allowed batch (lowest cost). */
 export function defaultCadence(type, intervalMin) {
@@ -115,7 +123,8 @@ export function cadenceRangeMessage(intervalMin) {
   const with_ = "With " + intervalLabel(intervalMin).toLowerCase() + " readings, ";
   if (!batched.length) return with_ + "anchor on every reading.";
   const lo = batched[0].label, hi = batched[batched.length - 1].label;
-  return with_ + "choose " + (lo === hi ? lo : lo + " to " + hi).toLowerCase() + ", or on every reading.";
+  const perReading = cadenceAllowed("per_reading", intervalMin) ? ", or on every reading" : "";
+  return with_ + "choose " + (lo === hi ? lo : lo + " to " + hi).toLowerCase() + perReading + ".";
 }
 
 export const MOBILITY_OPTIONS = [
