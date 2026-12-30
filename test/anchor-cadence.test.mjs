@@ -63,7 +63,7 @@ test("choices offered per interval (30 readings is the upper bound, included)", 
 
 test("default: the type's preference when allowed, else the longest allowed batch", () => {
   assert.equal(defaultCadence("shipment", 15), "hourly");
-  assert.equal(defaultCadence("shipment", 60), "hourly");
+  assert.equal(defaultCadence("shipment", 60), "daily", "never default to one transaction per reading");
   assert.equal(defaultCadence("long_term_monitoring", 60), "daily");
   assert.equal(defaultCadence("long_term_monitoring", 15), "six_hour");
   assert.equal(defaultCadence("long_term_monitoring", 5), "two_hour");

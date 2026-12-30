@@ -109,10 +109,11 @@ export function allowedCadences(intervalMin) {
 /** May a new deployment use this cadence with this reading interval? */
 export const cadenceAllowed = (cadence, intervalMin) => allowedCadences(intervalMin).some((c) => c.value === cadence);
 
-/** The type's default if allowed, else the longest allowed batch (lowest cost). */
+/** The type's default if allowed and not one transaction per reading, else the
+ *  longest allowed batch (lowest cost). Hourly readings default to Daily. */
 export function defaultCadence(type, intervalMin) {
   const pref = DEFAULT_CADENCE[type];
-  if (cadenceAllowed(pref, intervalMin)) return pref;
+  if (cadenceAllowed(pref, intervalMin) && readingsPerCadence(pref, intervalMin) > 1) return pref;
   const batched = allowedCadences(intervalMin).filter((c) => c.value !== "per_reading");
   return batched.length ? batched[batched.length - 1].value : "per_reading";
 }
