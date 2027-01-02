@@ -22,6 +22,7 @@ import {
   verifyCommittedConfig, ConfigMismatchError,
 } from "/shared/provisioning.js";
 import { createMockDevice } from "/shared/provisioning-mock.js";
+import { CADENCE_LABELS, intervalLabel } from "/shared/deployment-options.js";
 
 const el = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -34,7 +35,6 @@ let RPC = null;
 
 el("themeToggle").addEventListener("click", () => window.toggleTheme && window.toggleTheme());
 
-const CADENCE = { per_reading: "Per reading", hourly: "Hourly", six_hour: "Every 6 hours", daily: "Daily", weekly: "Weekly" };
 const MOBILITY = { stays_put: "Stays put", travels: "Travels with its contents" };
 const GPS = { at_install_then_on_command: "On request", always_on: "Always on" };
 const LOCK_TIP = "Locked: anchored on-chain when this monitor was created.";
@@ -77,8 +77,8 @@ function renderLocked() {
     ["Tier", doc.tier],
     ["Temperature range", doc.temp_c_min + " to " + doc.temp_c_max + " °C"],
     ["Devices", doc.num_devices],
-    ["Reading interval", doc.reading_interval_min + " min"],
-    ["Proof cadence", CADENCE[doc.anchor_cadence] || doc.anchor_cadence],
+    ["Reading interval", intervalLabel(doc.reading_interval_min)],
+    ["On-chain proof frequency", CADENCE_LABELS[doc.anchor_cadence] || doc.anchor_cadence],
     ["Location", doc.deployment_location],
     ["Mobility", MOBILITY[doc.mobility] || doc.mobility],
     ["Location tracking", GPS[doc.gps_policy] || doc.gps_policy],

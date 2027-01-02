@@ -56,6 +56,13 @@
 
     .submit-btn { display:inline-flex; align-items:center; justify-content:center; gap:0.5rem; background:var(--accent); color:var(--bg); font-family:var(--mono); font-size:1.21rem; letter-spacing:0.14em; text-transform:uppercase; padding:0.95rem 2.5rem; border:none; cursor:pointer; margin-top:0.5rem; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
     .submit-btn:disabled { opacity:0.6; cursor:wait; }
+    /* Provisioning key actions: real, obvious buttons (were unstyled browser defaults). */
+    .key-btn { display:inline-flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:1.15rem; letter-spacing:0.06em; padding:0.8rem 1.6rem; border:1px solid var(--accent); background:var(--accent); color:var(--bg); cursor:pointer; margin:0.4rem 0 1.1rem; }
+    .key-btn:hover:not(:disabled) { filter:brightness(1.1); }
+    .key-btn.secondary { background:transparent; color:var(--accent); }
+    .key-btn:disabled { opacity:0.45; cursor:not-allowed; }
+    .dlg-actions .key-btn { margin:0; }
+    .field label.key-label { font-size:0.99rem; letter-spacing:0.04em; text-transform:none; color:var(--text-dim); margin-bottom:0.3rem; }
     .form-toperror { display:none; font-family:var(--mono); font-size:1.08rem; color:var(--danger); background:var(--danger-bg); border:1px solid var(--danger); padding:0.75rem 1rem; border-radius:2px; margin-bottom:1.4rem; }
     .form-toperror.show { display:block; }
 
@@ -113,7 +120,7 @@
   <link rel="stylesheet" href="/operator/session.css">
   <script src="/operator/session.js" defer integrity="sha384-+oluJKGfWUAqBFjF0XaQnlberIWh8R5GWvPq7ttc7eXipGID/hCzjcxuwNqffDX1"></script>
   <script src="/shared/temp-units.js" integrity="sha384-Il94jkUClERUG8e14JEnZMrXZ/sTrxWpcNoI3ctocWIbqlK8oCjCQznXZVD6aTKl"></script>
-  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-DlBRodcXlz1keYaJg2qw1kQ80nZMhfFSteJJtyT9ymP2W+M3uIc8QsORpAvblb6i" />
+  <link rel="modulepreload" href="/shared/deployment-options.js" integrity="sha384-FSXs+ypLOqudaX8vIeJcz6+sUtZY/1Uy+Xt/PQ8v5iRdCU5u/cJtOFU8hUMSL9P2" />
   <link rel="modulepreload" href="/shared/provisioning.js" integrity="sha384-CxJr5d2eL1PMtJt9+2nVLpNb3KsS/N67e9FyUbJIo35AeFN+KUbVZiSaGKe36CN5" />
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
@@ -228,16 +235,15 @@
         </div>
 
         <div class="field">
-          <label for="cadence"><span id="cadenceLabel">Chain anchor cadence</span> <span class="req">*</span></label>
+          <label for="cadence">On-chain proof frequency <span class="req">*</span></label>
           <select id="cadence"></select>
-          <div class="helper" id="cadenceHelp"></div>
           <details class="why" data-for="long_term_monitoring">
             <summary>Why does this matter?</summary>
             <p>Every temperature reading is signed by the device the moment it's captured, so that part is always tamper-evident. This setting controls how often the device batches those signed readings and anchors them to the public blockchain.</p>
-            <p>Daily anchoring is enough for most internal monitoring and routine audits. Shorter intervals (hourly, real-time) are useful if you need faster dispute resolution, regulatory compliance with specific attestation deadlines, or insurance policies that trigger on verified excursions.</p>
+            <p>Daily anchoring is enough for most internal monitoring and routine audits. Shorter intervals (hourly, every reading) are useful if you need faster dispute resolution, regulatory compliance with specific attestation deadlines, or insurance policies that trigger on verified excursions.</p>
             <p>Readings during an offline period are still captured locally and anchored when connectivity returns, regardless of this setting. This cadence is the maximum time between chain anchors while the device has connectivity, not a blackout window.</p>
           </details>
-          <span class="field-error" id="err-cadence">Proof cadence cannot be shorter than the reading interval.</span>
+          <span class="field-error" id="err-cadence"></span>
         </div>
 
         <!-- Shipment: route -->
@@ -309,20 +315,21 @@
         <!-- PRIVATE PROVISIONING: stored off-chain only. Never part of the
              anchored config, its hash, the chain, or any API response. -->
         <details class="trace" id="wifiSection" data-for="long_term_monitoring">
-          <summary>Private provisioning <span class="wip-badge">Never on-chain</span></summary>
+          <summary>Wi-Fi provisioning <button type="button" class="info" aria-label="About Wi-Fi provisioning"
+                   data-tip="The provisioning key lets your team set or change WiFi on these devices on-site, over Bluetooth. April Gate keeps only its public half; the private half is stored either locally or, preferably, in your company's password manager.">i</button>
+            <span class="wip-badge">Never on-chain</span></summary>
           <div class="trace-body">
-            <p class="helper">The provisioning key lets your team set or change WiFi on these devices on-site, over Bluetooth. April Gate keeps only its public half; the private half goes in your company password manager.</p>
 
             <div id="orgKeyNote" class="trace-route" hidden></div>
             <div id="newKeyArea">
-              <button type="button" class="add-btn" id="genKey"
+              <button type="button" class="key-btn" id="genKey"
                       title="Needed to set or change WiFi on your devices after they arrive.">Generate provisioning key</button>
               <div class="field">
-                <label for="provKeyPub">Provisioning key <span class="opt">(public key)</span></label>
+                <label for="provKeyPub" class="key-label">Public key</label>
                 <input type="text" id="provKeyPub" readonly placeholder="Not generated yet" />
                 <div class="helper" id="provKeyFp"></div>
               </div>
-              <button type="button" class="add-btn" id="saveKey" disabled>Save key</button>
+              <button type="button" class="key-btn secondary" id="saveKey" disabled>Save private key</button>
               <label class="check"><input type="checkbox" id="keySaved" disabled /> I've saved the provisioning key</label>
             </div>
             <span id="err-provkey"></span>
@@ -366,16 +373,16 @@
           <p class="dlg-warn">Save this in your company password manager (1Password or similar). April Gate can't recover it.</p>
           <textarea id="keyText" readonly rows="2" spellcheck="false" autocomplete="off"></textarea>
           <div class="dlg-actions">
-            <button type="button" class="add-btn" id="copyKey">Copy</button>
-            <button type="button" class="add-btn" id="downloadKey">Download</button>
+            <button type="button" class="key-btn secondary" id="copyKey">Copy</button>
+            <button type="button" class="key-btn secondary" id="downloadKey">Download</button>
           </div>
           <p class="helper">This is the only time it's shown. Once you close this window it's gone from this page.</p>
         </div>
-        <div class="dlg-actions" style="justify-content:flex-end;"><button type="button" class="add-btn" id="closeKey">Close</button></div>
+        <div class="dlg-actions" style="justify-content:flex-end;"><button type="button" class="key-btn secondary" id="closeKey">Close</button></div>
       </dialog>
     </div>
   </main>
 
-  <script type="module" src="/operator/new-shipment.js" integrity="sha384-RjGPczcab/IJORNAiwldGPNpuXHzCKgwh7SCcLbOW8RMVEWtKN6ReRMyJnr1IB39"></script>
+  <script type="module" src="/operator/new-shipment.js" integrity="sha384-+q+pHagj1gl6JwytogcmX+78Esew2CCGNnBdIYi0xqObmrOy22uL9cy9G7BdCb2p"></script>
 </body>
 </html>

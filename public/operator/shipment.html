@@ -121,7 +121,16 @@
       // v3.0 labels (kept in sync with public/shared/deployment-options.js).
       var DURATION_LABEL = { lt_12h:"< 12 hours", "1_2d":"1–2 days", "2_4d":"2–4 days", "3_7d":"3–7 days",
                              gt_1w:"> 1 week", "2w":"2 weeks", "3w":"3 weeks", gt_1m:"> 1 month" };
-      var CADENCE_LABEL = { per_reading:"Per reading", hourly:"Hourly", six_hour:"Every 6 hours", daily:"Daily", weekly:"Weekly" };
+      // Cadence names from the shared module (deployment-options.js).
+      var OPTS = import("/shared/deployment-options.js");
+      function fillCadenceLabels(){
+        OPTS.then(function(m){
+          document.querySelectorAll("[data-cad]").forEach(function(span){
+            var c = span.getAttribute("data-cad");
+            span.textContent = m.CADENCE_LABELS[c] || c;
+          });
+        }, function(){});
+      }
       var MOBILITY_LABEL = { stays_put:"Stays put", travels:"Travels with its contents" };
       var GPS_LABEL = { at_install_then_on_command: "On request", always_on:"Always on" };
       function v3doc(s){
@@ -154,9 +163,9 @@
                  row("Destination", esc(s.destination||"—"));
         }
         var out = row("Devices", esc(d.num_devices)) +
-                  row("Reading interval", esc(d.reading_interval_min)+" min") +
-                  row(d.type === "long_term_monitoring" ? "Blockchain proof cadence" : "Chain anchor cadence",
-                      esc(CADENCE_LABEL[d.anchor_cadence] || d.anchor_cadence));
+                  row("Reading interval", esc(Number(d.reading_interval_min) === 60 ? "Hourly" : d.reading_interval_min+" min")) +
+                  row("On-chain proof frequency",
+                      '<span data-cad="'+esc(d.anchor_cadence)+'">'+esc(d.anchor_cadence)+'</span>');
         if (d.type === "long_term_monitoring") {
           out += row("Location", esc(d.deployment_location||"—")) +
                  row("Mobility", esc(MOBILITY_LABEL[d.mobility] || d.mobility)) +
@@ -351,6 +360,7 @@
                             '<a class="btn-secondary" href="/operator/">Back to list</a></div>';
           contentEl.innerHTML = headHtml + metaHtml + devicesHtml + actionsHtml;
           fillKeyFingerprints();
+          fillCadenceLabels();
 
           // Assigned devices, straight from the chain via the assignments route.
           loadAssignments();

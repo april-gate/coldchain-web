@@ -1,6 +1,6 @@
 import {
-  READING_INTERVALS_MIN, DEFAULT_READING_INTERVAL_MIN, ESTIMATED_DURATIONS,
-  SHIPMENT_CADENCES, MONITOR_CADENCES, MOBILITY_OPTIONS,
+  READING_INTERVALS_MIN, DEFAULT_READING_INTERVAL_MIN, intervalLabel, ESTIMATED_DURATIONS,
+  allowedCadences, defaultCadence, MOBILITY_OPTIONS,
   validateDeploymentFields, validatePrivateProvisioning,
 } from "/shared/deployment-options.js";
 import { generateProvisioningKey, fingerprintShort } from "/shared/provisioning.js";
@@ -29,17 +29,25 @@ fetch("/api/me", { cache:"no-store", credentials:"same-origin" })
 const fillSelect = (sel, opts, def) => {
   sel.innerHTML = opts.map(o => '<option value="' + o.value + '"' + (o.value === def ? " selected" : "") + ">" + o.label + "</option>").join("");
 };
-fillSelect(el("interval"), READING_INTERVALS_MIN.map(m => ({ value:String(m), label:m + " min" })), String(DEFAULT_READING_INTERVAL_MIN));
+fillSelect(el("interval"), READING_INTERVALS_MIN.map(m => ({ value:String(m), label:intervalLabel(m) })), String(DEFAULT_READING_INTERVAL_MIN));
 fillSelect(el("duration"), ESTIMATED_DURATIONS, "2_4d");
 fillSelect(el("mobility"), MOBILITY_OPTIONS, "stays_put");
 
 function setError(id, on){ el(id).closest(".field").classList.toggle("has-error", !!on); }
 
 // ── Tabs ──
-const cadenceOptions = () => type === "shipment" ? SHIPMENT_CADENCES : MONITOR_CADENCES;
+// Only the cadences that make sense for the reading interval (shared rule in
+// deployment-options.js, enforced by the server too). Changing the interval
+// keeps the chosen cadence if it is still allowed.
+const intervalMin = () => Number(el("interval").value);
+// A new reading interval (or type) always selects that interval's default frequency.
+function fillCadences(){
+  const iv = intervalMin();
+  fillSelect(el("cadence"), allowedCadences(iv), defaultCadence(type, iv));
+  onCadenceChange();
+}
 function onCadenceChange(){
-  const c = cadenceOptions().find(o => o.value === el("cadence").value);
-  el("cadenceHelp").textContent = type === "shipment" ? "" : (c && c.help) || "";
+  setError("cadence", false);
 }
 function applyType(){
   document.querySelectorAll(".type-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.type === type)));
@@ -47,10 +55,8 @@ function applyType(){
   const mon = type === "long_term_monitoring";
   el("nameLabel").textContent = mon ? "Monitor name" : "Shipment name";
   el("name").placeholder = mon ? "e.g., NE corner cold room" : "e.g., Osetra caviar lot #4471, BOS→DEN";
-  el("cadenceLabel").textContent = mon ? "Blockchain proof cadence" : "Chain anchor cadence";
-  const opts = cadenceOptions();
-  fillSelect(el("cadence"), opts, (opts.find(o => o.isDefault) || opts[0]).value);
-  onCadenceChange();
+  el("cadence").value = "";
+  fillCadences();
   submitBtn.textContent = mon ? "Create Monitor" : "Create Shipment";
   document.title = "April Gate | New " + (mon ? "Monitor" : "Shipment");
   const url = new URL(location.href);
@@ -60,6 +66,7 @@ function applyType(){
 }
 document.querySelectorAll(".type-tab").forEach(b => b.addEventListener("click", () => { type = b.dataset.type; applyType(); }));
 el("cadence").addEventListener("change", onCadenceChange);
+el("interval").addEventListener("change", fillCadences);
 
 // ── Tier, temperature presets, route mirror. Only Essential is offered for now
 //    (Assured and Fortified are listed, disabled). April Gate sets each tier's
@@ -180,9 +187,11 @@ el("genKey").addEventListener("click", async () => {
   privateKeyText = k.privateKeyText;
   el("provKeyPub").value = k.publicKey;
   el("provKeyFp").textContent = "Fingerprint " + fingerprintShort(k.fingerprint);
-  el("genKey").textContent = "Generate a different key";
+  el("genKey").textContent = "Re-generate provisioning key";
+  el("genKey").classList.add("secondary");      // the next step is Save private key
+  el("saveKey").classList.remove("secondary");
   el("saveKey").disabled = false;
-  el("saveKey").textContent = "Save key";
+  el("saveKey").textContent = "Save private key";
   el("keySaved").checked = false;
   el("keySaved").disabled = true;       // enabled once the key has been shown
   showInline("err-provkey", "");
@@ -214,7 +223,8 @@ function closeKeyDialog(){
   el("keyText").value = "";
   privateKeyText = null;
   el("saveKey").disabled = true;
-  el("saveKey").textContent = "Key shown. Saved?";
+  el("saveKey").textContent = "Private key shown. Saved?";
+  el("saveKey").classList.add("secondary");     // the next step is the checkbox
   el("keySaved").disabled = false;
   el("copyKey").textContent = "Copy";
   if (dialog.open) dialog.close();
@@ -276,8 +286,8 @@ form.addEventListener("submit", async (e) => {
   const tempErr = !temp || (!v.ok && /temperature/i.test(v.error));
   el("err-temp").closest(".field").classList.toggle("has-error", tempErr);
   if (tempErr) ok = false;
-  const cadErr = !v.ok && /cadence/i.test(v.error) ? v.error : "";
-  el("err-cadence").textContent = cadErr || "Proof cadence cannot be shorter than the reading interval.";
+  const cadErr = !v.ok && v.field === "cadence" ? v.error : "";
+  el("err-cadence").textContent = cadErr;
   setError("cadence", !!cadErr); if (cadErr) ok = false;
 
   // Private provisioning — sent separately, never part of the config.
