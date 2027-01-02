@@ -47,6 +47,7 @@ Pages secret (`npx wrangler pages secret put INGEST_KEY`). It is never committed
 | `cell` | cellular readings only | object | Serving LTE cell at send time. See [Cell](#cell). Malformed → dropped, reading kept. |
 | `boot` | no | object | `{ reset_reason, uptime_s }`. See [Boot](#boot). |
 | `battery_pct`, `battery_mv`, `charging` | no | integer, integer, boolean | The uploading device's own battery, kept as its latest status (history: in the upload log only). 255 / 0 = unknown. |
+| `usb_power`, `charge_hold`, `charge_starts_at`, `charge_rule`, `battery_temp_c` | no | see [Not charging](#not-charging) | Why a plugged-in device is not charging. Kept with the battery status. |
 | `v` | no | integer | Format version. Not read by the backend yet; send `1`. |
 
 Any other field is ignored.
@@ -192,6 +193,30 @@ compliance.
 - An invalid entry is dropped and logged; the reading and the other entries
   are still stored. The response then carries
   `"device_status": {"accepted": n, "dropped": m}`.
+
+## Not charging
+
+Optional, with the battery fields (top level, and on `device_status` entries).
+Display only: the dashboard shows "not charging" with a tooltip when the latest
+status has `usb_power: true` and `charging: false`. Never an alert, never in
+compliance, verdicts or excursions. Older firmware sends none of these.
+
+```json
+"usb_power": true, "charging": false, "charge_hold": "probe_warming",
+"charge_starts_at": "2027-01-02T18:35:00Z", "charge_rule": "probe", "battery_temp_c": 4.1
+```
+
+| Field | Rule |
+|---|---|
+| `usb_power` | `true` / `false`: USB-C power present. |
+| `charge_hold` | Why it is not charging: `cell_cold`, `cell_too_cold`, `cell_hot`, `probe_warming`, `probe_cold`, `probe_no_reading`, `full`, `other`. An unknown code shows a generic message. |
+| `charge_starts_at` | ISO-8601 UTC, with `probe_warming` only: when charging is expected to start. |
+| `charge_rule` | `cell`, `cell_too_cold` (battery thermistor) or `probe` (temperature probe). |
+| `battery_temp_c` | The battery's own temperature, °C. Absent when its thermistor can't read it. |
+
+A malformed field is dropped on its own; the rest of the status is kept.
+`battery_ntc_mv` is diagnostic: in the upload log only.
+Storage: schema/device_status_charge.sql (latest value only).
 
 ## Battery critical
 

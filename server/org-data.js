@@ -87,12 +87,17 @@ export async function listReadings(db, auth, shipmentId, { order = "DESC", limit
 /** Latest battery status per device on this shipment, this organization only (schema/device_status.sql). */
 export async function listDeviceStatus(db, auth, shipmentId) {
   const org = orgOf(auth);
-  const { results } = await db.prepare(
-    `SELECT d.device_serial, d.battery_pct, d.battery_mv, d.charging, d.battery_at
-       FROM device_status d JOIN shipments s ON s.shipment_id = d.shipment_id AND s.org_id = ?
-      WHERE d.shipment_id = ?`
-  ).bind(org, String(shipmentId)).all();
-  return results;
+  // The not-charging columns (schema/device_status_charge.sql), when the table has them.
+  for (const extra of [", d.usb_power, d.charge_hold, d.charge_starts_at, d.charge_rule, d.battery_temp_c", ""]) {
+    try {
+      const { results } = await db.prepare(
+        `SELECT d.device_serial, d.battery_pct, d.battery_mv, d.charging, d.battery_at${extra}
+           FROM device_status d JOIN shipments s ON s.shipment_id = d.shipment_id AND s.org_id = ?
+          WHERE d.shipment_id = ?`
+      ).bind(org, String(shipmentId)).all();
+      return results;
+    } catch (err) { if (!extra || !/no such column/i.test(String(err && err.message))) throw err; }
+  }
 }
 
 /**

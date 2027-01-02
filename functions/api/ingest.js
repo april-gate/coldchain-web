@@ -213,15 +213,39 @@ export function validateDeviceStatus(e, nowSec) {
     return { serial, error: "battery_mv must be an integer 0-6000" };
   }
   if (has("charging") && typeof e.charging !== "boolean") return { serial, error: "charging must be true or false" };
-  if (!has("battery_pct") && !has("battery_mv") && !has("charging")) return { serial, error: "no battery fields" };
+  if (!has("battery_pct") && !has("battery_mv") && !has("charging") && typeof e.usb_power !== "boolean") {
+    return { serial, error: "no battery fields" };
+  }
   return { value: {
     serial,
     battery_pct: has("battery_pct") ? e.battery_pct : null,
     battery_mv: has("battery_mv") ? e.battery_mv : null,
     charging: has("charging") ? (e.charging ? 1 : 0) : null,
+    ...chargeFields(e),
     status_at: at,
   } };
 }
+
+/**
+ * Why a plugged-in device is not charging (docs/INGEST.md "Not charging").
+ * Display only. Each field is optional and a malformed one is left out on its
+ * own, never costing the entry.
+ */
+const CHARGE_CODE = /^[a-z][a-z0-9_]{0,31}$/;
+export function chargeFields(e) {
+  const code = (v) => (typeof v === "string" && CHARGE_CODE.test(v) ? v : null);
+  const startsAt = typeof e.charge_starts_at === "string" && e.charge_starts_at.length <= 40 &&
+    !isNaN(Date.parse(e.charge_starts_at)) ? e.charge_starts_at : null;
+  const t = e.battery_temp_c;
+  return {
+    usb_power: typeof e.usb_power === "boolean" ? (e.usb_power ? 1 : 0) : null,
+    charge_hold: code(e.charge_hold),
+    charge_starts_at: startsAt,
+    charge_rule: code(e.charge_rule),
+    battery_temp_c: typeof t === "number" && isFinite(t) && t >= -60 && t <= 120 ? Math.round(t * 10) / 10 : null,
+  };
+}
+const CHARGE_KEYS = ["usb_power", "charge_hold", "charge_starts_at", "charge_rule", "battery_temp_c"];
 
 /**
  * The uploading device's own battery from the top-level fields the gateway
@@ -236,7 +260,28 @@ export function ownStatusEntry(data, serial, nowSec) {
   if (Number.isInteger(data.battery_pct) && data.battery_pct !== 255) e.battery_pct = data.battery_pct;
   if (Number.isInteger(data.battery_mv) && data.battery_mv > 0) e.battery_mv = data.battery_mv;
   if (typeof data.charging === "boolean") e.charging = data.charging;
+  for (const k of CHARGE_KEYS) if (data[k] !== undefined && data[k] !== null) e[k] = data[k];
   return Object.keys(e).length > 2 ? e : null;
+}
+
+/** One validated entry → device_status. Before schema/device_status_charge.sql, the battery fields only. */
+async function upsertStatus(db, shipmentId, s) {
+  for (const extra of [CHARGE_KEYS, []]) {
+    const cols = ["battery_pct", "battery_mv", "charging", ...extra];
+    try {
+      await db.prepare(
+        `INSERT INTO device_status (shipment_id, device_serial, ${cols.join(", ")}, battery_at, updated_at)
+         VALUES (?, ?, ${cols.map(() => "?").join(", ")}, ?, datetime('now'))
+         ON CONFLICT (shipment_id, device_serial) DO UPDATE SET
+           ${cols.map((c) => c + " = excluded." + c).join(", ")},
+           battery_at = excluded.battery_at, updated_at = excluded.updated_at
+         WHERE excluded.battery_at > device_status.battery_at`
+      ).bind(shipmentId, s.serial, ...cols.map((c) => s[c]), s.status_at).run();
+      return;
+    } catch (err) {
+      if (!extra.length || !/no column named|no such column|has no column/i.test(String(err && err.message))) throw err;
+    }
+  }
 }
 
 /**
@@ -265,14 +310,7 @@ export async function applyDeviceStatus(db, shipmentId, list, nowSec) {
         "SELECT 1 AS x FROM readings WHERE shipment_id = ? AND device_serial = ? LIMIT 1"
       ).bind(shipmentId, s.serial).first();
       if (!member) { drop(s.serial, "device has no readings on this shipment"); continue; }
-      await db.prepare(
-        `INSERT INTO device_status (shipment_id, device_serial, battery_pct, battery_mv, charging, battery_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-         ON CONFLICT (shipment_id, device_serial) DO UPDATE SET
-           battery_pct = excluded.battery_pct, battery_mv = excluded.battery_mv,
-           charging = excluded.charging, battery_at = excluded.battery_at, updated_at = excluded.updated_at
-         WHERE excluded.battery_at > device_status.battery_at`
-      ).bind(shipmentId, s.serial, s.battery_pct, s.battery_mv, s.charging, s.status_at).run();
+      await upsertStatus(db, shipmentId, s);
       out.accepted++;
     }
   } catch (err) {
@@ -425,8 +463,14 @@ async function ingest({ request, env, waitUntil }, raw) {
   let statusList = data.device_status;
   const own = ownStatusEntry(data, row.device_serial, nowSec);
   if (own) {
-    const listed = Array.isArray(statusList) && statusList.some((e) => e && hex(e.device_serial) === row.device_serial);
+    const listed = Array.isArray(statusList) ? statusList.find((e) => e && hex(e.device_serial) === row.device_serial) : null;
     if (!listed) statusList = (Array.isArray(statusList) ? statusList : []).concat([own]);
+    else if (CHARGE_KEYS.every((k) => listed[k] === undefined)) {
+      // The gateway's not-charging fields travel with its top-level battery fields.
+      const fill = {};
+      for (const k of CHARGE_KEYS) if (own[k] !== undefined) fill[k] = own[k];
+      statusList = statusList.map((e) => (e === listed ? { ...e, ...fill } : e));
+    }
   }
   const status = await applyDeviceStatus(env.WAITLIST_DB, shipmentId, statusList, nowSec);
 

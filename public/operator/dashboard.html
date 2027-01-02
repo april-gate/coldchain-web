@@ -90,7 +90,8 @@
     .info:hover, .info:focus-visible { color:var(--text-bright); border-color:var(--text-bright); outline:none; }
     .tip { position:fixed; z-index:200; max-width:min(24rem, calc(100vw - 2rem)); background:var(--text-bright); color:var(--bg);
       font-family:var(--body); font-size:1.05rem; line-height:1.5; padding:0.7rem 0.85rem; border-radius:6px; pointer-events:none;
-      box-shadow:0 6px 24px rgba(0,0,0,0.25); }
+      box-shadow:0 6px 24px rgba(0,0,0,0.25); white-space:pre-line; }
+    .tip .tip-note { display:block; margin-top:0.35rem; font-size:0.88rem; opacity:0.75; }
     .warnbox { border:1px solid var(--warn); color:var(--text-bright); background:var(--warn-bg,transparent); font-family:var(--mono); font-size:1.08rem; padding:0.7rem 0.95rem; margin-bottom:1.4rem; }
 
     .chartwrap { position:relative; }
@@ -381,6 +382,12 @@
   var locationAllowed = null; // after the first readings load: may this role see location?
   var route = [];         // shipment's location trail, oldest first (absent for the viewer role)
   var BAT = null;         // /shared/battery-status.js
+  var chargeTemp = {};    // serial → latest product temperature (°C), for the not-charging tooltip
+  // The not-charging tooltip is computed when shown, so "charging starts around" stays right between readings.
+  window.agChargeTip = function (serial) {
+    var st = deviceStatus[serial];
+    return BAT && BAT.chargeTip && st ? BAT.chargeTip(st, { tempC: chargeTemp[serial], fmtTemp: showT, fmtWhen: fmtDateTime }) : null;
+  };
   var batReady = import("/shared/battery-status.js").then(function (m) { BAT = m; }, function () { BAT = null; });
   var PS = null;          // /shared/proof-strip.js: the proof bar, shared with /verify
   var psReady = import("/shared/proof-strip.js").then(function (m) { PS = m; }, function () { PS = null; });
@@ -907,7 +914,13 @@
         if (BAT) {
           var bv = BAT.batteryView({ status: d.serial ? deviceStatus[d.serial] || null : null,
                                      lastReadingMs: last ? msOf(last) : null, intervalSec: readingIntervalSec(rs) });
-          battHtml = '<div class="batt">' + esc(bv.text) + "</div>";
+          var st = d.serial ? deviceStatus[d.serial] || null : null;
+          var chargeInfo = "";
+          if (d.serial && BAT.notCharging && BAT.notCharging(st)) {
+            chargeTemp[d.serial] = t;
+            chargeInfo = '<button type="button" class="info" aria-label="Why it is not charging" data-charge="' + esc(d.serial) + '">i</button>';
+          }
+          battHtml = '<div class="batt">' + esc(bv.text) + chargeInfo + "</div>";
           if (bv.state !== "gray" && paused == null) cls += " batt-" + bv.state;
         }
         if (paused != null) {
@@ -1305,8 +1318,12 @@
     document.body.appendChild(tip);
     var owner = null;
     function show(btn) {
-      var text = btn.getAttribute("data-tip"); if (!text) return;
+      var text = btn.getAttribute("data-tip"), note = "";
+      var serial = btn.getAttribute("data-charge");
+      if (serial && window.agChargeTip) { var c = window.agChargeTip(serial); if (c) { text = c.text; note = c.note; } }
+      if (!text) return;
       owner = btn; tip.textContent = text; tip.hidden = false; btn.setAttribute("aria-describedby", "agTip");
+      if (note) { var n = document.createElement("span"); n.className = "tip-note"; n.textContent = note; tip.appendChild(n); }
       var r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
       var top = r.bottom + 8; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
       tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + "px";
